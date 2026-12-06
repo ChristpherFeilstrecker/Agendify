@@ -601,6 +601,7 @@ export default function Master() {
           </div>
           )}
           {subAbaEmpresas === 'consulta' && (
+          <>
           <div className="card">
             <h2>Empresas cadastradas</h2>
             {empresaCriada && (
@@ -702,8 +703,9 @@ export default function Master() {
                   <div>{ROTULO_STATUS_PAGAMENTO[e.pagamento_mes.status] ?? e.pagamento_mes.status}</div>
                 </div>
               </div>
-              ))}
-          </div>
+              </div>
+            ))}
+          </>
           )}
         </>
       )}
@@ -837,8 +839,8 @@ export default function Master() {
                   )}
                 </div>
               </div>
-              </div>
             ))}
+          </div>
           )}
           {subAbaPagamentos === 'historico' && (
           <div className="card">
