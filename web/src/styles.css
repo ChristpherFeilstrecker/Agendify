@@ -50,3 +50,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .check-senha.ok { color: var(--ok); }
 .check-senha.erro { color: var(--erro); }
 @media (max-width: 560px) { .container { padding: 14px 10px 40px; } }
+.grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.grade-campos > div { min-width: 0; }
+.grade-2 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }

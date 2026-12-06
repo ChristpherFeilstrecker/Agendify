@@ -643,13 +643,17 @@ export default function Admin() {
           <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
-            <label>Cor primária (ex. #7C3AED)</label><input value={perfil.cor_primaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_primaria: e.target.value })} />
-            <label>Cor secundária</label><input value={perfil.cor_secundaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_secundaria: e.target.value })} />
+            <div className="grade-campos grade-2">
+              <div><label>Cor primária (ex. #7C3AED)</label><input value={perfil.cor_primaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_primaria: e.target.value })} /></div>
+              <div><label>Cor secundária</label><input value={perfil.cor_secundaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_secundaria: e.target.value })} /></div>
+            </div>
             <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
             <p className="muted">Cadastre sua chave Pix e o sistema gera o QR Code já com o valor de cada agendamento, ou da soma de vários serviços. A cliente não digita valor nenhum. A confirmação do recebimento continua manual: marque "pago" na agenda quando o dinheiro cair.</p>
-            <label>Chave Pix</label><input value={perfil.pix_chave ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
-            <label>Nome do recebedor (como consta no banco)</label><input value={perfil.pix_nome_recebedor ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_nome_recebedor: e.target.value })} placeholder="Ex.: MARIA SILVA" />
-            <label>Cidade do recebedor</label><input value={perfil.pix_cidade ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
+            <div className="grade-campos">
+              <div><label>Chave Pix</label><input value={perfil.pix_chave ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></div>
+              <div><label>Nome do recebedor (como consta no banco)</label><input value={perfil.pix_nome_recebedor ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_nome_recebedor: e.target.value })} placeholder="Ex.: MARIA SILVA" /></div>
+              <div><label>Cidade do recebedor</label><input value={perfil.pix_cidade ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" /></div>
+            </div>
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem rotulo="QR Code Pix geral da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="Só é usado se a chave Pix acima estiver vazia. Nesse QR geral, a cliente digita o valor no app do banco." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />

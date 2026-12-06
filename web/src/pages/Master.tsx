@@ -758,29 +758,49 @@ export default function Master() {
               }, 'Configuração salva.');
             }}
           >
-            <label>Nome do recebedor</label>
-            <input value={config.nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, nome_recebedor: e.target.value })} />
-            <label>E-mail</label>
-            <input type="email" value={config.email ?? ''} onChange={(e) => setConfig({ ...config, email: e.target.value })} />
-            <label>Meu WhatsApp</label>
-            <input inputMode="tel" placeholder="(51) 99999-9999" value={config.whatsapp_telefone ?? ''} onChange={(e) => setConfig({ ...config, whatsapp_telefone: e.target.value })} />
+            <div className="grade-campos">
+              <div>
+                <label>Nome do recebedor</label>
+                <input value={config.nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, nome_recebedor: e.target.value })} />
+              </div>
+              <div>
+                <label>E-mail</label>
+                <input type="email" value={config.email ?? ''} onChange={(e) => setConfig({ ...config, email: e.target.value })} />
+              </div>
+              <div>
+                <label>Meu WhatsApp</label>
+                <input inputMode="tel" placeholder="(51) 99999-9999" value={config.whatsapp_telefone ?? ''} onChange={(e) => setConfig({ ...config, whatsapp_telefone: e.target.value })} />
+              </div>
+            </div>
             <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
             <p className="muted">Cadastre sua chave Pix e cada empresa recebe o QR da mensalidade já com o valor exato do mês, incluindo o WhatsApp. Sem a chave, vale o QR geral abaixo e a empresa digita o valor.</p>
-            <label>Minha chave Pix</label>
-            <input value={config.pix_chave ?? ''} onChange={(e) => setConfig({ ...config, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
-            <label>Nome do recebedor (como consta no banco)</label>
-            <input value={config.pix_nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, pix_nome_recebedor: e.target.value })} placeholder="Ex.: CHRISTOPHER FEILSTRECKER" />
-            <label>Cidade do recebedor</label>
-            <input value={config.pix_cidade ?? ''} onChange={(e) => setConfig({ ...config, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
+            <div className="grade-campos">
+              <div>
+                <label>Minha chave Pix</label>
+                <input value={config.pix_chave ?? ''} onChange={(e) => setConfig({ ...config, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
+              </div>
+              <div>
+                <label>Nome do recebedor (como consta no banco)</label>
+                <input value={config.pix_nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, pix_nome_recebedor: e.target.value })} placeholder="Ex.: CHRISTOPHER FEILSTRECKER" />
+              </div>
+              <div>
+                <label>Cidade do recebedor</label>
+                <input value={config.pix_cidade ?? ''} onChange={(e) => setConfig({ ...config, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
+              </div>
+            </div>
             <h3 style={{ marginTop: 24 }}>Cortesia (período de teste)</h3>
-            <label>WhatsApp absorvido por você no teste (R$/mês)</label>
-            <input
-              type="number"
-              min={0}
-              step="0.50"
-              value={config.limite_absorcao_whatsapp_teste ?? 5}
-              onChange={(e) => setConfig({ ...config, limite_absorcao_whatsapp_teste: e.target.value })}
-            />
+            <div className="grade-campos grade-2">
+              <div>
+                <label>WhatsApp absorvido por você no teste (R$/mês)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.50"
+                  value={config.limite_absorcao_whatsapp_teste ?? 5}
+                  onChange={(e) => setConfig({ ...config, limite_absorcao_whatsapp_teste: e.target.value })}
+                />
+              </div>
+            </div>
             <p className="muted">Durante a cortesia, o uso de WhatsApp até esse valor no mês é por sua conta. Passou disso, a empresa paga o uso integral do mês, na fatura do dia 1º com vencimento dia 10. Coloque 0 para cobrar qualquer uso desde o primeiro centavo.</p>
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem
