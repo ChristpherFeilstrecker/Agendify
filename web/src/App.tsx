@@ -4,6 +4,7 @@ import Servicos from './pages/Servicos';
 import Agendamento from './pages/Agendamento';
 import MeusAgendamentos from './pages/MeusAgendamentos';
 import Admin from './pages/Admin';
+import Master from './pages/Master';
 
 function Home() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/master" element={<Master />} />
         <Route path="/admin/:empresa" element={<Admin />} />
         <Route path="/servicos/:empresa" element={<Servicos />} />
         <Route path="/agendamento/:empresa" element={<Agendamento />} />

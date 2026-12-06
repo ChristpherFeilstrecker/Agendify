@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api, chaveAdmin, formatarDataHora, formatarPreco, type Empresa, type Profissional, type Servico } from '../api';
+import { api, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 
 interface Sessao {
   token: string;
@@ -22,7 +22,7 @@ interface MensagemSuporte { id: string; mensagem: string; resposta: string | nul
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-type Aba = 'agenda' | 'profissionais' | 'servicos' | 'financeiro' | 'perfil' | 'suporte';
+type Aba = 'agenda' | 'profissionais' | 'servicos' | 'financeiro' | 'whatsapp' | 'pagamento' | 'perfil' | 'suporte';
 
 function hojeISO(): string {
   const d = new Date();
@@ -53,6 +53,11 @@ export default function Admin() {
   const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
+  const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
+  const [uso, setUso] = useState<UsoWhatsapp | null>(null);
+  const [pagamento, setPagamento] = useState<PagamentoInfo | null>(null);
+  const [comprovante, setComprovante] = useState<File | null>(null);
+  const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
 
   const [formProf, setFormProf] = useState({ nome: '', especialidade: '', foto_url: '' });
   const [formServ, setFormServ] = useState({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissional_ids: [] as string[] });
@@ -84,11 +89,27 @@ export default function Admin() {
     setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
   }, [slug, token, dataAgenda]);
 
+  const carregarExtras = useCallback(async () => {
+    if (!token) return;
+    setNotificacoes(await api<Notificacao[]>(`/api/admin/${slug}/notificacoes`, {}, token));
+    if (sessao?.usuario.papel === 'master') {
+      const [info, usoMes, pag] = await Promise.all([
+        api<WhatsappInfo>(`/api/admin/${slug}/whatsapp`, {}, token),
+        api<UsoWhatsapp>(`/api/admin/${slug}/whatsapp/uso`, {}, token),
+        api<PagamentoInfo>(`/api/admin/${slug}/pagamento`, {}, token),
+      ]);
+      setWhatsappInfo(info);
+      setUso(usoMes);
+      setPagamento(pag);
+    }
+  }, [slug, token, sessao?.usuario.papel]);
+
   useEffect(() => {
     if (!token) return;
     carregarBase().catch((e: Error) => setErro(e.message));
     carregarAgenda().catch((e: Error) => setErro(e.message));
-  }, [token, carregarBase, carregarAgenda]);
+    carregarExtras().catch((e: Error) => setErro(e.message));
+  }, [token, carregarBase, carregarAgenda, carregarExtras]);
 
   async function login(ev: React.FormEvent) {
     ev.preventDefault();
@@ -115,6 +136,7 @@ export default function Admin() {
       setAviso(okMsg);
       await carregarBase();
       await carregarAgenda();
+      await carregarExtras();
     } catch (err) {
       setErro((err as Error).message);
     }
@@ -148,12 +170,33 @@ export default function Admin() {
         <button className="btn btn-secundario" onClick={sair}>Sair</button>
       </div>
       <div className="abas">
-        {(['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[]).map((a) => (
+        {(master
+          ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'pagamento', 'perfil', 'suporte'] as Aba[])
+          : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[])
+        ).map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
+      {notificacoes.filter((n) => !n.lida).slice(0, 1).map((n) => (
+        <div className="modal-fundo" key={n.id}>
+          <div className="modal">
+            <h2>{n.titulo}</h2>
+            <p>{n.mensagem}</p>
+            <button
+              className="btn"
+              onClick={() =>
+                acao(async () => {
+                  await api(`/api/admin/${slug}/notificacoes/${n.id}/lida`, { method: 'POST' }, token);
+                }, 'Notificação marcada como lida.')
+              }
+            >
+              Entendi
+            </button>
+          </div>
+        </div>
+      ))}
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
 
@@ -313,6 +356,128 @@ export default function Admin() {
                 </tbody>
               </table>
             </div>
+          )}
+        </div>
+      )}
+
+      {aba === 'whatsapp' && (
+        <div className="card">
+          <h2>WhatsApp da empresa</h2>
+          <p>
+            As mensagens saem pelo <strong>seu número de WhatsApp</strong>
+            {whatsappInfo?.whatsapp_telefone ? <> (<strong>{whatsappInfo.whatsapp_telefone}</strong>)</> : ' (cadastre o número no Perfil da empresa)'}
+            {whatsappInfo?.conexao ? <> · conexão: {whatsappInfo.conexao.status}</> : ' · número ainda não conectado na Meta'}.
+          </p>
+          <h3>Como funcionam os custos</h3>
+          <ul>
+            <li><strong>Confirmação após agendar:</strong> resposta dentro da janela de 24h aberta pelo cliente. Cada número tem <strong>1.000 mensagens de serviço grátis por mês</strong>; depois disso, R$ 0,035 por mensagem.</li>
+            <li><strong>Lembretes</strong> (1 dia antes e na manhã do dia): são enviados fora da janela, como template de utilidade aprovado pela Meta, e custam <strong>R$ 0,035 por mensagem entregue</strong>.</li>
+            <li>O contador abaixo mostra o uso do mês e a partir de quando começa a gastar.</li>
+          </ul>
+
+          <h3>Lembretes automáticos</h3>
+          {!whatsappInfo?.lembretes_permitidos && (
+            <p className="erro">Seu plano ({whatsappInfo?.plano_nome ?? 'Básico'}) inclui só a confirmação após o agendamento. Os lembretes estão disponíveis nos planos Intermediário e Completo.</p>
+          )}
+          <div className="linha">
+            <span>Lembrete 1 dia antes</span>
+            <label>
+              <input
+                type="checkbox"
+                style={{ width: 'auto' }}
+                disabled={!whatsappInfo?.lembretes_permitidos}
+                checked={Boolean(whatsappInfo?.lembrete_1_dia_ativo)}
+                onChange={(e) =>
+                  acao(async () => {
+                    await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ lembrete_1_dia_ativo: e.target.checked }) }, token);
+                  }, e.target.checked ? 'Lembrete de 1 dia antes ativado.' : 'Lembrete de 1 dia antes desativado.')
+                }
+              /> Ativado
+            </label>
+          </div>
+          <div className="linha">
+            <span>Lembrete na manhã do dia</span>
+            <label>
+              <input
+                type="checkbox"
+                style={{ width: 'auto' }}
+                disabled={!whatsappInfo?.lembretes_permitidos}
+                checked={Boolean(whatsappInfo?.lembrete_manha_ativo)}
+                onChange={(e) =>
+                  acao(async () => {
+                    await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ lembrete_manha_ativo: e.target.checked }) }, token);
+                  }, e.target.checked ? 'Lembrete da manhã ativado.' : 'Lembrete da manhã desativado.')
+                }
+              /> Ativado
+            </label>
+          </div>
+
+          <h3>Contador do mês{uso ? ` (${uso.mes})` : ''}</h3>
+          {uso ? (
+            <>
+              <p>Mensagens enviadas: <strong>{uso.total_enviadas}</strong> (confirmações: {uso.por_tipo.confirmacao ?? 0} · lembretes: {(uso.por_tipo.lembrete_1_dia ?? 0) + (uso.por_tipo.lembrete_manha ?? 0)})</p>
+              <p>Grátis estimadas: <strong>{uso.gratuitas_estimadas}</strong> de {uso.limite_gratis} mensagens de serviço do mês</p>
+              <p>Pagas estimadas: <strong>{uso.pagas_estimadas}</strong> · Custo estimado do mês: <strong>{formatarPreco(uso.custo_estimado_total)}</strong></p>
+              {uso.gratuitas_estimadas >= uso.limite_gratis
+                ? <p className="erro">A franquia grátis de mensagens de serviço deste mês acabou: as próximas respostas custam R$ 0,035 cada.</p>
+                : <p className="muted">Você ainda tem {uso.limite_gratis - uso.gratuitas_estimadas} mensagens de serviço grátis neste mês. Os lembretes (utilidade) custam R$ 0,035 desde a primeira.</p>}
+            </>
+          ) : (
+            <p className="muted">Carregando contador…</p>
+          )}
+        </div>
+      )}
+
+      {aba === 'pagamento' && (
+        <div className="card">
+          <h2>Pagamento da mensalidade</h2>
+          {pagamento ? (
+            <>
+              <p>Plano: <strong>{pagamento.plano_nome}</strong> · Valor do mês: <strong>{formatarPreco(pagamento.pagamento.valor)}</strong></p>
+              <p>
+                Status: <strong>{ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status}</strong>
+                {pagamento.pagamento.status === 'aguardando_confirmacao' && ' — recebemos seu comprovante e estamos conferindo.'}
+                {pagamento.pagamento.status === 'recusado' && pagamento.pagamento.observacao ? ` Motivo: ${pagamento.pagamento.observacao}` : ''}
+              </p>
+              {pagamento.recebedor.nome_recebedor && <p>Recebedor: {pagamento.recebedor.nome_recebedor}</p>}
+              {pagamento.recebedor.pix_qr_code_url && <img className="qr" src={pagamento.recebedor.pix_qr_code_url} alt="QR Code Pix" />}
+              {pagamento.recebedor.pix_copia_cola && (
+                <>
+                  <p className="codigo">{pagamento.recebedor.pix_copia_cola}</p>
+                  <button
+                    className="btn btn-secundario"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(pagamento.recebedor.pix_copia_cola ?? '');
+                      setAviso('Pix copia e cola copiado.');
+                    }}
+                  >
+                    Copiar Pix copia e cola
+                  </button>
+                </>
+              )}
+              {!pagamento.recebedor.pix_qr_code_url && !pagamento.recebedor.pix_copia_cola && (
+                <p className="muted">Os dados de pagamento ainda não foram cadastrados pela plataforma. Fale com o suporte.</p>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!comprovante) return;
+                  void acao(async () => {
+                    const form = new FormData();
+                    form.append('comprovante', comprovante);
+                    await apiForm(`/api/admin/${slug}/pagamento/comprovante`, form, token);
+                    setComprovante(null);
+                  }, 'Comprovante enviado. Status: aguardando confirmação.');
+                }}
+              >
+                <label>Comprovante de pagamento (imagem ou PDF, até 5MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setComprovante(e.target.files?.[0] ?? null)} required />
+                <button className="btn" type="submit" disabled={!comprovante}>Enviar comprovante</button>
+              </form>
+              <p className="muted">Depois do envio, o status fica como “aguardando confirmação” até conferirmos o recebimento. Você verá um aviso aqui quando o pagamento for confirmado.</p>
+            </>
+          ) : (
+            <p className="muted">Carregando pagamento…</p>
           )}
         </div>
       )}

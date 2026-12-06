@@ -19,11 +19,10 @@ e o GitHub estiver conectado, sem precisar redesenhar os endpoints.
   `403` sem permissão para aquele profissional/empresa, `404` empresa /
   profissional / serviço / agendamento não encontrado, `409` horário
   já ocupado (além da trava do banco).
-- Regras de plano **não** ficam fixas no código: ficam numa tabela de
-  configuração por plano (ex.: `financeiro: true/false`,
-  `lembretes_whatsapp: true/false`, `max_profissionais: 1 ou null`).
-  Isso porque a estrutura de planos (2 ou 3) ainda não foi decidida
-  pelo Christopher — mudar o plano não pode exigir mudar o banco.
+- Regras de plano ficam centralizadas em `api/src/config/planos.ts`
+  (preço, lembretes, financeiro, máx. de profissionais), com a
+  referência discutida em 2026-12-05: Básico R$ 19,90, Intermediário
+  R$ 29,90, Completo R$ 49,00. Mudar preço/regra não exige mudar o banco.
 
 ## 1. Cliente (sem senha)
 
@@ -55,16 +54,25 @@ pós-serviço, "qualquer profissional / primeiro horário livre".
 | `GET/POST/PUT/DELETE /api/admin/:slug/produtos...` | Produtos e custo, e o vínculo serviço ↔ produto (`servico_produtos`). |
 | `GET /api/admin/:slug/agenda?data=&profissional_id=` | Agenda do dia. Master vê todos (com seletor de profissional); profissional sem a permissão vê só os dele. |
 | `GET /api/admin/:slug/financeiro?de=&ate=&profissional_id=` | Por dia/semana/mês: serviços concluídos, quanto entrou (`preco_cobrado`), custo de produtos, comissão e lucro. **Só conta `status = 'concluido'`.** |
-| `GET/POST /api/admin/:slug/empresa` | Perfil/personalização: nome de exibição, imagem/logo, cores, Pix (QR + copia e cola). |
+| `GET/PUT /api/admin/:slug/empresa` | Perfil/personalização: nome de exibição, imagem/logo, cores, Pix (QR + copia e cola), WhatsApp da empresa e toggles dos lembretes (`lembrete_1_dia_ativo`, `lembrete_manha_ativo`). No plano Básico, ativar lembrete devolve `403`. |
+| `GET /api/admin/:slug/whatsapp` | WhatsApp cadastrado, plano, toggles e status da conexão. |
+| `GET /api/admin/:slug/whatsapp/uso?mes=YYYY-MM` | Contador do mês: enviadas (total e por tipo), grátis estimadas (serviço até 1.000), pagas estimadas e custo estimado total. |
+| `GET /api/admin/:slug/pagamento` | Mensalidade do mês (cria a linha da competência com o valor do plano) + dados de recebimento da plataforma (nome, QR Pix, copia e cola). |
+| `POST /api/admin/:slug/pagamento/comprovante` | Upload do comprovante (multipart, campo `comprovante`, imagem/PDF até 5MB) para o bucket privado `comprovantes`; status vira `aguardando_confirmacao`. Só o master da empresa. |
+| `GET /api/admin/:slug/notificacoes` e `POST .../notificacoes/:id/lida` | Avisos da empresa (pop-up no admin); não lidas primeiro. |
 | `GET/POST /api/admin/:slug/suporte` | Mensagens de suporte (`historico_chat`); a resposta da IA e o escalonamento para o WhatsApp do Christopher são da aplicação. |
 
 ## 3. Permissões (3 níveis)
 
-- **Christopher (master geral):** área própria (`/master` ou
-  `/controle-geral`), usuário + senha. Atenção: ainda **não há tabela**
-  para o login do próprio Christopher no script 01 — decidir se fica
-  numa tabela própria (`plataforma_admins`) ou no auth do Supabase
-  antes de construir o master.
+- **Christopher (master geral):** área `/master`, login em
+  `plataforma_admins` (bcrypt + JWT com papel `plataforma`, middleware
+  próprio). Rotas: `POST /api/master/login`, `GET/PUT /api/master/config`
+  (`plataforma_config`: QR Pix, copia e cola, e-mail e WhatsApp dele —
+  ele **não** é uma empresa), `GET /api/master/empresas` (plano +
+  pagamento do mês), `GET /api/master/pagamentos?status=`,
+  `GET /api/master/pagamentos/:id/comprovante` (URL assinada de 5 min),
+  `POST /api/master/pagamentos/:id/confirmar|recusar` (cria notificação
+  para a empresa). Login criado com `npm run criar-master` na API.
 - **Master da empresa:** `papel = 'master'`, um só por empresa (trava
   já no banco). Cria profissionais e usuários profissionais, troca a
   própria senha, **não** cria outro master. Vê todos os profissionais
@@ -115,14 +123,20 @@ Eventos:
 - `agendamento.criado` → confirmação no WhatsApp da empresa
   (todos os planos).
 - `agendamento.lembrete_1_dia` e `agendamento.lembrete_manha` →
-  lembretes 1 dia antes e na manhã do dia (plano Intermediário em
-  diante, conforme a decisão final de planos).
+  lembretes 1 dia antes e na manhã do dia, só no Intermediário/
+  Completo e só com o toggle correspondente ligado na empresa
+  (`lembrete_1_dia_ativo` / `lembrete_manha_ativo`). O Básico
+  recebe apenas a confirmação.
 - `suporte.escalado` → mensagem para o WhatsApp do Christopher com
   empresa + resumo, quando a IA não resolver.
 
 A API enfileira em `whatsapp_mensagens` ao criar o agendamento
-(confirmação em todos os planos; lembretes no Intermediário/Completo)
-e envia pela Cloud API com o `meta_phone_number_id` da empresa.
+(confirmação em todos os planos; lembretes no Intermediário/Completo
+com toggle ligado) e envia pela Cloud API com o
+`meta_phone_number_id` da empresa. Cada mensagem guarda `categoria`
+(`servico`/`utilidade`) e `custo_estimado`, que alimentam o contador
+da aba WhatsApp: serviço grátis até 1.000/mês por número; utilidade
+R$ 0,035 por mensagem entregue.
 
 ## 6. Decisões em aberto (antes ou durante a construção da API)
 
@@ -131,7 +145,7 @@ e envia pela Cloud API com o `meta_phone_number_id` da empresa.
    o banco e o upload de imagens; a API precisa de hospedagem à parte).
 3. Como a sessão do cliente persiste (sem senha): o front guarda o
    `cliente_id`/telefone localmente, ou a API emite um token curto?
-4. Login do Christopher no master: tabela própria ou auth do Supabase?
+4. ~~Login do Christopher no master~~ — decidido: tabela `plataforma_admins` + script `criar-master`.
 5. Conectar cada empresa na Meta (Embedded Signup/coexistência), aprovar os templates e agendar o processamento da fila (cron).
 6. Planos finais (2 ou 3; financeiro em qual plano) — vira só
    configuração por plano (§ 0), não muda os endpoints.
@@ -141,7 +155,7 @@ e envia pela Cloud API com o `meta_phone_number_id` da empresa.
 
 ## 7. Ordem sugerida depois do banco
 
-1. Rodar `01-banco-supabase.sql` no Supabase e confirmar as 11 tabelas (9 principais + 2 de ligação: `profissional_servicos` e `servico_produtos`).
+1. Rodar `01-banco-supabase.sql`, `02-whatsapp.sql` e `03-whatsapp-custos-pagamentos.sql` no Supabase e confirmar as 17 tabelas.
 2. Criar o repositório no GitHub (nome a definir) e subir este desenho
    + o SQL.
 3. API mínima, nesta ordem: `GET /empresas/:slug` → login por telefone

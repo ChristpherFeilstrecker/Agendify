@@ -1,11 +1,15 @@
 # Banco de dados (Supabase)
 
-`01-banco-supabase.sql` cria as 13 tabelas do Agendify (11 principais + 2 de ligação: `profissional_servicos` e `servico_produtos`). A tabela do suporte chama-se `historico_chat`.
+`01-banco-supabase.sql` cria as **17 tabelas** do Agendify (15 principais + 2 de ligação: `profissional_servicos` e `servico_produtos`): `empresas`, `usuarios_admin`, `profissionais`, `servicos`, `produtos`, `clientes`, `horarios_trabalho`, `agendamentos`, `historico_chat`, `whatsapp_conexoes`, `whatsapp_mensagens`, `plataforma_config`, `plataforma_admins`, `pagamentos_assinatura`, `notificacoes` e as 2 de ligação. Também cria o bucket privado `comprovantes` no Storage.
 
-O script 01 **já foi rodado com sucesso** no projeto Supabase do Christopher em 2026-12-05 (“Success. No rows returned”, com “Run without RLS”), na versão com 11 tabelas.
+Ordem para o projeto que já existe (rode no SQL Editor, um de cada vez):
 
-`02-whatsapp.sql` é a atualização do WhatsApp: adiciona `empresas.whatsapp_telefone` (o número de cada empresa, pelo qual os envios saem) e as tabelas `whatsapp_conexoes` e `whatsapp_mensagens`. Rode esse arquivo no SQL Editor do projeto que já existe. O script 01 atual já inclui tudo para instalações novas.
+1. `01-banco-supabase.sql` — **já rodado com sucesso** em 2026-12-05, na versão com 11 tabelas.
+2. `02-whatsapp.sql` — WhatsApp de cada empresa: `empresas.whatsapp_telefone`, `whatsapp_conexoes`, `whatsapp_mensagens`.
+3. `03-whatsapp-custos-pagamentos.sql` — toggles dos lembretes, categoria/custo das mensagens, `plataforma_config` (dados de recebimento do Christopher), `plataforma_admins` (login do master), `pagamentos_assinatura`, `notificacoes` e o bucket `comprovantes`.
 
-Para um projeto novo: Supabase → SQL Editor → New query → cole o `01-banco-supabase.sql` → Run. Não envie a senha do banco nem chaves para ninguém; a API usa `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` apenas no servidor (ver `api/.env.example`).
+Para um projeto novo, rode só o `01-banco-supabase.sql` atual: ele já inclui os scripts 02 e 03.
+
+Não envie a senha do banco nem chaves para ninguém; a API usa `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` apenas no servidor (ver `api/.env.example`). O login do master geral é criado com `npm run criar-master` na pasta `api/` (ver README da raiz).
 
 RLS está desligado por enquanto e deve ser ativado com políticas antes de produção pública.

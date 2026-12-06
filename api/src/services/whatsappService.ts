@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { planoDe, WHATSAPP_CUSTOS } from '../config/planos';
 import { db, type Empresa } from './empresaService';
 import { normalizarWhatsapp } from '../utils/phoneDates';
 import { unavailable } from '../utils/errors';
@@ -66,8 +67,18 @@ interface DadosAgendamento {
 }
 
 /**
- * Enfileira confirmação (todos os planos) e lembretes
- * (Intermediário/Completo) em whatsapp_mensagens.
+ * Enfileira a confirmação (todos os planos) e os lembretes em
+ * whatsapp_mensagens.
+ *
+ * Lembretes só existem no Intermediário/Completo E com o toggle
+ * correspondente ligado na empresa (lembrete_1_dia_ativo /
+ * lembrete_manha_ativo). O Básico nunca enfileira lembrete.
+ *
+ * Categoria/custo estimado (contador do admin):
+ * - confirmação = 'servico', custo 0 (resposta dentro da janela
+ *   de 24h; as 1.000 primeiras do mês são grátis por número);
+ * - lembretes = 'utilidade', R$ 0,035 por mensagem entregue.
+ *
  * Nunca derruba o agendamento: se a fila falhar, registra no log.
  */
 export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: DadosAgendamento): Promise<void> {
@@ -91,13 +102,15 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
         telefone_destino: destino,
         tipo: 'confirmacao',
         template_nome: 'confirmacao_agendamento',
+        categoria: 'servico',
+        custo_estimado: 0,
         parametros,
         agendado_para: agora.toISOString(),
       },
     ];
-    if (empresa.plano === 'intermediario' || empresa.plano === 'completo') {
+    if (planoDe(empresa.plano).lembretesWhatsapp) {
       const umDiaAntes = new Date(inicio.getTime() - 24 * 60 * 60_000);
-      if (umDiaAntes > agora) {
+      if (empresa.lembrete_1_dia_ativo && umDiaAntes > agora) {
         linhas.push({
           empresa_id: empresa.id,
           agendamento_id: dados.agendamentoId,
@@ -105,12 +118,14 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
           telefone_destino: destino,
           tipo: 'lembrete_1_dia',
           template_nome: 'lembrete_agendamento',
+          categoria: 'utilidade',
+          custo_estimado: WHATSAPP_CUSTOS.precoUtilidade,
           parametros,
           agendado_para: umDiaAntes.toISOString(),
         });
       }
       const manha = manhaDoDia(inicio);
-      if (manha > agora && manha < inicio) {
+      if (empresa.lembrete_manha_ativo && manha > agora && manha < inicio) {
         linhas.push({
           empresa_id: empresa.id,
           agendamento_id: dados.agendamentoId,
@@ -118,6 +133,8 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
           telefone_destino: destino,
           tipo: 'lembrete_manha',
           template_nome: 'lembrete_agendamento',
+          categoria: 'utilidade',
+          custo_estimado: WHATSAPP_CUSTOS.precoUtilidade,
           parametros,
           agendado_para: manha.toISOString(),
         });
@@ -222,4 +239,64 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
     }
   }
   return { enviadas, falhas };
+}
+
+export interface UsoWhatsapp {
+  mes: string;
+  total_enviadas: number;
+  por_tipo: Record<string, number>;
+  servico_enviadas: number;
+  utilidade_enviadas: number;
+  gratuitas_estimadas: number;
+  pagas_estimadas: number;
+  custo_estimado_total: number;
+  limite_gratis: number;
+  preco_utilidade: number;
+  preco_servico: number;
+}
+
+/**
+ * Contador do mês para a aba WhatsApp do admin.
+ * Conta só mensagens enviadas/entregues no mês (enviado_em).
+ * Estimativa: serviço grátis até 1.000/mês por número; utilidade
+ * sempre paga (R$ 0,035). Serviço acima de 1.000 também paga.
+ */
+export async function usoWhatsappMes(empresaId: string, mes: string): Promise<UsoWhatsapp> {
+  const [ano, mesNum] = mes.split('-').map(Number);
+  const inicio = new Date(Date.UTC(ano, mesNum - 1, 1));
+  const fim = new Date(Date.UTC(ano, mesNum, 1));
+  const { data, error } = await db()
+    .from('whatsapp_mensagens')
+    .select('tipo, categoria, custo_estimado, status, enviado_em')
+    .eq('empresa_id', empresaId)
+    .in('status', ['enviada', 'entregue'])
+    .gte('enviado_em', inicio.toISOString())
+    .lt('enviado_em', fim.toISOString());
+  if (error) throw error;
+  const porTipo: Record<string, number> = {};
+  let servico = 0;
+  let utilidade = 0;
+  for (const m of data ?? []) {
+    porTipo[m.tipo] = (porTipo[m.tipo] ?? 0) + 1;
+    if (m.categoria === 'utilidade') utilidade++;
+    else servico++; // sem categoria (linhas antigas): trata como serviço
+  }
+  const limite = WHATSAPP_CUSTOS.limiteGratisServicoMes;
+  const servicoGratis = Math.min(servico, limite);
+  const servicoPagas = Math.max(0, servico - limite);
+  const pagas = utilidade + servicoPagas;
+  const custo = utilidade * WHATSAPP_CUSTOS.precoUtilidade + servicoPagas * WHATSAPP_CUSTOS.precoServico;
+  return {
+    mes,
+    total_enviadas: servico + utilidade,
+    por_tipo: porTipo,
+    servico_enviadas: servico,
+    utilidade_enviadas: utilidade,
+    gratuitas_estimadas: servicoGratis,
+    pagas_estimadas: pagas,
+    custo_estimado_total: Number(custo.toFixed(4)),
+    limite_gratis: limite,
+    preco_utilidade: WHATSAPP_CUSTOS.precoUtilidade,
+    preco_servico: WHATSAPP_CUSTOS.precoServico,
+  };
 }

@@ -81,3 +81,12 @@
 1. Christopher conecta o GitHub e informa o nome do site/repositório.
 2. Dovakin cria o repositório e começa pela **parte 1: banco de dados**, depois API e front, mandando link de prévia e prints a cada evolução.
 3. Decidir os itens 3–5 da seção 6 antes (ou durante) a construção da API, pois afetam o desenho do banco.
+
+## 10. Decisões de 2026-12-05 (WhatsApp, custos e pagamento da assinatura)
+
+- **Envios pelo WhatsApp de cada empresa:** o número fica em `empresas.whatsapp_telefone`; a conexão, em `whatsapp_conexoes`; a fila/log, em `whatsapp_mensagens`. Caminho: API oficial da Meta (Cloud API).
+- **Básico:** só a mensagem de confirmação após o agendamento. **Intermediário e Completo:** também lembrete 1 dia antes e na manhã do dia — cada lembrete é **opcional**, com toggle ligar/desligar no admin (`lembrete_1_dia_ativo`, `lembrete_manha_ativo`).
+- **Aba WhatsApp no admin** explica os gastos e tem o contador do mês: 1.000 mensagens de serviço grátis/mês por número dentro da janela de 24h; lembrete fora da janela é template de utilidade a R$ 0,035 por mensagem entregue. O contador mostra enviadas, grátis estimadas, pagas estimadas e custo estimado, e avisa quando a franquia grátis acaba.
+- **Aba Pagamento no admin:** mostra o valor do mês do plano, o QR Pix e o copia e cola do Christopher, e permite enviar o comprovante. Ao enviar, fica "aguardando confirmação". O Christopher confere no master se o dinheiro entrou e confirma; a empresa vê um pop-up "Pagamento confirmado" (texto final pode mudar). Se recusar, informa o motivo e a empresa é avisada.
+- **Dados do Christopher:** ficam em `plataforma_config` (nome recebedor, e-mail, WhatsApp, QR Pix, copia e cola) e o login dele em `plataforma_admins`. Ele **não** é cadastrado como empresa.
+- **Painel master (`/master`):** empresas com plano e pagamento do mês, pagamentos aguardando confirmação com acesso ao comprovante, confirmar/recusar, e a configuração dos dados de recebimento.

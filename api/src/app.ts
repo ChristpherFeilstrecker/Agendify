@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { env, supabaseConfigurado } from './config/env';
 import publicRoutes from './routes/publicRoutes';
 import adminRoutes from './routes/adminRoutes';
+import masterRoutes from './routes/masterRoutes';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
@@ -18,6 +19,7 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, servico: 'agendify-api', supabase_configurado: supabaseConfigurado() });
 });
 
+app.use('/api/master', masterRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', publicRoutes);
 

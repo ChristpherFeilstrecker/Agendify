@@ -1,0 +1,64 @@
+/**
+ * Planos do Agendify — referência atual discutida com o Christopher
+ * em 2026-12-05. Os preços/regras podem mudar; por isso ficam
+ * centralizados aqui, e não espalhados pelo código nem no banco.
+ *
+ * - Básico: só agendamento + confirmação no WhatsApp após agendar.
+ *   Sem lembretes, 1 profissional.
+ * - Intermediário: + lembretes de WhatsApp (1 dia antes e na manhã
+ *   do dia, cada um com toggle ligar/desligar no admin).
+ * - Completo: + financeiro completo, produtos/custos e vários
+ *   profissionais.
+ */
+
+export type PlanoId = 'basico' | 'intermediario' | 'completo';
+
+export interface Plano {
+  id: PlanoId;
+  nome: string;
+  precoMensal: number;
+  lembretesWhatsapp: boolean;
+  financeiro: boolean;
+  maxProfissionais: number | null; // null = sem limite definido
+}
+
+export const PLANOS: Record<PlanoId, Plano> = {
+  basico: {
+    id: 'basico',
+    nome: 'Básico',
+    precoMensal: 19.9,
+    lembretesWhatsapp: false,
+    financeiro: false,
+    maxProfissionais: 1,
+  },
+  intermediario: {
+    id: 'intermediario',
+    nome: 'Intermediário',
+    precoMensal: 29.9,
+    lembretesWhatsapp: true,
+    financeiro: false,
+    maxProfissionais: 1,
+  },
+  completo: {
+    id: 'completo',
+    nome: 'Completo',
+    precoMensal: 49.0,
+    lembretesWhatsapp: true,
+    financeiro: true,
+    maxProfissionais: null,
+  },
+};
+
+export function planoDe(plano: string): Plano {
+  return PLANOS[plano as PlanoId] ?? PLANOS.basico;
+}
+
+/** Custos do WhatsApp oficial (Meta, Brasil, tabela de 01/10/2026). */
+export const WHATSAPP_CUSTOS = {
+  /** Mensagens de serviço grátis por mês em cada número (janela de 24h). */
+  limiteGratisServicoMes: 1000,
+  /** R$ por mensagem de utilidade entregue (lembretes fora da janela). */
+  precoUtilidade: 0.035,
+  /** R$ por mensagem de serviço após as 1.000 grátis do mês. */
+  precoServico: 0.035,
+} as const;

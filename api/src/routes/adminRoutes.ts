@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import multer from 'multer';
 import { z } from 'zod';
 import { buscarEmpresaPorSlug, db } from '../services/empresaService';
 import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
-import { badRequest, forbidden, notFound, unauthorized } from '../utils/errors';
+import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
 import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
-import { buscarConexao, processarFilaEmpresa } from '../services/whatsappService';
+import { buscarConexao, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
+import { planoDe } from '../config/planos';
+import { buscarConfigPlataforma, competenciaDe, obterOuCriarPagamento } from '../services/pagamentoService';
 
 const router = Router();
 const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
@@ -503,14 +506,22 @@ router.put(
         pix_qr_code_url: z.string().nullable().optional(),
         pix_copia_cola: z.string().nullable().optional(),
         whatsapp_telefone: z.string().nullable().optional(),
+        lembrete_1_dia_ativo: z.boolean().optional(),
+        lembrete_manha_ativo: z.boolean().optional(),
       })
       .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (
+      !planoDe(empresa.plano).lembretesWhatsapp &&
+      (body.lembrete_1_dia_ativo === true || body.lembrete_manha_ativo === true)
+    ) {
+      throw forbidden('Lembretes de WhatsApp não estão incluídos no plano Básico. Faça upgrade para o Intermediário ou Completo.');
+    }
     if (body.whatsapp_telefone) {
       const normalizado = normalizarWhatsapp(body.whatsapp_telefone);
       if (!normalizado) throw badRequest('WhatsApp da empresa inválido: informe DDD + número');
       body.whatsapp_telefone = normalizado;
     }
-    const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db().from('empresas').update(body).eq('id', empresa.id).select('*').single();
     if (error) throw error;
     res.json(data);
@@ -526,7 +537,27 @@ router.get(
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const conexao = await buscarConexao(empresa.id);
-    res.json({ whatsapp_telefone: empresa.whatsapp_telefone, conexao });
+    const plano = planoDe(empresa.plano);
+    res.json({
+      whatsapp_telefone: empresa.whatsapp_telefone,
+      plano: empresa.plano,
+      plano_nome: plano.nome,
+      lembretes_permitidos: plano.lembretesWhatsapp,
+      lembrete_1_dia_ativo: empresa.lembrete_1_dia_ativo,
+      lembrete_manha_ativo: empresa.lembrete_manha_ativo,
+      conexao,
+    });
+  }),
+);
+
+router.get(
+  '/:slug/whatsapp/uso',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const mes = String(req.query.mes ?? competenciaDe().slice(0, 7));
+    if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    res.json(await usoWhatsappMes(empresa.id, mes));
   }),
 );
 
@@ -596,6 +627,115 @@ router.post(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const resultado = await processarFilaEmpresa(empresa.id);
     res.json(resultado);
+  }),
+);
+
+/* ---------- Pagamento da assinatura (mensalidade) ---------- */
+router.get(
+  '/:slug/pagamento',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const pagamento = await obterOuCriarPagamento(empresa);
+    const config = await buscarConfigPlataforma();
+    const plano = planoDe(empresa.plano);
+    res.json({
+      plano: empresa.plano,
+      plano_nome: plano.nome,
+      valor_mensal: plano.precoMensal,
+      pagamento,
+      recebedor: {
+        nome_recebedor: config.nome_recebedor,
+        pix_qr_code_url: config.pix_qr_code_url,
+        pix_copia_cola: config.pix_copia_cola,
+      },
+    });
+  }),
+);
+
+const uploadComprovante = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'].includes(file.mimetype);
+    if (ok) cb(null, true);
+    else cb(new Error('Envie uma imagem (PNG/JPG/WEBP) ou PDF'));
+  },
+});
+
+router.post(
+  '/:slug/pagamento/comprovante',
+  requireMaster,
+  (req, res, next) => {
+    uploadComprovante.single('comprovante')(req, res, (err: unknown) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : 'Arquivo inválido';
+        next(badRequest(msg.includes('File too large') ? 'Arquivo maior que 5MB' : msg));
+        return;
+      }
+      next();
+    });
+  },
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw badRequest('Envie o arquivo do comprovante no campo "comprovante"');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const pagamento = await obterOuCriarPagamento(empresa);
+    const ext = (req.file.originalname.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+    const caminho = `${empresa.id}/${pagamento.competencia}/${Date.now()}.${ext}`;
+    const { error: upError } = await db().storage.from('comprovantes').upload(caminho, req.file.buffer, {
+      contentType: req.file.mimetype,
+      upsert: true,
+    });
+    if (upError) throw unavailable('Storage de comprovantes indisponível. Confira o bucket "comprovantes" no Supabase.');
+    const { data, error } = await db()
+      .from('pagamentos_assinatura')
+      .update({
+        comprovante_path: caminho,
+        status: 'aguardando_confirmacao',
+        pago_em: new Date().toISOString(),
+        confirmado_em: null,
+        confirmado_por: null,
+        observacao: null,
+      })
+      .eq('id', pagamento.id)
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+/* ---------- Notificações ---------- */
+router.get(
+  '/:slug/notificacoes',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('notificacoes')
+      .select('*')
+      .eq('empresa_id', empresa.id)
+      .order('lida', { ascending: true })
+      .order('criado_em', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/notificacoes/:id/lida',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('notificacoes')
+      .update({ lida: true })
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Notificação não encontrada');
+    res.json(data);
   }),
 );
 

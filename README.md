@@ -14,9 +14,9 @@ agendify/
 
 ## Status
 
-- **Banco:** pronto no Supabase (11 tabelas, incluindo `historico_chat`), rodado com sucesso em 2026-12-05.
+- **Banco:** 17 tabelas. O script 01 (versão com 11 tabelas) já rodou com sucesso em 2026-12-05; rode também `supabase/02-whatsapp.sql` e `supabase/03-whatsapp-custos-pagamentos.sql` no SQL Editor (nessa ordem).
 - **RLS:** desligado por enquanto (rodado com “Run without RLS”); ativar com políticas quando a API/auth estiver fechada. A API usa a `service_role` apenas no servidor e nunca expõe essa chave no front.
-- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). WhatsApp: fila de confirmação/lembretes pelo número de cada empresa implementada (script `supabase/02-whatsapp.sql`); falta conectar o número na Meta e aprovar os templates. Pendentes: painel master do Christopher, upload de imagens, RLS.
+- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). WhatsApp: confirmação em todos os planos; lembretes (1 dia antes e manhã do dia) só no Intermediário/Completo, cada um com toggle no admin, com contador de uso/custo do mês. Pagamento da assinatura: aba Pagamento no admin (Pix do Christopher + upload de comprovante) e confirmação manual no painel master (`/master`), com pop-up de aviso para a empresa. Pendentes: conectar os números na Meta e aprovar os templates, upload de imagens (logo/QR), RLS.
 
 ## Como rodar localmente
 
@@ -42,6 +42,17 @@ npm run dev            # http://localhost:5173
 
 Na raiz também há atalhos: `npm run dev:api`, `npm run dev:web`, `npm run build`.
 
+### 3. Criar o login do master geral (Christopher)
+
+Com os scripts 02 e 03 rodados e o `api/.env` preenchido:
+
+```bash
+cd api
+npm run criar-master -- <usuario> <email> <senha>
+```
+
+Isso grava só o hash bcrypt em `plataforma_admins` (nenhuma senha vai para o repositório). Depois entre em `http://localhost:5173/master`, cadastre seu QR Pix/copia e cola em **Configuração** e confirme os pagamentos das empresas em **Pagamentos**.
+
 ## Variáveis de ambiente
 
 API (`api/.env`): `PORT`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, só servidor), `JWT_SECRET`, `CORS_ORIGIN`.
@@ -60,4 +71,12 @@ Nunca commite `.env` nem chaves reais — use os `.env.example` como modelo.
 
 ## Admin
 
-`/admin/<empresa>` com usuário + senha (JWT). Master da empresa vê tudo; profissional vê a agenda dele e, conforme as permissões, outros profissionais e o financeiro. Abas: Agenda, Profissionais, Serviços, Financeiro, Perfil da empresa e Suporte (`historico_chat`).
+`/admin/<empresa>` com usuário + senha (JWT). Master da empresa vê tudo; profissional vê a agenda dele e, conforme as permissões, outros profissionais e o financeiro. Abas: Agenda, Profissionais, Serviços, Financeiro, WhatsApp (custos, toggles dos lembretes e contador do mês), Pagamento (mensalidade via Pix + comprovante), Perfil da empresa e Suporte (`historico_chat`). Notificações não lidas (ex.: pagamento confirmado) abrem em pop-up ao entrar.
+
+## Planos e custos de WhatsApp
+
+Referência atual (2026-12-05, em `api/src/config/planos.ts`): Básico R$ 19,90 (só confirmação no WhatsApp, 1 profissional), Intermediário R$ 29,90 (+ lembretes com toggles), Completo R$ 49,00 (+ financeiro e vários profissionais). Na API oficial da Meta (Brasil): 1.000 mensagens de serviço grátis/mês por número dentro da janela de 24h; lembrete fora da janela é template de utilidade a R$ 0,035 por mensagem entregue. A aba WhatsApp do admin mostra o contador do mês.
+
+## Master da plataforma
+
+`/master` é a área do Christopher: empresas e planos, pagamentos aguardando confirmação (com link temporário para o comprovante), confirmar/recusar com notificação para a empresa, e a configuração dos dados de recebimento dele (`plataforma_config` — ele não é uma empresa na tabela `empresas`).

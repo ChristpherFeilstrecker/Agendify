@@ -9,6 +9,64 @@ export interface Empresa {
   cor_secundaria: string | null;
   plano: string;
   whatsapp_telefone?: string | null;
+  lembrete_1_dia_ativo?: boolean;
+  lembrete_manha_ativo?: boolean;
+}
+
+export interface UsoWhatsapp {
+  mes: string;
+  total_enviadas: number;
+  por_tipo: Record<string, number>;
+  servico_enviadas: number;
+  utilidade_enviadas: number;
+  gratuitas_estimadas: number;
+  pagas_estimadas: number;
+  custo_estimado_total: number;
+  limite_gratis: number;
+  preco_utilidade: number;
+  preco_servico: number;
+}
+
+export interface WhatsappInfo {
+  whatsapp_telefone: string | null;
+  plano: string;
+  plano_nome: string;
+  lembretes_permitidos: boolean;
+  lembrete_1_dia_ativo: boolean;
+  lembrete_manha_ativo: boolean;
+  conexao: { status: string; provedor: string } | null;
+}
+
+export type StatusPagamento = 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado';
+
+export interface PagamentoInfo {
+  plano: string;
+  plano_nome: string;
+  valor_mensal: number;
+  pagamento: {
+    id: string;
+    competencia: string;
+    valor: number;
+    status: StatusPagamento;
+    comprovante_path: string | null;
+    pago_em: string | null;
+    confirmado_em: string | null;
+    observacao: string | null;
+  };
+  recebedor: {
+    nome_recebedor: string | null;
+    pix_qr_code_url: string | null;
+    pix_copia_cola: string | null;
+  };
+}
+
+export interface Notificacao {
+  id: string;
+  tipo: string;
+  titulo: string;
+  mensagem: string;
+  lida: boolean;
+  criado_em: string;
 }
 
 export interface Cliente {
@@ -59,6 +117,22 @@ export async function api<T>(path: string, init: RequestInit = {}, token?: strin
   return data as T;
 }
 
+/** Envio de arquivo (FormData) — sem Content-Type JSON. */
+export async function apiForm<T>(path: string, form: FormData, token?: string): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, { method: 'POST', body: form, headers });
+  } catch {
+    throw new ApiError(0, 'Não foi possível falar com a API. Verifique se ela está rodando.');
+  }
+  const text = await res.text();
+  const data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+  if (!res.ok) throw new ApiError(res.status, String(data?.erro ?? 'Erro inesperado'));
+  return data as T;
+}
+
 export function mascaraTelefone(valor: string): string {
   const d = valor.replace(/\D/g, '').slice(0, 11);
   if (d.length <= 2) return d ? `(${d}` : '';
@@ -92,6 +166,16 @@ export function chaveSelecao(slug: string): string {
 export function chaveAdmin(slug: string): string {
   return `agendify:admin:${slug}`;
 }
+export function chaveMaster(): string {
+  return 'agendify:master';
+}
+
+export const ROTULO_STATUS_PAGAMENTO: Record<string, string> = {
+  aguardando_pagamento: 'Aguardando pagamento',
+  aguardando_confirmacao: 'Aguardando confirmação',
+  confirmado: 'Pagamento confirmado',
+  recusado: 'Pagamento recusado',
+};
 
 export function aplicarCores(empresa: Empresa | null): void {
   if (empresa?.cor_primaria) document.documentElement.style.setProperty('--cor-primaria', empresa.cor_primaria);

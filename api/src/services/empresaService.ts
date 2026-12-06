@@ -17,6 +17,8 @@ export interface Empresa {
   cor_secundaria: string | null;
   plano: string;
   whatsapp_telefone: string | null;
+  lembrete_1_dia_ativo: boolean;
+  lembrete_manha_ativo: boolean;
   pix_qr_code_url: string | null;
   pix_copia_cola: string | null;
   criado_em: string;

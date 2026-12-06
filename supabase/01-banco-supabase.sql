@@ -26,6 +26,8 @@ create table if not exists empresas (
     check (plano in ('basico', 'intermediario', 'completo')),
   whatsapp_telefone text
     check (whatsapp_telefone is null or whatsapp_telefone ~ '^[0-9]{10,15}$'), -- WhatsApp da empresa (só dígitos, com DDI); os envios saem por este número
+  lembrete_1_dia_ativo boolean not null default true,  -- toggle: lembrete 1 dia antes (Intermediário/Completo)
+  lembrete_manha_ativo boolean not null default true,  -- toggle: lembrete na manhã do dia (Intermediário/Completo)
   pix_qr_code_url text,                   -- imagem do QR Code cadastrada no admin
   pix_copia_cola text,                    -- código copia e cola do Pix
   criado_em timestamptz not null default now()
@@ -234,6 +236,9 @@ create table if not exists whatsapp_mensagens (
   tipo text not null
     check (tipo in ('confirmacao', 'lembrete_1_dia', 'lembrete_manha', 'link_agendamento', 'suporte_escalado')),
   template_nome text,
+  categoria text
+    check (categoria in ('servico', 'utilidade')), -- servico: 1.000 grátis/mês; utilidade: R$ 0,035
+  custo_estimado numeric(10,4) not null default 0,
   parametros jsonb not null default '{}'::jsonb,
   status text not null default 'pendente'
     check (status in ('pendente', 'enviada', 'entregue', 'falhou', 'cancelada')),
@@ -243,6 +248,62 @@ create table if not exists whatsapp_mensagens (
   enviado_em timestamptz,
   criado_em timestamptz not null default now()
 );
+
+-- ------------------------------------------------------------
+-- 11. Plataforma: master geral, pagamento da assinatura e
+--     notificações (script 03 incorporado)
+--     Os dados de recebimento do Christopher (QR Pix, copia e
+--     cola, e-mail, WhatsApp) ficam em plataforma_config — ele
+--     NÃO é uma empresa na tabela empresas.
+-- ------------------------------------------------------------
+create table if not exists plataforma_config (
+  id integer primary key check (id = 1),
+  nome_recebedor text,
+  email text,
+  whatsapp_telefone text,
+  pix_qr_code_url text,
+  pix_copia_cola text,
+  atualizado_em timestamptz not null default now()
+);
+insert into plataforma_config (id) values (1) on conflict (id) do nothing;
+
+create table if not exists plataforma_admins (
+  id uuid primary key default gen_random_uuid(),
+  nome_usuario text not null unique,
+  email text not null unique,
+  senha_hash text not null,
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists pagamentos_assinatura (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  competencia date not null,             -- 1º dia do mês
+  valor numeric(10,2) not null check (valor >= 0),
+  status text not null default 'aguardando_pagamento'
+    check (status in ('aguardando_pagamento', 'aguardando_confirmacao', 'confirmado', 'recusado')),
+  comprovante_path text,                 -- caminho no bucket privado 'comprovantes'
+  pago_em timestamptz,
+  confirmado_em timestamptz,
+  confirmado_por uuid references plataforma_admins(id) on delete set null,
+  observacao text,
+  criado_em timestamptz not null default now(),
+  unique (empresa_id, competencia)
+);
+
+create table if not exists notificacoes (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  tipo text not null,
+  titulo text not null,
+  mensagem text not null,
+  lida boolean not null default false,
+  criado_em timestamptz not null default now()
+);
+
+insert into storage.buckets (id, name, public)
+values ('comprovantes', 'comprovantes', false)
+on conflict (id) do nothing;
 
 -- ------------------------------------------------------------
 -- Índices para as consultas mais comuns da API
@@ -256,6 +317,9 @@ create index if not exists idx_agendamentos_cliente on agendamentos (cliente_id,
 create index if not exists idx_whatsapp_mensagens_fila on whatsapp_mensagens (status, agendado_para);
 create index if not exists idx_whatsapp_mensagens_empresa on whatsapp_mensagens (empresa_id, criado_em desc);
 create index if not exists idx_whatsapp_mensagens_agendamento on whatsapp_mensagens (agendamento_id);
+create index if not exists idx_pagamentos_empresa on pagamentos_assinatura (empresa_id, competencia desc);
+create index if not exists idx_pagamentos_status on pagamentos_assinatura (status, competencia);
+create index if not exists idx_notificacoes_empresa on notificacoes (empresa_id, lida, criado_em desc);
 
 -- ------------------------------------------------------------
 -- Notas / o que ficou DE FORA de propósito
@@ -267,6 +331,15 @@ create index if not exists idx_whatsapp_mensagens_agendamento on whatsapp_mensag
 --   Caminho recomendado: API oficial da Meta (Cloud API), com
 --   templates de utilidade. Evolution/Z-API ficam como opção
 --   não oficial registrada em whatsapp_conexoes.provedor.
+--   Lembretes têm toggles por empresa (lembrete_1_dia_ativo /
+--   lembrete_manha_ativo) e só existem no Intermediário/Completo;
+--   o custo estimado de cada mensagem fica em
+--   whatsapp_mensagens.categoria/custo_estimado.
+-- - Assinatura das empresas: mensalidade em
+--   pagamentos_assinatura, com comprovante no bucket privado
+--   'comprovantes' e confirmação manual no painel master.
+--   Os dados de recebimento do Christopher ficam em
+--   plataforma_config (ele não é uma empresa).
 -- - Planos (2 ou 3, financeiro no Intermediário ou só no
 --   Completo): decisão pendente do Christopher. O banco já tem
 --   as tabelas de financeiro/produtos/comissão; o que cada plano
