@@ -136,6 +136,7 @@ export default function Master() {
   const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
   const [modalSenha, setModalSenha] = useState(false);
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
+  const [linksCopiados, setLinksCopiados] = useState('');
   const [buscaEmpresa, setBuscaEmpresa] = useState('');
   const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
   const [emailEsqueci, setEmailEsqueci] = useState('');
@@ -320,7 +321,7 @@ export default function Master() {
                 placeholder="salao-da-maria"
                 required
               />
-              <p className="muted">Link do cliente: {window.location.origin}/{novaEmpresa.slug || '...'} · Link do admin: {window.location.origin}/admin/{novaEmpresa.slug || '...'}</p>
+              <p className="muted">Link de agendamento: {window.location.origin}/{novaEmpresa.slug || '...'} · Link do admin: {window.location.origin}/admin/{novaEmpresa.slug || '...'}</p>
               <label>Plano</label>
               <select value={novaEmpresa.plano} onChange={(e) => setNovaEmpresa((n) => ({ ...n, plano: e.target.value }))}>
                 {PLANOS_OPCOES.map((p) => (
@@ -363,7 +364,7 @@ export default function Master() {
             <h2>Empresas cadastradas</h2>
             {empresaCriada && (
               <p className="ok">
-                Empresa {empresaCriada.nome_exibicao} cadastrada. Link do cliente: {window.location.origin}/{empresaCriada.slug} · Admin: {window.location.origin}/admin/{empresaCriada.slug}
+                Empresa {empresaCriada.nome_exibicao} cadastrada. Link de agendamento: {window.location.origin}/{empresaCriada.slug} · Admin: {window.location.origin}/admin/{empresaCriada.slug}
               </p>
             )}
             <input
@@ -386,8 +387,31 @@ export default function Master() {
                     Plano {e.plano_nome} ({formatarPreco(e.plano_preco)}/mês) · WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
                     {e.master ? ` · Master: ${e.master.nome_usuario} (${e.master.email})` : ''}
                   </div>
-                  <div className="muted">
-                    Cliente: {window.location.origin}/{e.slug} · Admin: {window.location.origin}/admin/{e.slug}
+                  <div className="muted" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', justifyContent: 'space-between' }}>
+                    <div>
+                      <div>Agendamento: <a href={`${window.location.origin}/${e.slug}`} target="_blank" rel="noreferrer">{window.location.origin}/{e.slug}</a></div>
+                      <div>Admin: <a href={`${window.location.origin}/admin/${e.slug}`} target="_blank" rel="noreferrer">{window.location.origin}/admin/{e.slug}</a></div>
+                    </div>
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() => {
+                        const texto = [
+                          `Olá! Seu Agendify está pronto.`,
+                          ``,
+                          `Link de agendamento (para suas clientes):`,
+                          `${window.location.origin}/${e.slug}`,
+                          ``,
+                          `Link do painel (admin):`,
+                          `${window.location.origin}/admin/${e.slug}`,
+                        ].join('\n');
+                        void navigator.clipboard.writeText(texto).then(() => {
+                          setLinksCopiados(e.id);
+                          setTimeout(() => setLinksCopiados((atual) => (atual === e.id ? '' : atual)), 2500);
+                        });
+                      }}
+                    >
+                      {linksCopiados === e.id ? 'Copiado!' : 'Copiar links'}
+                    </button>
                   </div>
                   <div className={e.bloqueada ? 'erro' : 'muted'}>
                     {ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao}
