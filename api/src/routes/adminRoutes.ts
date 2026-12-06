@@ -25,16 +25,19 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = z.object({ nome_usuario: z.string().trim().min(1), senha: z.string().min(1) }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const { data: usuario, error } = await db()
+    // Aceita nome de usuário OU e-mail como login.
+    const loginDigitado = body.nome_usuario.trim();
+    const { data: candidatos, error } = await db()
       .from('usuarios_admin')
       .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro')
       .eq('empresa_id', empresa.id)
-      .eq('nome_usuario', body.nome_usuario)
-      .maybeSingle();
+      .or(`nome_usuario.eq.${loginDigitado.replace(/[,()]/g, '')},email.ilike.${loginDigitado.replace(/[,()]/g, '')}`);
     if (error) throw error;
+    let usuario = null;
+    for (const candidato of candidatos ?? []) {
+      if (await bcrypt.compare(body.senha, candidato.senha_hash)) { usuario = candidato; break; }
+    }
     if (!usuario) throw unauthorized('Usuário ou senha inválidos');
-    const ok = await bcrypt.compare(body.senha, usuario.senha_hash);
-    if (!ok) throw unauthorized('Usuário ou senha inválidos');
     const token = assinarToken({
       sub: usuario.id,
       empresa_id: empresa.id,

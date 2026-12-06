@@ -22,15 +22,18 @@ router.post(
   '/login',
   asyncHandler(async (req, res) => {
     const body = z.object({ nome_usuario: z.string().trim().min(1), senha: z.string().min(1) }).parse(req.body);
-    const { data: admin, error } = await db()
+    // Aceita nome de usuário OU e-mail como login.
+    const loginDigitado = body.nome_usuario.trim().replace(/[,()]/g, '');
+    const { data: candidatos, error } = await db()
       .from('plataforma_admins')
       .select('id, nome_usuario, email, senha_hash')
-      .eq('nome_usuario', body.nome_usuario)
-      .maybeSingle();
+      .or(`nome_usuario.eq.${loginDigitado},email.ilike.${loginDigitado}`);
     if (error) throw error;
+    let admin = null;
+    for (const candidato of candidatos ?? []) {
+      if (await bcrypt.compare(body.senha, candidato.senha_hash)) { admin = candidato; break; }
+    }
     if (!admin) throw unauthorized('Usuário ou senha inválidos');
-    const ok = await bcrypt.compare(body.senha, admin.senha_hash);
-    if (!ok) throw unauthorized('Usuário ou senha inválidos');
     const token = assinarTokenPlataforma({ sub: admin.id, papel: 'plataforma', nome_usuario: admin.nome_usuario });
     res.json({ token, usuario: { id: admin.id, nome_usuario: admin.nome_usuario, email: admin.email, papel: 'plataforma' } });
   }),

@@ -223,7 +223,7 @@ export default function Admin() {
         <div className="card">
           <h1>Admin — {slug}</h1>
           <form onSubmit={login}>
-            <label>Usuário</label>
+            <label>Usuário ou e-mail</label>
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
             <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />

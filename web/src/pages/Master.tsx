@@ -339,7 +339,7 @@ export default function Master() {
           <h1>Master — PlinWeb</h1>
           <p className="muted">Área do dono da plataforma. O login é criado com <span className="codigo">npm run criar-master</span> na pasta da API.</p>
           <form onSubmit={login}>
-            <label>Usuário</label>
+            <label>Usuário ou e-mail</label>
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
             <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
