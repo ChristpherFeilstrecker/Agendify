@@ -235,12 +235,13 @@ export default function Admin() {
 
   return (
     <div className="container">
-      <div className="linha" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div className="linha" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
         <div>
           <h1 style={{ margin: 0 }}>Admin</h1>
           <p className="muted">{sessao.usuario.nome_usuario} ({sessao.usuario.papel})</p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flex: '1 1 280px' }}>
+        <div style={{ flex: '1 1 260px', display: 'flex', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 560 }}>
           {assinaturaPronta && assinatura?.situacao === 'pendente' && (
             <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB', margin: 0, padding: '10px 14px' }}>
               {assinatura.vencimento && new Date().toISOString().slice(0, 10) > assinatura.vencimento ? (
@@ -273,8 +274,9 @@ export default function Admin() {
               Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
             </div>
           )}
-          <button className="btn btn-secundario" onClick={sair}>Sair</button>
         </div>
+        </div>
+        <button className="btn btn-secundario" onClick={sair}>Sair</button>
       </div>
       <div className="abas">
         {(bloqueada
