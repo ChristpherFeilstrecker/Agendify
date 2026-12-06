@@ -87,6 +87,10 @@ export default function Admin() {
   const assinatura = pagamento
     ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), bloqueio_manual: Boolean(pagamento.bloqueio_manual), vencimento: pagamento.vencimento ?? null, tolerancia_ate: pagamento.tolerancia_ate ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
     : sessao?.assinatura;
+  // Para o master, os avisos só aparecem depois que a situação
+  // fresca chega da API; antes disso, o login salvo mostraria
+  // a situação antiga por 1-2 segundos.
+  const assinaturaPronta = sessao?.usuario.papel !== 'master' || pagamento !== null;
   const bloqueada = Boolean(assinatura?.bloqueada);
   const formatarDataCurta = (iso: string) => {
     const [ano, mes, dia] = iso.slice(0, 10).split('-');
@@ -224,7 +228,7 @@ export default function Admin() {
         </div>
         <button className="btn btn-secundario" onClick={sair}>Sair</button>
       </div>
-      {assinatura?.situacao === 'pendente' && (
+      {assinaturaPronta && assinatura?.situacao === 'pendente' && (
         <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
           {assinatura.vencimento && new Date().toISOString().slice(0, 10) > assinatura.vencimento ? (
             <><strong>Mensalidade vencida.</strong> Pague para não bloquear o seu serviço.{' '}</>
@@ -234,7 +238,7 @@ export default function Admin() {
           <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
         </div>
       )}
-      {bloqueada && assinatura?.bloqueio_manual ? (
+      {assinaturaPronta && bloqueada && assinatura?.bloqueio_manual ? (
         <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
           <strong>Serviço pausado pela plataforma.</strong> A agenda e os novos agendamentos estão travados. Fale com o suporte para regularizar.
         </div>
@@ -251,7 +255,7 @@ export default function Admin() {
           <strong>Comprovante recebido.</strong> Seu serviço segue liberado enquanto conferimos o pagamento{assinatura.tolerancia_ate ? ` (prazo de conferência até ${formatarDataCurta(assinatura.tolerancia_ate)})` : ''}. Você verá um aviso aqui quando for confirmado.
         </div>
       ) : null}
-      {assinatura?.situacao === 'teste' && (
+      {assinaturaPronta && assinatura?.situacao === 'teste' && (
         <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
           Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
         </div>
