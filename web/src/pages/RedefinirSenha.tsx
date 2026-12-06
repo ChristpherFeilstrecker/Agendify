@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import CampoSenha from '../components/CampoSenha';
 
 /** Página do link enviado por e-mail ("esqueci minha senha").
  *  Sem slug na URL = master geral; com slug = admin da empresa. */
@@ -15,6 +16,7 @@ export default function RedefinirSenha() {
   const [enviando, setEnviando] = useState(false);
 
   const destinoLogin = slug ? `/admin/${slug}` : '/master';
+  const confirmacao: 'ok' | 'erro' | null = !confirmar ? null : confirmar === novaSenha ? 'ok' : 'erro';
 
   async function salvar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -50,11 +52,13 @@ export default function RedefinirSenha() {
           <form onSubmit={salvar}>
             <p className="muted">Crie uma nova senha para {slug ? 'o admin da empresa' : 'o master geral'}. O link vale por 1 hora e só pode ser usado uma vez.</p>
             <label>Nova senha</label>
-            <input type="password" value={novaSenha} onChange={(e) => setNovaSenha(e.target.value)} required minLength={6} />
+            <CampoSenha value={novaSenha} onChange={setNovaSenha} required minLength={6} autoComplete="new-password" />
             <label>Confirmar nova senha</label>
-            <input type="password" value={confirmar} onChange={(e) => setConfirmar(e.target.value)} required minLength={6} />
+            <CampoSenha value={confirmar} onChange={setConfirmar} required minLength={6} autoComplete="new-password" indicador={confirmacao} />
+            {confirmacao === 'ok' && <p className="ok">As senhas conferem.</p>}
+            {confirmacao === 'erro' && <p className="erro">As senhas não conferem.</p>}
             {erro && <p className="erro">{erro}</p>}
-            <button className="btn" type="submit" disabled={enviando}>{enviando ? 'Salvando…' : 'Redefinir senha'}</button>
+            <button className="btn" type="submit" disabled={enviando || confirmacao !== 'ok'}>{enviando ? 'Salvando…' : 'Redefinir senha'}</button>
           </form>
         )}
       </div>

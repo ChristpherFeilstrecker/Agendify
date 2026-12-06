@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CampoSenha from './CampoSenha';
 
 export interface DadosRedefinicao {
   nome_usuario: string;
@@ -31,6 +32,8 @@ export default function ModalRedefinirSenha({ aberto, aoFechar, nomeUsuarioAtual
   }, [aberto, nomeUsuarioAtual, emailAtual]);
 
   if (!aberto) return null;
+
+  const confirmacao: 'ok' | 'erro' | null = !form.confirmar ? null : form.confirmar === form.nova_senha ? 'ok' : 'erro';
 
   async function salvar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -66,14 +69,16 @@ export default function ModalRedefinirSenha({ aberto, aoFechar, nomeUsuarioAtual
           <label>E-mail</label>
           <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
           <label>Senha atual</label>
-          <input type="password" value={form.senha_atual} onChange={(e) => setForm({ ...form, senha_atual: e.target.value })} required />
+          <CampoSenha value={form.senha_atual} onChange={(v) => setForm({ ...form, senha_atual: v })} required autoComplete="current-password" />
           <label>Nova senha</label>
-          <input type="password" value={form.nova_senha} onChange={(e) => setForm({ ...form, nova_senha: e.target.value })} required minLength={6} />
+          <CampoSenha value={form.nova_senha} onChange={(v) => setForm({ ...form, nova_senha: v })} required minLength={6} autoComplete="new-password" />
           <label>Confirmar nova senha</label>
-          <input type="password" value={form.confirmar} onChange={(e) => setForm({ ...form, confirmar: e.target.value })} required minLength={6} />
+          <CampoSenha value={form.confirmar} onChange={(v) => setForm({ ...form, confirmar: v })} required minLength={6} autoComplete="new-password" indicador={confirmacao} />
+          {confirmacao === 'ok' && <p className="ok">As senhas conferem.</p>}
+          {confirmacao === 'erro' && <p className="erro">As senhas não conferem.</p>}
           {erro && <p className="erro">{erro}</p>}
           <div className="acoes">
-            <button className="btn" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Redefinir senha'}</button>
+            <button className="btn" type="submit" disabled={salvando || confirmacao !== 'ok'}>{salvando ? 'Salvando…' : 'Redefinir senha'}</button>
             <button className="btn btn-secundario" type="button" onClick={aoFechar}>Cancelar</button>
           </div>
         </form>

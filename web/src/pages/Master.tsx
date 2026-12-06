@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
+import CampoSenha from '../components/CampoSenha';
 
 interface SessaoMaster {
   token: string;
@@ -206,7 +207,7 @@ export default function Master() {
             <label>Usuário</label>
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
-            <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+            <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
             {erro && <p className="erro">{erro}</p>}
             <button className="btn" type="submit">Entrar</button>
           </form>
@@ -290,7 +291,7 @@ export default function Master() {
               <label>E-mail do master (pra recuperar a senha)</label>
               <input type="email" value={novaEmpresa.master_email} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_email: e.target.value }))} required />
               <label>Senha inicial do master</label>
-              <input type="password" value={novaEmpresa.master_senha} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_senha: e.target.value }))} required minLength={6} />
+              <CampoSenha value={novaEmpresa.master_senha} onChange={(v) => setNovaEmpresa((n) => ({ ...n, master_senha: v }))} required minLength={6} autoComplete="new-password" />
               <button className="btn" type="submit">Cadastrar empresa</button>
             </form>
             {empresaCriada && (

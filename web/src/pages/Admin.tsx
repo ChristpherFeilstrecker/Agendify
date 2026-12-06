@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
+import CampoSenha from '../components/CampoSenha';
 
 interface Sessao {
   token: string;
@@ -158,7 +159,7 @@ export default function Admin() {
             <label>Usuário</label>
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
-            <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+            <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
             {erro && <p className="erro">{erro}</p>}
             <button className="btn" type="submit">Entrar</button>
           </form>
@@ -312,7 +313,7 @@ export default function Admin() {
               <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais`, { method: 'POST', body: JSON.stringify(formUsuario) }, token); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); }, 'Login criado.'); }}>
                 <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
                 <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
-                <label>Senha inicial</label><input type="password" value={formUsuario.senha} onChange={(e) => setFormUsuario({ ...formUsuario, senha: e.target.value })} required />
+                <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
                 <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label><br />
                 <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
                 <div style={{ marginTop: 12 }}><button className="btn" type="submit">Criar login</button></div>
