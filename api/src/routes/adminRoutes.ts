@@ -12,6 +12,7 @@ import { planoDe } from '../config/planos';
 import { buscarConfigPlataforma, competenciaDe, obterOuCriarPagamento } from '../services/pagamentoService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
+import { uploadImagemPublica } from '../services/storageService';
 
 const router = Router();
 const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
@@ -762,6 +763,38 @@ router.get(
         pix_copia_cola: config.pix_copia_cola,
       },
     });
+  }),
+);
+
+/* ---------- Upload de imagem pública (logo, QR Pix, foto) ---------- */
+const uploadImagem = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = ['image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype);
+    if (ok) cb(null, true);
+    else cb(new Error('Envie uma imagem PNG, JPG ou WEBP'));
+  },
+});
+
+router.post(
+  '/:slug/upload-imagem',
+  requireMaster,
+  (req, res, next) => {
+    uploadImagem.single('arquivo')(req, res, (err: unknown) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : 'Arquivo inválido';
+        next(badRequest(msg.includes('File too large') ? 'Imagem maior que 2MB' : msg));
+        return;
+      }
+      next();
+    });
+  },
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw badRequest('Envie a imagem no campo "arquivo"');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const url = await uploadImagemPublica(req.file, empresa.id);
+    res.status(201).json({ url });
   }),
 );
 

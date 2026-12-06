@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import multer from 'multer';
 import { z } from 'zod';
 import { db } from '../services/empresaService';
 import { assinarTokenPlataforma, authPlataforma } from '../middleware/authPlataforma';
@@ -10,6 +11,7 @@ import { buscarConfigPlataforma, competenciaDe, criarNotificacao } from '../serv
 import { fecharUsoWhatsapp } from '../services/whatsappService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
+import { uploadImagemPublica } from '../services/storageService';
 import { planoDe } from '../config/planos';
 
 const router = Router();
@@ -69,6 +71,36 @@ router.post(
 );
 
 router.use(authPlataforma);
+
+/* ---------- Upload de imagem pública (QR Pix do recebedor) ---------- */
+const uploadImagem = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = ['image/png', 'image/jpeg', 'image/webp'].includes(file.mimetype);
+    if (ok) cb(null, true);
+    else cb(new Error('Envie uma imagem PNG, JPG ou WEBP'));
+  },
+});
+
+router.post(
+  '/upload-imagem',
+  (req, res, next) => {
+    uploadImagem.single('arquivo')(req, res, (err: unknown) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : 'Arquivo inválido';
+        next(badRequest(msg.includes('File too large') ? 'Imagem maior que 2MB' : msg));
+        return;
+      }
+      next();
+    });
+  },
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw badRequest('Envie a imagem no campo "arquivo"');
+    const url = await uploadImagemPublica(req.file, 'plataforma');
+    res.status(201).json({ url });
+  }),
+);
 
 /* ---------- Trocar a própria senha (e e-mail) do master ---------- */
 router.put(

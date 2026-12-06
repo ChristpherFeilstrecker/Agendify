@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
+import { api, apiForm, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
+import CampoImagem from '../components/CampoImagem';
 
 interface SessaoMaster {
   token: string;
@@ -469,9 +470,18 @@ export default function Master() {
             <input type="email" value={config.email ?? ''} onChange={(e) => setConfig({ ...config, email: e.target.value })} />
             <label>Meu WhatsApp</label>
             <input inputMode="tel" placeholder="(51) 99999-9999" value={config.whatsapp_telefone ?? ''} onChange={(e) => setConfig({ ...config, whatsapp_telefone: e.target.value })} />
-            <label>URL da imagem do meu QR Code Pix</label>
-            <input value={config.pix_qr_code_url ?? ''} onChange={(e) => setConfig({ ...config, pix_qr_code_url: e.target.value })} />
-            {config.pix_qr_code_url && <img className="qr" src={config.pix_qr_code_url} alt="Meu QR Code Pix" />}
+            <CampoImagem
+              rotulo="Meu QR Code Pix"
+              valor={config.pix_qr_code_url ?? ''}
+              aoMudar={(url) => setConfig({ ...config, pix_qr_code_url: url })}
+              aoEnviar={async (arquivo) => {
+                const form = new FormData();
+                form.append('arquivo', arquivo);
+                const r = await apiForm<{ url: string }>('/api/master/upload-imagem', form, token);
+                return r.url;
+              }}
+              ajuda="No aplicativo do seu banco, gere o QR Code Pix estático, salve/compartilhe a imagem e envie aqui. O banco gera a imagem e o código copia e cola, não uma URL. Depois clique em Salvar."
+            />
             <label>Meu Pix copia e cola</label>
             <textarea value={config.pix_copia_cola ?? ''} onChange={(e) => setConfig({ ...config, pix_copia_cola: e.target.value })} />
             <button className="btn" type="submit">Salvar</button>

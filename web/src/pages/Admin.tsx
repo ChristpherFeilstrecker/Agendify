@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
+import CampoImagem from '../components/CampoImagem';
 
 interface Sessao {
   token: string;
@@ -118,6 +119,13 @@ export default function Admin() {
     carregarAgenda().catch((e: Error) => setErro(e.message));
     carregarExtras().catch((e: Error) => setErro(e.message));
   }, [token, carregarBase, carregarAgenda, carregarExtras]);
+
+  async function enviarImagem(arquivo: File): Promise<string> {
+    const form = new FormData();
+    form.append('arquivo', arquivo);
+    const r = await apiForm<{ url: string }>(`/api/admin/${slug}/upload-imagem`, form, token);
+    return r.url;
+  }
 
   async function login(ev: React.FormEvent) {
     ev.preventDefault();
@@ -277,7 +285,7 @@ export default function Admin() {
               <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); }, 'Profissional cadastrado.'); }}>
                 <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
                 <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
-                <label>URL da foto (opcional)</label><input value={formProf.foto_url} onChange={(e) => setFormProf({ ...formProf, foto_url: e.target.value })} />
+                <CampoImagem rotulo="Foto do profissional (opcional)" valor={formProf.foto_url} aoMudar={(url) => setFormProf({ ...formProf, foto_url: url })} aoEnviar={enviarImagem} />
                 <button className="btn" type="submit">Cadastrar profissional</button>
               </form>
             )}
@@ -539,13 +547,13 @@ export default function Admin() {
           <h2>Perfil da empresa</h2>
           <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
-            <label>URL da logo/imagem</label><input value={perfil.imagem_url ?? ''} onChange={(e) => setPerfil({ ...perfil, imagem_url: e.target.value })} />
+            <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <label>Cor primária (ex. #7C3AED)</label><input value={perfil.cor_primaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_primaria: e.target.value })} />
             <label>Cor secundária</label><input value={perfil.cor_secundaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_secundaria: e.target.value })} />
-            <label>URL da imagem do QR Code Pix</label><input value={perfil.pix_qr_code_url ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_qr_code_url: e.target.value })} />
+            <CampoImagem rotulo="QR Code Pix da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="No aplicativo do banco, gere o QR Code Pix estático, salve/compartilhe a imagem e envie aqui. O banco gera a imagem, não uma URL." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
             <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(11) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
-            <p className="muted">Upload direto de imagem entra depois (Supabase Storage); por enquanto cole a URL da imagem.</p>
+            <p className="muted">Depois de enviar as imagens, clique em Salvar perfil.</p>
             <button className="btn" type="submit" disabled={!master}>Salvar perfil</button>
           </form>
           <h2 style={{ marginTop: 32 }}>Minha conta</h2>
