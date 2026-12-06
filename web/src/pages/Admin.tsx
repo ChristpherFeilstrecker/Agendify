@@ -81,6 +81,9 @@ export default function Admin() {
     profissionais: {} as Record<string, { preco: string; duracao_minutos: string }>,
   });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
+  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'produtos'>('consulta');
+  const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
+  const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
   const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
@@ -400,24 +403,114 @@ export default function Admin() {
         </>
       )}
 
-      {aba === 'servicos' && (
+      {aba === 'servicos' && (() => {
+        const servicosFiltrados = filtroProfissionalServico
+          ? servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === filtroProfissionalServico))
+          : servicos;
+        const camposServico = (
+          <>
+            <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
+            <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
+            <label>Profissional que faz este serviço</label>
+            <div className="grade-campos grade-2" style={{ alignItems: 'end' }}>
+              <div>
+                <select value={profissionalParaAdicionar} onChange={(e) => setProfissionalParaAdicionar(e.target.value)}>
+                  <option value="">Selecione a profissional</option>
+                  {profissionais.filter((p) => !formServ.profissionais[p.id]).map((p) => (
+                    <option key={p.id} value={p.id}>{p.nome}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <button
+                  className="btn btn-secundario"
+                  type="button"
+                  disabled={!profissionalParaAdicionar}
+                  onClick={() => {
+                    const referencia = Object.values(formServ.profissionais)[0];
+                    setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profissionalParaAdicionar]: referencia ? { ...referencia } : { preco: '', duracao_minutos: '30' } } });
+                    setProfissionalParaAdicionar('');
+                  }}
+                >
+                  Adicionar
+                </button>
+              </div>
+            </div>
+            {Object.entries(formServ.profissionais).map(([profId, v]) => {
+              const prof = profissionais.find((p) => p.id === profId);
+              if (!prof) return null;
+              return (
+                <div key={profId} className="grade-campos" style={{ alignItems: 'end' }}>
+                  <div><strong>{prof.nome}</strong></div>
+                  <div><label>Preço (R$)</label><input type="number" step="0.01" min="0" required value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: { ...v, preco: e.target.value } } })} /></div>
+                  <div><label>Duração (min)</label><input type="number" min="1" required value={v.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: { ...v, duracao_minutos: e.target.value } } })} /></div>
+                  <div><button className="btn btn-perigo" type="button" onClick={() => { const profs = { ...formServ.profissionais }; delete profs[profId]; setFormServ({ ...formServ, profissionais: profs }); }}>Remover</button></div>
+                </div>
+              );
+            })}
+            {Object.keys(formServ.profissionais).length === 0 && <p className="muted">Selecione pelo menos uma profissional e clique em Adicionar.</p>}
+          </>
+        );
+        const salvarServico = async () => {
+          const profissionaisPayload = Object.entries(formServ.profissionais).map(([profissional_id, v]) => ({
+            profissional_id,
+            preco: Number(v.preco),
+            duracao_minutos: Number(v.duracao_minutos),
+          }));
+          if (profissionaisPayload.length === 0) throw new Error('Selecione pelo menos uma profissional que faz este serviço.');
+          if (profissionaisPayload.some((p) => !(p.preco >= 0) || !(p.duracao_minutos > 0))) throw new Error('Preencha preço e duração de cada profissional.');
+          const corpo = {
+            nome: formServ.nome,
+            descricao: formServ.descricao || null,
+            preco: Math.min(...profissionaisPayload.map((p) => p.preco)),
+            duracao_minutos: profissionaisPayload[0].duracao_minutos,
+            profissionais: profissionaisPayload,
+          };
+          if (editandoServico) {
+            await api(`/api/admin/${slug}/servicos/${editandoServico}`, { method: 'PUT', body: JSON.stringify(corpo) }, token);
+          } else {
+            await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify(corpo) }, token);
+          }
+          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {} });
+          setEditandoServico(null);
+          setSubAbaServicos('consulta');
+        };
+        return (
         <>
+          <div className="abas">
+            <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
+            {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
+            <button className={subAbaServicos === 'produtos' ? 'ativa' : ''} onClick={() => setSubAbaServicos('produtos')}>Produtos</button>
+          </div>
+          {subAbaServicos === 'consulta' && (
           <div className="card">
             <h2>Serviços</h2>
-            {servicos.map((s) => (
+            {profissionais.length > 1 && (
+              <>
+                <label>Profissional</label>
+                <select value={filtroProfissionalServico} onChange={(e) => setFiltroProfissionalServico(e.target.value)}>
+                  <option value="">Todas as profissionais</option>
+                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              </>
+            )}
+            {servicosFiltrados.length === 0 && <p className="muted">Nenhum serviço encontrado.</p>}
+            {servicosFiltrados.map((s) => (
               <div className="linha" key={s.id}>
                 <div>
                   <strong>{s.nome}</strong>
                   {s.ativo === false && <div className="muted">inativo</div>}
-                  {(s.profissional_servicos ?? []).map((v) => {
-                    const prof = profissionais.find((p) => p.id === v.profissional_id);
-                    if (!prof) return null;
-                    return (
-                      <div className="muted" key={v.profissional_id}>
-                        {prof.nome} · {formatarPreco(v.preco ?? s.preco)} · {v.duracao_minutos ?? s.duracao_minutos} min
-                      </div>
-                    );
-                  })}
+                  {(s.profissional_servicos ?? [])
+                    .filter((v) => !filtroProfissionalServico || v.profissional_id === filtroProfissionalServico)
+                    .map((v) => {
+                      const prof = profissionais.find((p) => p.id === v.profissional_id);
+                      if (!prof) return null;
+                      return (
+                        <div className="muted" key={v.profissional_id}>
+                          {prof.nome} · {formatarPreco(v.preco ?? s.preco)} · {v.duracao_minutos ?? s.duracao_minutos} min
+                        </div>
+                      );
+                    })}
                   {(s.profissional_servicos ?? []).length === 0 && <div className="muted">Nenhum profissional vinculado</div>}
                 </div>
                 {master && (
@@ -440,71 +533,18 @@ export default function Admin() {
                 )}
               </div>
             ))}
-            {master && (
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => {
-                const profissionaisPayload = Object.entries(formServ.profissionais).map(([profissional_id, v]) => ({
-                  profissional_id,
-                  preco: Number(v.preco),
-                  duracao_minutos: Number(v.duracao_minutos),
-                }));
-                if (profissionaisPayload.length === 0) throw new Error('Marque pelo menos uma profissional que faz este serviço.');
-                if (profissionaisPayload.some((p) => !(p.preco >= 0) || !(p.duracao_minutos > 0))) throw new Error('Preencha preço e duração de cada profissional marcada.');
-                const corpo = {
-                  nome: formServ.nome,
-                  descricao: formServ.descricao || null,
-                  preco: Math.min(...profissionaisPayload.map((p) => p.preco)),
-                  duracao_minutos: profissionaisPayload[0].duracao_minutos,
-                  profissionais: profissionaisPayload,
-                };
-                if (editandoServico) {
-                  await api(`/api/admin/${slug}/servicos/${editandoServico}`, { method: 'PUT', body: JSON.stringify(corpo) }, token);
-                } else {
-                  await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify(corpo) }, token);
-                }
-                setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {} });
-                setEditandoServico(null);
-              }, editandoServico ? 'Serviço atualizado.' : 'Serviço cadastrado.'); }}>
-                <h3 style={{ marginTop: 16 }}>{editandoServico ? 'Editar serviço' : 'Novo serviço'}</h3>
-                <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
-                <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
-                <label>Quem faz este serviço, e por quanto</label>
-                {profissionais.map((p) => {
-                  const v = formServ.profissionais[p.id];
-                  return (
-                    <div key={p.id} className="grade-campos" style={{ alignItems: 'end' }}>
-                      <div>
-                        <label>
-                          <input
-                            type="checkbox"
-                            style={{ width: 'auto' }}
-                            checked={Boolean(v)}
-                            onChange={(e) => {
-                              const profs = { ...formServ.profissionais };
-                              if (e.target.checked) {
-                                const referencia = Object.values(profs)[0];
-                                profs[p.id] = referencia ? { ...referencia } : { preco: '', duracao_minutos: '30' };
-                              } else delete profs[p.id];
-                              setFormServ({ ...formServ, profissionais: profs });
-                            }}
-                          /> {p.nome}
-                        </label>
-                      </div>
-                      {v && (
-                        <>
-                          <div><label>Preço de {p.nome.split(' ')[0]} (R$)</label><input type="number" step="0.01" min="0" required value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, preco: e.target.value } } })} /></div>
-                          <div><label>Duração (min)</label><input type="number" min="1" required value={v.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, duracao_minutos: e.target.value } } })} /></div>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-                <div style={{ marginTop: 12 }} className="acoes">
-                  <button className="btn" type="submit">{editandoServico ? 'Salvar alterações' : 'Cadastrar serviço'}</button>
-                  {editandoServico && <button className="btn btn-secundario" type="button" onClick={() => { setEditandoServico(null); setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {} }); }}>Cancelar edição</button>}
-                </div>
-              </form>
-            )}
           </div>
+          )}
+          {subAbaServicos === 'cadastro' && master && (
+          <div className="card">
+            <h2>Cadastrar serviço</h2>
+            <form onSubmit={(e) => { e.preventDefault(); void acao(salvarServico, 'Serviço cadastrado.'); }}>
+              {camposServico}
+              <div style={{ marginTop: 12 }}><button className="btn" type="submit">Cadastrar serviço</button></div>
+            </form>
+          </div>
+          )}
+          {subAbaServicos === 'produtos' && (
           <div className="card">
             <h2>Produtos (custo por serviço)</h2>
             {produtos.map((p) => (
@@ -521,8 +561,24 @@ export default function Admin() {
               </form>
             )}
           </div>
+          )}
+          {editandoServico && (
+            <div className="modal-fundo" onClick={() => setEditandoServico(null)}>
+              <div className="modal" style={{ maxWidth: 640, maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+                <h2>Editar serviço</h2>
+                <form onSubmit={(e) => { e.preventDefault(); void acao(salvarServico, 'Serviço atualizado.'); }}>
+                  {camposServico}
+                  <div style={{ marginTop: 12 }} className="acoes">
+                    <button className="btn" type="submit">Salvar alterações</button>
+                    <button className="btn btn-secundario" type="button" onClick={() => setEditandoServico(null)}>Cancelar</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </>
-      )}
+        );
+      })()}
 
       {aba === 'financeiro' && (
         <div className="card">
