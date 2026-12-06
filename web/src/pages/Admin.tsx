@@ -491,7 +491,6 @@ export default function Admin() {
                     </button>
                   </div>
                 </div>
-                <p className="muted">É só o gasto do produto neste serviço, para descontar no financeiro. Não é controle de estoque.</p>
               </>
             )}
           </>
