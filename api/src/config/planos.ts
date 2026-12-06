@@ -56,6 +56,9 @@ export function planoDe(plano: string): Plano {
 /** Custos do WhatsApp oficial cobrados das empresas. A Meta
  * cobra R$ 0,035 (Brasil, tabela de 01/10/2026); a plataforma
  * arredonda para R$ 0,04 por mensagem paga. */
+/** Adicional de site da empresa (pw.tec.br/<empresa>/site), em qualquer plano. */
+export const SITE_ADICIONAL_PRECO = 9.9;
+
 export const WHATSAPP_CUSTOS = {
   /** Mensagens de serviço grátis por mês em cada número (janela de 24h). */
   limiteGratisServicoMes: 1000,

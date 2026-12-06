@@ -208,6 +208,7 @@ router.get(
         criado_em: e.criado_em,
         plano_nome: planoDe(e.plano).nome,
         plano_preco: planoDe(e.plano).precoMensal,
+        site_adicional_ativo: Boolean((e as { site_adicional_ativo?: boolean }).site_adicional_ativo),
         master: masterPorEmpresa.get(e.id) ?? null,
         teste_meses: assinatura.teste_meses,
         primeiro_mes_pago: assinatura.primeiro_mes_pago,
@@ -558,3 +559,19 @@ router.put(
 );
 
 export default router;
+
+router.put(
+  '/empresas/:id/site',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ ativo: z.boolean() }).parse(req.body);
+    const { data, error } = await db()
+      .from('empresas')
+      .update({ site_adicional_ativo: body.ativo })
+      .eq('id', String(req.params.id))
+      .select('id, slug, site_adicional_ativo')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Empresa não encontrada');
+    res.json(data);
+  }),
+);

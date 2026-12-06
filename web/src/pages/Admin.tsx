@@ -35,7 +35,7 @@ interface MensagemSuporte { id: string; mensagem: string; resposta: string | nul
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-type Aba = 'agenda' | 'profissionais' | 'servicos' | 'financeiro' | 'whatsapp' | 'pagamento' | 'perfil' | 'suporte';
+type Aba = 'agenda' | 'profissionais' | 'servicos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
 
 function hojeISO(): string {
   const d = new Date();
@@ -88,6 +88,9 @@ export default function Admin() {
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro'>('consulta');
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
+  const [siteAtivo, setSiteAtivo] = useState(false);
+  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '' });
+  const [siteCarregado, setSiteCarregado] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
@@ -147,6 +150,21 @@ export default function Admin() {
       setPagamento(pag);
     }
   }, [slug, token, sessao?.usuario.papel]);
+
+  useEffect(() => {
+    if (aba === 'site' && sessao && !siteCarregado) {
+      api<{ site_ativo: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
+        .then((r) => {
+          setSiteAtivo(r.site_ativo);
+          if (r.conteudo) setFormSite({
+            titulo: r.conteudo.titulo ?? '', sobre: r.conteudo.sobre ?? '', foto_capa_url: r.conteudo.foto_capa_url ?? '',
+            fotos: r.conteudo.fotos ?? [], instagram: r.conteudo.instagram ?? '', endereco: r.conteudo.endereco ?? '',
+          });
+          setSiteCarregado(true);
+        })
+        .catch((err: Error) => setErro(err.message));
+    }
+  }, [aba, sessao, siteCarregado, slug, token]);
 
   useEffect(() => {
     if (bloqueada && !['pagamento', 'perfil', 'suporte'].includes(aba)) setAba('pagamento');
@@ -283,11 +301,11 @@ export default function Admin() {
         {(bloqueada
           ? (['pagamento', 'perfil', 'suporte'] as Aba[])
           : master
-            ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'pagamento', 'perfil', 'suporte'] as Aba[])
+            ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
             : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[])
         ).map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
@@ -762,6 +780,9 @@ export default function Admin() {
                     <td>WhatsApp do mês anterior{pagamento.whatsapp_detalhes?.mes_referencia ? ` (${pagamento.whatsapp_detalhes.mes_referencia})` : ''} · {pagamento.whatsapp_detalhes?.mensagens_pagas ?? pagamento.whatsapp_detalhes?.total_pagas ?? 0} mensagens pagas</td>
                     <td><strong>{formatarPreco(pagamento.valor_whatsapp ?? pagamento.pagamento?.valor_whatsapp ?? 0)}</strong></td>
                   </tr>
+                  {(pagamento.valor_site ?? 0) > 0 && (
+                    <tr><td>Site do salão (adicional)</td><td><strong>{formatarPreco(pagamento.valor_site ?? 0)}</strong></td></tr>
+                  )}
                   <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
               </table>
@@ -888,6 +909,47 @@ export default function Admin() {
           setAviso('Senha redefinida. Use a nova senha no próximo login.');
         }}
       />
+
+      {aba === 'site' && (
+        <div className="card">
+          <h2>Site do salão</h2>
+          {!siteCarregado ? (
+            <p className="muted">Carregando…</p>
+          ) : !siteAtivo ? (
+            <>
+              <p>Seu salão ainda não tem site. Com o adicional de <strong>R$ 9,90/mês</strong>, você ganha uma página completa em <strong>pw.tec.br/{slug}/site</strong>, com suas fotos, serviços, preços e botão de agendar, ótima para colocar na bio do Instagram e aparecer nas buscas do Google.</p>
+              <p className="muted">Para ativar, fale com o suporte na aba Suporte. O valor entra na sua mensalidade.</p>
+            </>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify(formSite) }, token); }, 'Site salvo.'); }}>
+              <p className="muted">Endereço do seu site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver como ficou</a></p>
+              <label>Título (se vazio, usa o nome do salão)</label>
+              <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} />
+              <label>Sobre o salão</label>
+              <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={4} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial…" />
+              <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
+              <label>Fotos do seu trabalho (até 8)</label>
+              {formSite.fotos.map((f, i) => (
+                <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                  <div style={{ flex: 1 }}>
+                    <CampoImagem rotulo={`Foto ${i + 1}`} valor={f} aoMudar={(v) => setFormSite({ ...formSite, fotos: formSite.fotos.map((x, j) => (j === i ? v : x)) })} aoEnviar={enviarImagem} />
+                  </div>
+                  <button className="btn btn-perigo" type="button" onClick={() => setFormSite({ ...formSite, fotos: formSite.fotos.filter((_, j) => j !== i) })}>Remover</button>
+                </div>
+              ))}
+              {formSite.fotos.length < 8 && (
+                <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, fotos: [...formSite.fotos, ''] })}>Adicionar foto</button>
+              )}
+              <div className="grade-campos grade-2">
+                <div><label>Instagram (ex.: @seusalao)</label><input value={formSite.instagram} onChange={(e) => setFormSite({ ...formSite, instagram: e.target.value })} /></div>
+                <div><label>Endereço</label><input value={formSite.endereco} onChange={(e) => setFormSite({ ...formSite, endereco: e.target.value })} /></div>
+              </div>
+              <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin.</p>
+              <button className="btn" type="submit">Salvar site</button>
+            </form>
+          )}
+        </div>
+      )}
 
       {aba === 'suporte' && (
         <div className="card">

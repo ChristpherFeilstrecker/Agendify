@@ -1,5 +1,5 @@
-import { planoDe } from '../config/planos';
-import { db, type Empresa } from './empresaService';
+import { planoDe, SITE_ADICIONAL_PRECO } from '../config/planos';
+import { db, siteAdicionalAtivo, type Empresa } from './empresaService';
 import { fecharUsoWhatsapp } from './whatsappService';
 
 export interface PlataformaConfig {
@@ -25,6 +25,7 @@ export interface PagamentoAssinatura {
   valor_plano: number | null;
   /** Repasse do WhatsApp do mês anterior (sem margem). */
   valor_whatsapp: number;
+  valor_site?: number;
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string | null;
   status: 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado';
@@ -169,6 +170,7 @@ async function montarValores(
 ): Promise<{
   valor_plano: number;
   valor_whatsapp: number;
+  valor_site: number;
   valor: number;
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string;
@@ -180,10 +182,12 @@ async function montarValores(
   const limiteAbsorcao = emTeste ? await limiteAbsorcaoWhatsappTeste() : 0;
   const absorvido = emTeste && pendentes.total <= limiteAbsorcao;
   const valorWhatsapp = absorvido ? 0 : pendentes.total;
+  const valorSite = !emTeste && (await siteAdicionalAtivo(empresa.id)) ? SITE_ADICIONAL_PRECO : 0;
   return {
     valor_plano: valorPlano,
     valor_whatsapp: valorWhatsapp,
-    valor: arredondarCentavos(valorPlano + valorWhatsapp),
+    valor_site: valorSite,
+    valor: arredondarCentavos(valorPlano + valorWhatsapp + valorSite),
     whatsapp_detalhes: {
       meses_cobrados: pendentes.meses,
       fechamentos: pendentes.detalhes,
@@ -246,6 +250,7 @@ export interface MesAssinatura {
   valor: number;
   valor_plano: number;
   valor_whatsapp: number;
+  valor_site: number;
   pago_em: string | null;
   observacao: string | null;
   adiantado: boolean;
@@ -282,6 +287,7 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
         valor: Number(existente.valor),
         valor_plano: Number(existente.valor_plano ?? valorPlano),
         valor_whatsapp: Number(existente.valor_whatsapp ?? 0),
+        valor_site: Number(existente.valor_site ?? 0),
         pago_em: existente.pago_em,
         observacao: existente.observacao,
         adiantado: mes > mesAtual,
@@ -293,13 +299,15 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
     const emTeste = mes < primeiroMesPagoLocal(empresa);
     const planoMes = emTeste ? 0 : valorPlano;
     const whatsappMes = emTeste && pendentes.total <= limiteAbsorcao ? 0 : pendentes.total;
+    const siteMes = !emTeste && (await siteAdicionalAtivo(empresa.id)) ? SITE_ADICIONAL_PRECO : 0;
     meses.push({
       competencia,
       mes,
       status: existente?.status === 'recusado' ? 'recusado' : 'aguardando_pagamento',
-      valor: arredondarCentavos(planoMes + whatsappMes),
+      valor: arredondarCentavos(planoMes + whatsappMes + siteMes),
       valor_plano: planoMes,
       valor_whatsapp: whatsappMes,
+      valor_site: siteMes,
       pago_em: existente?.pago_em ?? null,
       observacao: existente?.observacao ?? null,
       adiantado: false,

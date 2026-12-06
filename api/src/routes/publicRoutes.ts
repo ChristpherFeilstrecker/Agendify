@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { buscarEmpresaPorSlug, db, empresaPublica } from '../services/empresaService';
+import { buscarEmpresaPorSlug, db, empresaPublica, siteAdicionalAtivo } from '../services/empresaService';
 import { calcularDisponibilidade, garantirSemColisao } from '../services/disponibilidadeService';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, notFound } from '../utils/errors';
@@ -303,3 +303,30 @@ router.post(
 );
 
 export default router;
+
+router.get(
+  '/:slug/site',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    if (!(await siteAdicionalAtivo(empresa.id))) throw notFound('Este salão ainda não tem site.');
+    const { data: conteudo } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
+    const { data: profissionais } = await db().from('profissionais').select('id, nome, especialidade, foto_url').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
+    const { data: servicos } = await db().from('servicos').select('id, nome, descricao, preco, duracao_minutos').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
+    const { data: vinculos } = await db().from('profissional_servicos').select('profissional_id, servico_id, preco, duracao_minutos');
+    const idsProf = (profissionais ?? []).map((p) => p.id);
+    const { data: horarios } = idsProf.length
+      ? await db().from('horarios_trabalho').select('profissional_id, dia_semana, hora_inicio, hora_fim').in('profissional_id', idsProf).order('dia_semana')
+      : { data: [] };
+    res.json({
+      empresa: {
+        slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, imagem_url: empresa.imagem_url,
+        cor_primaria: empresa.cor_primaria, cor_secundaria: empresa.cor_secundaria, whatsapp_telefone: empresa.whatsapp_telefone,
+      },
+      conteudo: conteudo ?? null,
+      profissionais: profissionais ?? [],
+      servicos: servicos ?? [],
+      vinculos: vinculos ?? [],
+      horarios: horarios ?? [],
+    });
+  }),
+);

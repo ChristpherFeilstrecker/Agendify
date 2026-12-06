@@ -78,6 +78,8 @@ export interface PagamentoInfo {
   valor_mensal: number;
   valor_plano: number;
   valor_whatsapp: number;
+  valor_site?: number;
+  site_ativo?: boolean;
   valor_total: number;
   whatsapp_detalhes: {
     mes_referencia?: string;

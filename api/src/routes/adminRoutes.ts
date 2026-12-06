@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
-import { buscarEmpresaPorSlug, db } from '../services/empresaService';
+import { buscarEmpresaPorSlug, db, siteAdicionalAtivo } from '../services/empresaService';
 import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
@@ -834,6 +834,8 @@ router.get(
       valor_mensal: plano.precoMensal,
       valor_plano: pagamento?.valor_plano ?? plano.precoMensal,
       valor_whatsapp: pagamento?.valor_whatsapp ?? 0,
+      valor_site: pagamento?.valor_site ?? 0,
+      site_ativo: await siteAdicionalAtivo(empresa.id),
       valor_total: pagamento?.valor ?? plano.precoMensal,
       whatsapp_detalhes: pagamento?.whatsapp_detalhes ?? {},
       pagamento,
@@ -1011,3 +1013,41 @@ router.post(
 );
 
 export default router;
+
+// ---- Site da empresa (adicional) ----
+router.get(
+  '/:slug/site',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
+    res.json({ site_ativo: await siteAdicionalAtivo(empresa.id), conteudo: data ?? null });
+  }),
+);
+
+const siteSchema = z.object({
+  titulo: z.string().max(120).nullable().optional(),
+  sobre: z.string().max(3000).nullable().optional(),
+  foto_capa_url: z.string().max(2000).nullable().optional(),
+  fotos: z.array(z.string().max(2000)).max(8).optional(),
+  instagram: z.string().max(200).nullable().optional(),
+  endereco: z.string().max(300).nullable().optional(),
+});
+
+router.put(
+  '/:slug/site',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (!(await siteAdicionalAtivo(empresa.id))) {
+      throw forbidden('O site é um adicional de R$ 9,90/mês. Fale com o suporte para ativar.');
+    }
+    const body = siteSchema.parse(req.body);
+    const { data, error } = await db()
+      .from('sites_empresa')
+      .upsert({ empresa_id: empresa.id, ...body, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.json(data);
+  }),
+);

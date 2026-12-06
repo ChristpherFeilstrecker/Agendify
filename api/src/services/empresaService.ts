@@ -17,6 +17,7 @@ export interface Empresa {
   cor_secundaria: string | null;
   plano: string;
   whatsapp_telefone: string | null;
+  site_adicional_ativo?: boolean;
   lembrete_1_dia_ativo: boolean;
   lembrete_manha_ativo: boolean;
   pix_qr_code_url: string | null;
@@ -50,4 +51,16 @@ export function empresaPublica(e: Empresa) {
     // para falar com o salão e pelo qual os envios saem.
     whatsapp_telefone: e.whatsapp_telefone,
   };
+}
+
+
+/** Site adicional contratado? (tolerante se o script 14 ainda não rodou) */
+export async function siteAdicionalAtivo(empresaId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db().from('empresas').select('site_adicional_ativo').eq('id', empresaId).maybeSingle();
+    if (error || !data) return false;
+    return Boolean((data as { site_adicional_ativo?: boolean }).site_adicional_ativo);
+  } catch {
+    return false;
+  }
 }

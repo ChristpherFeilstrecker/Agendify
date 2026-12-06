@@ -15,6 +15,7 @@ interface EmpresaMaster {
   plano: string;
   plano_nome: string;
   plano_preco: number;
+  site_adicional_ativo?: boolean;
   whatsapp_telefone: string | null;
   master?: { nome_usuario: string; email: string } | null;
   pagamento_mes: { id: string; status: string; valor: number; competencia: string };
@@ -491,6 +492,7 @@ export default function Master() {
                     <div>
                       <div>Agendamento: <a href={`${window.location.origin}/${e.slug}`} target="_blank" rel="noreferrer">{window.location.origin}/{e.slug}</a></div>
                       <div>Admin: <a href={`${window.location.origin}/admin/${e.slug}`} target="_blank" rel="noreferrer">{window.location.origin}/admin/{e.slug}</a></div>
+                      {e.site_adicional_ativo && <div>Site: <a href={`${window.location.origin}/${e.slug}/site`} target="_blank" rel="noreferrer">{window.location.origin}/{e.slug}/site</a></div>}
                     </div>
                     <button
                       className="btn btn-secundario"
@@ -520,6 +522,17 @@ export default function Master() {
                     {` · cortesia: ${e.teste_meses ?? 0} mês(es)`}
                   </div>
                   <div className="acoes" style={{ marginTop: 6 }}>
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() =>
+                        void acao(
+                          () => api(`/api/master/empresas/${e.id}/site`, { method: 'PUT', body: JSON.stringify({ ativo: !e.site_adicional_ativo }) }, token).then(() => undefined),
+                          e.site_adicional_ativo ? `Site de ${e.nome_exibicao} desativado.` : `Site de ${e.nome_exibicao} ativado (+R$ 9,90/mês).`,
+                        )
+                      }
+                    >
+                      {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
+                    </button>
                     <button
                       className="btn btn-secundario"
                       onClick={() =>

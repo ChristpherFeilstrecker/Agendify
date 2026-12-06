@@ -105,3 +105,23 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .landing-hero { padding: 40px 16px 32px; }
   .landing-ctas .btn { width: 100%; text-align: center; }
 }
+
+/* Site público da empresa */
+.site-empresa { color: #1f2937; }
+.site-capa { text-align: center; color: #fff; padding: 64px 20px 48px; background-size: cover; background-position: center; }
+.site-capa h1 { font-size: clamp(28px, 5vw, 44px); margin: 10px 0 8px; }
+.site-logo { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; }
+.site-corpo { max-width: 980px; margin: 0 auto; padding: 24px 20px 8px; }
+.site-corpo section { margin-bottom: 40px; }
+.site-corpo h2 { font-size: 26px; }
+.site-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.site-card { border: 1px solid var(--borda); border-radius: 14px; padding: 18px; background: #fff; }
+.site-card .btn { color: #fff; }
+.site-preco { font-weight: 800; color: var(--cor-primaria); font-size: 17px; }
+.site-prof img { width: 100%; height: 200px; object-fit: cover; border-radius: 10px; }
+.site-fotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.site-fotos img { width: 100%; height: 200px; object-fit: cover; border-radius: 12px; }
+.site-contato { text-align: center; }
+.site-rodape { text-align: center; padding: 22px; border-top: 1px solid var(--borda); color: #6b7280; }
+.landing-adicional { max-width: 780px; margin: 22px auto 0; text-align: center; border: 2px dashed var(--roxo); }
+.landing-adicional .btn { color: #fff; }

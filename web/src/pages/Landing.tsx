@@ -174,6 +174,11 @@ export default function Landing() {
             ))}
           </div>
           <p className="landing-nota">As mensagens de lembrete no WhatsApp custam R$ 0,04 por mensagem entregue, cobradas junto com a mensalidade. A confirmação logo após o agendamento normalmente não custa nada.</p>
+          <article className="landing-card landing-adicional">
+            <h3>Adicional: site do seu salão por R$ 9,90/mês</h3>
+            <p>Em qualquer plano, seu salão ganha uma página completa em <strong>pw.tec.br/seu-salao/site</strong>: foto de capa, sobre o salão, serviços com preços, equipe, fotos do seu trabalho e botão de agendar. Você edita textos e fotos direto no painel, sem precisar de programador. Perfeito para a bio do Instagram e para aparecer nas buscas do Google.</p>
+            <a className="btn" href={linkWhats('Olá! Quero o adicional de site do PlinWeb.')} target="_blank" rel="noreferrer">Quero meu site</a>
+          </article>
         </section>
 
         <section className="landing-secao" id="perguntas">
