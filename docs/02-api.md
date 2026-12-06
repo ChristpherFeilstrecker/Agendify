@@ -53,11 +53,11 @@ pós-serviço, "qualquer profissional / primeiro horário livre".
 | `GET/POST/PUT/DELETE /api/admin/:slug/horarios...` | Horários de trabalho por profissional e dia da semana (`horarios_trabalho`). |
 | `GET/POST/PUT/DELETE /api/admin/:slug/produtos...` | Produtos e custo, e o vínculo serviço ↔ produto (`servico_produtos`). |
 | `GET /api/admin/:slug/agenda?data=&profissional_id=` | Agenda do dia. Master vê todos (com seletor de profissional); profissional sem a permissão vê só os dele. |
-| `GET /api/admin/:slug/financeiro?de=&ate=&profissional_id=` | Por dia/semana/mês: serviços concluídos, quanto entrou (`preco_cobrado`), custo de produtos, comissão e lucro. **Só conta `status = 'concluido'`.** |
+| `GET /api/admin/:slug/financeiro?de=&ate=&profissional_id=` | Por dia/semana/mês: serviços concluídos, quanto entrou (`preco_cobrado`), custo de produtos, comissão, `custo_whatsapp` do período (fechamento mensal, só entregues) e lucro = receita − produtos − comissão − WhatsApp. **Só conta `status = 'concluido'`.** |
 | `GET/PUT /api/admin/:slug/empresa` | Perfil/personalização: nome de exibição, imagem/logo, cores, Pix (QR + copia e cola), WhatsApp da empresa e toggles dos lembretes (`lembrete_1_dia_ativo`, `lembrete_manha_ativo`). No plano Básico, ativar lembrete devolve `403`. |
 | `GET /api/admin/:slug/whatsapp` | WhatsApp cadastrado, plano, toggles e status da conexão. |
 | `GET /api/admin/:slug/whatsapp/uso?mes=YYYY-MM` | Contador do mês: enviadas (total e por tipo), grátis estimadas (serviço até 1.000), pagas estimadas e custo estimado total. |
-| `GET /api/admin/:slug/pagamento` | Mensalidade do mês (cria a linha da competência com o valor do plano) + dados de recebimento da plataforma (nome, QR Pix, copia e cola). |
+| `GET /api/admin/:slug/pagamento` | Mensalidade do mês com breakdown: `valor_plano` + `valor_whatsapp` (fechamento do mês anterior, repasse sem margem) = `valor_total`, com `whatsapp_detalhes` + dados de recebimento da plataforma. Pagamento aguardando confirmação/confirmado nunca muda de valor. |
 | `POST /api/admin/:slug/pagamento/comprovante` | Upload do comprovante (multipart, campo `comprovante`, imagem/PDF até 5MB) para o bucket privado `comprovantes`; status vira `aguardando_confirmacao`. Só o master da empresa. |
 | `GET /api/admin/:slug/notificacoes` e `POST .../notificacoes/:id/lida` | Avisos da empresa (pop-up no admin); não lidas primeiro. |
 | `GET/POST /api/admin/:slug/suporte` | Mensagens de suporte (`historico_chat`); a resposta da IA e o escalonamento para o WhatsApp do Christopher são da aplicação. |
@@ -69,7 +69,9 @@ pós-serviço, "qualquer profissional / primeiro horário livre".
   próprio). Rotas: `POST /api/master/login`, `GET/PUT /api/master/config`
   (`plataforma_config`: QR Pix, copia e cola, e-mail e WhatsApp dele —
   ele **não** é uma empresa), `GET /api/master/empresas` (plano +
-  pagamento do mês), `GET /api/master/pagamentos?status=`,
+  pagamento do mês), `GET /api/master/relatorio-whatsapp?mes=YYYY-MM`
+  (fechamento por empresa: custo Meta, total a receber e margem das
+  mensalidades), `GET /api/master/pagamentos?status=`,
   `GET /api/master/pagamentos/:id/comprovante` (URL assinada de 5 min),
   `POST /api/master/pagamentos/:id/confirmar|recusar` (cria notificação
   para a empresa). Login criado com `npm run criar-master` na API.
@@ -147,6 +149,57 @@ com toggle ligado) e envia pela Cloud API com o
 da aba WhatsApp: serviço grátis até 1.000/mês por número; utilidade
 R$ 0,035 por mensagem entregue.
 
+
+
+### Botões de confirmação e templates para aprovar na Meta
+
+A confirmação e os lembretes levam botões de resposta rápida. O
+payload de cada botão é `"<acao>:<agendamento_id>"`, com ações
+`confirmar_presenca`, `nao_fui_eu` e `cancelar_agendamento`.
+Dentro da janela de 24h a API envia mensagem interativa de
+serviço; fora dela, template de utilidade com componentes de
+botão `quick_reply` carregando o mesmo payload. O webhook
+trata os cliques (`interactive.button_reply.id` e
+`button.payload`), valida que o remetente é o telefone do
+cliente do agendamento e aplica: confirmar → `presenca_confirmada`
++ aviso ao salão + agradecimento; "Não fui eu" → cancela com
+`cancelado_motivo='telefone_incorreto'`, libera o horário, cancela
+lembretes pendentes e avisa o salão; "Preciso cancelar" → cancela
+com `cancelado_pelo_cliente`. Cliques repetidos são ignorados.
+
+Templates de utilidade para aprovar na Meta (categoria
+**Utilidade**, idioma **Português (BR)**). Os parâmetros do corpo
+são, nesta ordem: `{{1}}` cliente, `{{2}}` serviço, `{{3}}`
+profissional, `{{4}}` data/hora, `{{5}}` empresa. Títulos de
+botão têm no máximo 20 caracteres (limite da Meta), por isso
+"Não fui eu" em vez de "Não fiz este agendamento".
+
+**`confirmacao_agendamento`**
+
+- Corpo: `Agendamento confirmado! {{2}} com {{3}}, {{4}}. Te esperamos! — {{5}}`
+- Botões (resposta rápida): `Confirmar presença` · `Não fui eu`
+
+**`lembrete_agendamento`**
+
+- Corpo: `Lembrete: {{2}} com {{3}}, {{4}}. — {{5}}`
+- Botões (resposta rápida): `Confirmar presença` · `Preciso cancelar`
+
+### Fechamento e repasse (quem paga a Meta é a plataforma)
+
+A plataforma paga a Meta centralizado e cada empresa reembolsa o
+uso junto com a mensalidade do mês seguinte, sem margem. O custo
+real vem do webhook: `statuses[]` atualiza `whatsapp_mensagens`
+(`entregue_em`, `meta_categoria`, `meta_billable`) e o fechamento
+(`fecharUsoWhatsapp`) conta só mensagens **entregues** no mês:
+serviço em ordem de entrega, 1.000 grátis e excedente a R$ 0,035;
+utilidade a R$ 0,035; `billable=false` custa 0. O resultado grava
+`custo_real` por mensagem e entra em
+`pagamentos_assinatura.valor_whatsapp` da competência seguinte
+(arredondado para centavos), com o breakdown em
+`whatsapp_detalhes`. O Financeiro da empresa desconta o WhatsApp
+do lucro e o master confere tudo em
+`GET /api/master/relatorio-whatsapp`.
+
 ## 6. Decisões em aberto (antes ou durante a construção da API)
 
 1. Nome do site / repositório e conexão do GitHub (travam o início).
@@ -164,7 +217,7 @@ R$ 0,035 por mensagem entregue.
 
 ## 7. Ordem sugerida depois do banco
 
-1. Rodar `01-banco-supabase.sql`, `02-whatsapp.sql` e `03-whatsapp-custos-pagamentos.sql` no Supabase e confirmar as 17 tabelas.
+1. Rodar `01-banco-supabase.sql` a `05-whatsapp-fechamento.sql` no Supabase e confirmar as 18 tabelas.
 2. Criar o repositório no GitHub (nome a definir) e subir este desenho
    + o SQL.
 3. API mínima, nesta ordem: `GET /empresas/:slug` → login por telefone

@@ -25,6 +25,18 @@ export interface UsoWhatsapp {
   limite_gratis: number;
   preco_utilidade: number;
   preco_servico: number;
+  /** Custo real do mês (só entregues confirmadas pela Meta). */
+  custo_real_total: number | null;
+  entregues_total: number;
+  fechamento: {
+    mes: string;
+    servico_total: number;
+    servico_gratis: number;
+    servico_pagas: number;
+    utilidade_total: number;
+    total_pagas: number;
+    custo_total: number;
+  } | null;
 }
 
 export interface WhatsappInfo {
@@ -43,10 +55,24 @@ export interface PagamentoInfo {
   plano: string;
   plano_nome: string;
   valor_mensal: number;
+  valor_plano: number;
+  valor_whatsapp: number;
+  valor_total: number;
+  whatsapp_detalhes: {
+    mes_referencia?: string;
+    mensagens_pagas?: number;
+    total_pagas?: number;
+    servico_total?: number;
+    utilidade_total?: number;
+    custo_total?: number;
+    fechamento_pendente?: boolean;
+  };
   pagamento: {
     id: string;
     competencia: string;
     valor: number;
+    valor_plano: number | null;
+    valor_whatsapp: number;
     status: StatusPagamento;
     comprovante_path: string | null;
     pago_em: string | null;

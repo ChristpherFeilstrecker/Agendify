@@ -1,18 +1,66 @@
 import { Router } from 'express';
 import { env } from '../config/env';
+import { WHATSAPP_CUSTOS } from '../config/planos';
 import { db } from '../services/empresaService';
-import { registrarMensagemCliente } from '../services/whatsappService';
+import { processarCliqueBotao, registrarMensagemCliente } from '../services/whatsappService';
 
 const router = Router();
 
 /**
  * Webhook da Meta (Cloud API).
  * - GET: verificação inicial (hub.challenge).
- * - POST: mensagens recebidas dos clientes. Cada mensagem do
- *   cliente abre/renova a janela de 24h dele (whatsapp_conversas)
- *   e dispara a resposta automática com o link de agendamento
- *   (no máximo uma por hora por cliente, para não virar spam).
+ * - POST: mensagens recebidas dos clientes E status das nossas
+ *   mensagens. Cada mensagem do cliente abre/renova a janela de
+ *   24h dele (whatsapp_conversas) e dispara a resposta automática
+ *   com o link de agendamento (no máximo uma por hora por
+ *   cliente, para não virar spam). Cada status (sent/delivered/
+ *   read/failed) atualiza whatsapp_mensagens com a entrega e a
+ *   precificação da Meta — é daí que sai o custo real do
+ *   fechamento mensal (só mensagem entregue conta).
  */
+const STATUS_META: Record<string, string> = {
+  sent: 'enviada',
+  delivered: 'entregue',
+  read: 'entregue', // lida implica entregue
+  failed: 'falhou',
+};
+
+async function processarStatus(status: Record<string, unknown>): Promise<void> {
+  const provedorId = String(status.id ?? '');
+  const novoStatus = STATUS_META[String(status.status ?? '')];
+  if (!provedorId || !novoStatus) return;
+  const { data: atual } = await db()
+    .from('whatsapp_mensagens')
+    .select('id, status, entregue_em')
+    .eq('provedor_mensagem_id', provedorId)
+    .maybeSingle();
+  if (!atual) return;
+  const pricing = (status.pricing ?? {}) as Record<string, unknown>;
+  const metaCategoria = typeof pricing.category === 'string' ? pricing.category : null;
+  const metaBillable = typeof pricing.billable === 'boolean' ? pricing.billable : null;
+  const timestamp = Number(status.timestamp ?? 0);
+  const entregueEm =
+    novoStatus === 'entregue' && timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null;
+  // Não rebaixa: entregue não volta para enviada; falhou não
+  // apaga uma entrega já confirmada.
+  const statusFinal =
+    atual.status === 'entregue' && novoStatus !== 'entregue' ? 'entregue' : novoStatus;
+  const update: Record<string, unknown> = { status: statusFinal };
+  if (entregueEm && !atual.entregue_em) update.entregue_em = entregueEm;
+  if (metaCategoria) update.meta_categoria = metaCategoria;
+  if (metaBillable !== null) update.meta_billable = metaBillable;
+  // Custo real imediato quando a Meta já precificou: utilidade
+  // cobrável custa a tarifa; não-cobrável custa 0. Serviço fica
+  // para o fechamento (depende das 1.000 grátis do mês).
+  if (metaBillable === false) update.custo_real = 0;
+  else if (metaCategoria === 'utility' && metaBillable === true) update.custo_real = WHATSAPP_CUSTOS.precoUtilidade;
+  if (novoStatus === 'falhou') {
+    const erros = (status.errors ?? []) as Array<Record<string, unknown>>;
+    update.erro = String(erros[0]?.title ?? erros[0]?.message ?? 'Falha de entrega informada pela Meta');
+  }
+  const { error } = await db().from('whatsapp_mensagens').update(update).eq('id', atual.id);
+  if (error) throw error;
+}
 router.get('/webhook', (req, res) => {
   const mode = String(req.query['hub.mode'] ?? '');
   const token = String(req.query['hub.verify_token'] ?? '');
@@ -35,6 +83,10 @@ router.post('/webhook', async (req, res) => {
         const value = (change.value ?? {}) as Record<string, unknown>;
         const metadata = (value.metadata ?? {}) as Record<string, unknown>;
         const phoneNumberId = String(metadata.phone_number_id ?? '');
+        const statuses = (value.statuses ?? []) as Array<Record<string, unknown>>;
+        for (const status of statuses) {
+          await processarStatus(status);
+        }
         const messages = (value.messages ?? []) as Array<Record<string, unknown>>;
         if (!phoneNumberId || messages.length === 0) continue;
         const { data: conexao } = await db()
@@ -53,6 +105,28 @@ router.post('/webhook', async (req, res) => {
           const telefone = String(message.from ?? '').replace(/\D/g, '');
           if (!telefone) continue;
           await registrarMensagemCliente(empresa.id, telefone);
+          // Clique em botão: interativo (janela aberta) ou
+          // quick-reply de template. O clique também abre a
+          // janela (já registrado acima) e NÃO dispara a
+          // resposta automática com o link.
+          const interactive = (message.interactive ?? {}) as Record<string, unknown>;
+          const buttonReply = (interactive.button_reply ?? {}) as Record<string, unknown>;
+          const button = (message.button ?? {}) as Record<string, unknown>;
+          const payloadBotao =
+            message.type === 'interactive'
+              ? String(buttonReply.id ?? '')
+              : message.type === 'button'
+                ? String(button.payload ?? '')
+                : '';
+          if (payloadBotao) {
+            const resultado = await processarCliqueBotao(
+              { id: empresa.id, nome_exibicao: empresa.nome_exibicao },
+              telefone,
+              payloadBotao,
+            );
+            console.log('[whatsapp webhook] clique em botão:', resultado.resultado);
+            continue;
+          }
           // Resposta automática com o link (1x por hora por cliente).
           const { data: conversa } = await db()
             .from('whatsapp_conversas')

@@ -1,6 +1,6 @@
 # Banco de dados (Supabase)
 
-`01-banco-supabase.sql` cria as **17 tabelas** do Agendify (15 principais + 2 de ligação: `profissional_servicos` e `servico_produtos`): `empresas`, `usuarios_admin`, `profissionais`, `servicos`, `produtos`, `clientes`, `horarios_trabalho`, `agendamentos`, `historico_chat`, `whatsapp_conexoes`, `whatsapp_mensagens`, `plataforma_config`, `plataforma_admins`, `pagamentos_assinatura`, `notificacoes` e as 2 de ligação. Também cria o bucket privado `comprovantes` no Storage.
+`01-banco-supabase.sql` cria as **18 tabelas** do Agendify (16 principais + 2 de ligação: `profissional_servicos` e `servico_produtos`): `empresas`, `usuarios_admin`, `profissionais`, `servicos`, `produtos`, `clientes`, `horarios_trabalho`, `agendamentos`, `historico_chat`, `whatsapp_conexoes`, `whatsapp_mensagens`, `whatsapp_conversas`, `plataforma_config`, `plataforma_admins`, `pagamentos_assinatura`, `notificacoes` e as 2 de ligação. Também cria o bucket privado `comprovantes` no Storage.
 
 Ordem para o projeto que já existe (rode no SQL Editor, um de cada vez):
 
@@ -8,10 +8,14 @@ Ordem para o projeto que já existe (rode no SQL Editor, um de cada vez):
 2. `02-whatsapp.sql` — WhatsApp de cada empresa: `empresas.whatsapp_telefone`, `whatsapp_conexoes`, `whatsapp_mensagens`.
 3. `03-whatsapp-custos-pagamentos.sql` — toggles dos lembretes, categoria/custo das mensagens, `plataforma_config` (dados de recebimento do Christopher), `plataforma_admins` (login do master), `pagamentos_assinatura`, `notificacoes` e o bucket `comprovantes`.
 
-Para um projeto novo, rode só o `01-banco-supabase.sql` atual: ele já inclui os scripts 02 e 03.
+4. `04-whatsapp-janela.sql` — `whatsapp_conversas` (janela de 24h por cliente).
+5. `05-whatsapp-fechamento.sql` — fechamento e repasse do WhatsApp: entrega/precificação da Meta em `whatsapp_mensagens` (`entregue_em`, `meta_categoria`, `meta_billable`, `custo_real`) e mensalidade composta em `pagamentos_assinatura` (`valor_plano` + `valor_whatsapp` do mês anterior = `valor`).
+6. `06-botoes-confirmacao.sql` — botões de confirmação no WhatsApp: `presenca_confirmada`, `confirmado_em`, `cancelado_motivo` e `cancelado_em` em `agendamentos`, e o tipo `resposta` em `whatsapp_mensagens`.
+
+Para um projeto novo, rode só o `01-banco-supabase.sql` atual: ele já inclui os scripts 02 a 06.
 
 Não envie a senha do banco nem chaves para ninguém; a API usa `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` apenas no servidor (ver `api/.env.example`). O login do master geral é criado com `npm run criar-master` na pasta `api/` (ver README da raiz).
 
 RLS está desligado por enquanto e deve ser ativado com políticas antes de produção pública.
 
-`04-whatsapp-janela.sql` adiciona `whatsapp_conversas`, que registra a última mensagem de cada cliente (via webhook da Meta) para a API saber se a janela de 24h está aberta: dentro dela, a confirmação sai como mensagem de serviço (grátis até 1.000/mês por número); fora dela, sai como template de utilidade (R$ 0,035).
+A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem de serviço (grátis até 1.000/mês por número); fora dela, sai como template de utilidade (R$ 0,035). O fechamento mensal conta só mensagens entregues e o valor entra na mensalidade do mês seguinte, sem margem sobre a tarifa da Meta.

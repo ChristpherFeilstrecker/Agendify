@@ -164,6 +164,10 @@ create table if not exists agendamentos (
     check (status in ('agendado', 'concluido', 'cancelado', 'faltou')),
   preco_cobrado numeric(10,2),           -- preço do serviço na hora do agendamento
   comissao_valor numeric(10,2) not null default 0 check (comissao_valor >= 0),
+  presenca_confirmada boolean not null default false, -- cliente tocou "Confirmar presença" no WhatsApp
+  confirmado_em timestamptz,
+  cancelado_motivo text,                 -- ex.: 'telefone_incorreto', 'cancelado_pelo_cliente'
+  cancelado_em timestamptz,
   criado_em timestamptz not null default now(),
   check (data_hora_fim > data_hora_inicio)
 );
@@ -234,11 +238,15 @@ create table if not exists whatsapp_mensagens (
   cliente_id uuid references clientes(id) on delete set null,
   telefone_destino text not null,
   tipo text not null
-    check (tipo in ('confirmacao', 'lembrete_1_dia', 'lembrete_manha', 'link_agendamento', 'suporte_escalado')),
+    check (tipo in ('confirmacao', 'lembrete_1_dia', 'lembrete_manha', 'link_agendamento', 'suporte_escalado', 'resposta')),
   template_nome text,
   categoria text
     check (categoria in ('servico', 'utilidade')), -- servico: 1.000 grátis/mês; utilidade: R$ 0,035
   custo_estimado numeric(10,4) not null default 0,
+  entregue_em timestamptz,                -- entrega confirmada pelo webhook da Meta (só entregue conta no fechamento)
+  meta_categoria text,                    -- status.pricing.category da Meta (service/utility/...)
+  meta_billable boolean,                  -- status.pricing.billable da Meta
+  custo_real numeric(10,4),               -- custo real após o fechamento do mês (repasse à empresa)
   parametros jsonb not null default '{}'::jsonb,
   status text not null default 'pendente'
     check (status in ('pendente', 'enviada', 'entregue', 'falhou', 'cancelada')),
@@ -279,7 +287,11 @@ create table if not exists pagamentos_assinatura (
   id uuid primary key default gen_random_uuid(),
   empresa_id uuid not null references empresas(id) on delete cascade,
   competencia date not null,             -- 1º dia do mês
-  valor numeric(10,2) not null check (valor >= 0),
+  valor numeric(10,2) not null check (valor >= 0), -- TOTAL: valor_plano + valor_whatsapp
+  valor_plano numeric(10,2),             -- preço do plano na competência
+  valor_whatsapp numeric(10,2) not null default 0, -- fechamento do WhatsApp do mês anterior (repasse sem margem)
+  whatsapp_detalhes jsonb not null default '{}'::jsonb, -- breakdown do fechamento (mês, pagas, custo)
+  fechado_em timestamptz,                -- quando o fechamento foi gravado
   status text not null default 'aguardando_pagamento'
     check (status in ('aguardando_pagamento', 'aguardando_confirmacao', 'confirmado', 'recusado')),
   comprovante_path text,                 -- caminho no bucket privado 'comprovantes'
@@ -331,6 +343,8 @@ create index if not exists idx_whatsapp_conversas_empresa_janela on whatsapp_con
 create index if not exists idx_whatsapp_mensagens_fila on whatsapp_mensagens (status, agendado_para);
 create index if not exists idx_whatsapp_mensagens_empresa on whatsapp_mensagens (empresa_id, criado_em desc);
 create index if not exists idx_whatsapp_mensagens_agendamento on whatsapp_mensagens (agendamento_id);
+create index if not exists idx_whatsapp_mensagens_provedor on whatsapp_mensagens (provedor_mensagem_id);
+create index if not exists idx_whatsapp_mensagens_entregues on whatsapp_mensagens (empresa_id, status, entregue_em);
 create index if not exists idx_pagamentos_empresa on pagamentos_assinatura (empresa_id, competencia desc);
 create index if not exists idx_pagamentos_status on pagamentos_assinatura (status, competencia);
 create index if not exists idx_notificacoes_empresa on notificacoes (empresa_id, lida, criado_em desc);
@@ -354,6 +368,17 @@ create index if not exists idx_notificacoes_empresa on notificacoes (empresa_id,
 --   'comprovantes' e confirmação manual no painel master.
 --   Os dados de recebimento do Christopher ficam em
 --   plataforma_config (ele não é uma empresa).
+-- - Botões no WhatsApp: confirmação com [Confirmar presença]
+--   e [Não fui eu]; lembretes com [Confirmar presença] e
+--   [Preciso cancelar]. O clique chega pelo webhook, valida o
+--   telefone do cliente e confirma a presença ou cancela
+--   (cancelado_motivo), liberando o horário.
+-- - Repasse do WhatsApp: a plataforma paga a Meta e cada
+--   empresa reembolsa o uso junto com a mensalidade do mês
+--   seguinte (pagamentos_assinatura.valor_plano +
+--   valor_whatsapp = valor). O fechamento usa só mensagens
+--   ENTREGUES confirmadas pelo webhook (entregue_em,
+--   meta_categoria/meta_billable, custo_real).
 -- - Planos (2 ou 3, financeiro no Intermediário ou só no
 --   Completo): decisão pendente do Christopher. O banco já tem
 --   as tabelas de financeiro/produtos/comissão; o que cada plano

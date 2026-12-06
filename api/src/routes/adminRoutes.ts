@@ -7,7 +7,7 @@ import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../mi
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
 import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
-import { buscarConexao, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
+import { buscarConexao, custoWhatsappPeriodo, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { planoDe } from '../config/planos';
 import { buscarConfigPlataforma, competenciaDe, obterOuCriarPagamento } from '../services/pagamentoService';
 
@@ -379,7 +379,7 @@ router.get(
     const fim = adicionarMinutos(inicio, 24 * 60);
     let query = db()
       .from('agendamentos')
-      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)')
+      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)')
       .eq('empresa_id', empresa.id)
       .gte('data_hora_inicio', inicio.toISOString())
       .lt('data_hora_inicio', fim.toISOString())
@@ -452,7 +452,7 @@ router.get(
     let receita = 0;
     let custoProdutos = 0;
     let comissao = 0;
-    const porDia = new Map<string, { servicos: number; receita: number; custo_produtos: number; comissao: number; lucro: number }>();
+    const porDia = new Map<string, { servicos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }>();
     for (const a of concluidos ?? []) {
       const preco = Number(a.preco_cobrado ?? 0);
       const custo = custoPorServico.get(a.servico_id) ?? 0;
@@ -461,13 +461,31 @@ router.get(
       custoProdutos += custo;
       comissao += com;
       const dia = String(a.data_hora_inicio).slice(0, 10);
-      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, lucro: 0 };
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
       atual.servicos += 1;
       atual.receita += preco;
       atual.custo_produtos += custo;
       atual.comissao += com;
-      atual.lucro = atual.receita - atual.custo_produtos - atual.comissao;
       porDia.set(dia, atual);
+    }
+
+    // WhatsApp é despesa operacional da empresa: entra no lucro
+    // pelo fechamento mensal (só mensagens entregues; a franquia
+    // de 1.000 grátis conta por mês calendário).
+    let custoWhatsapp = 0;
+    try {
+      const fechamentoPeriodo = await custoWhatsappPeriodo(empresa.id, inicio, fim, profissionalId);
+      custoWhatsapp = fechamentoPeriodo.custo_whatsapp;
+      for (const [dia, custoDia] of fechamentoPeriodo.por_dia) {
+        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+        atual.custo_whatsapp += custoDia;
+        porDia.set(dia, atual);
+      }
+    } catch {
+      custoWhatsapp = 0; // fechamento indisponível (ex.: script 05 não rodado)
+    }
+    for (const valores of porDia.values()) {
+      valores.lucro = valores.receita - valores.custo_produtos - valores.comissao - valores.custo_whatsapp;
     }
 
     res.json({
@@ -477,7 +495,8 @@ router.get(
         receita,
         custo_produtos: custoProdutos,
         comissao,
-        lucro: receita - custoProdutos - comissao,
+        custo_whatsapp: custoWhatsapp,
+        lucro: receita - custoProdutos - comissao - custoWhatsapp,
       },
       por_dia: [...porDia.entries()].map(([dia, valores]) => ({ dia, ...valores })).sort((a, b) => a.dia.localeCompare(b.dia)),
     });
@@ -643,6 +662,10 @@ router.get(
       plano: empresa.plano,
       plano_nome: plano.nome,
       valor_mensal: plano.precoMensal,
+      valor_plano: pagamento.valor_plano ?? plano.precoMensal,
+      valor_whatsapp: pagamento.valor_whatsapp ?? 0,
+      valor_total: pagamento.valor,
+      whatsapp_detalhes: pagamento.whatsapp_detalhes ?? {},
       pagamento,
       recebedor: {
         nome_recebedor: config.nome_recebedor,

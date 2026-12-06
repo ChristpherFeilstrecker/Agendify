@@ -79,6 +79,9 @@ export async function janelaAberta(empresaId: string, telefoneCliente: string): 
 }
 
 function montarTextoServico(tipo: string, p: Record<string, string>): string {
+  if (tipo === 'resposta') {
+    return p.texto ?? 'Obrigado!';
+  }
   if (tipo === 'link_agendamento') {
     return `Oi! Para agendar seu horário, é só acessar: ${p.link ?? ''}`;
   }
@@ -88,6 +91,114 @@ function montarTextoServico(tipo: string, p: Record<string, string>): string {
   return `Lembrete: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. — ${p.empresa ?? ''}`.trim();
 }
 
+/**
+ * Botões de confirmação (ideia do Christopher).
+ * - Confirmação: [Confirmar presença] [Não fui eu] — se o
+ *   cliente digitou o telefone errado, quem recebeu toca
+ *   "Não fui eu" e o sistema cancela e libera o horário.
+ * - Lembretes: [Confirmar presença] [Preciso cancelar].
+ * Títulos têm no máximo 20 caracteres (limite da Meta), por
+ * isso "Não fui eu" em vez de "Não fiz este agendamento".
+ * Payload de cada botão: "<acao>:<agendamento_id>".
+ */
+export type AcaoBotao = 'confirmar_presenca' | 'nao_fui_eu' | 'cancelar_agendamento';
+
+export interface BotaoWhatsapp {
+  id: string;
+  titulo: string;
+}
+
+export function botoesParaMensagem(tipo: string, agendamentoId: string | null | undefined): BotaoWhatsapp[] {
+  if (!agendamentoId) return [];
+  if (tipo === 'confirmacao') {
+    return [
+      { id: `confirmar_presenca:${agendamentoId}`, titulo: 'Confirmar presença' },
+      { id: `nao_fui_eu:${agendamentoId}`, titulo: 'Não fui eu' },
+    ];
+  }
+  if (tipo === 'lembrete_1_dia' || tipo === 'lembrete_manha') {
+    return [
+      { id: `confirmar_presenca:${agendamentoId}`, titulo: 'Confirmar presença' },
+      { id: `cancelar_agendamento:${agendamentoId}`, titulo: 'Preciso cancelar' },
+    ];
+  }
+  return [];
+}
+
+/** Lê o payload de um botão ("<acao>:<agendamento_id>"). */
+export function parsePayloadBotao(payload: string): { acao: AcaoBotao; agendamentoId: string } | null {
+  const [acao, agendamentoId] = String(payload ?? '').split(':');
+  if (acao !== 'confirmar_presenca' && acao !== 'nao_fui_eu' && acao !== 'cancelar_agendamento') return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(agendamentoId ?? '')) return null;
+  return { acao, agendamentoId };
+}
+
+/**
+ * Decide se um clique muda o agendamento (função pura).
+ * Cliques repetidos ou fora de hora são ignorados: confirmar
+ * de novo não duplica aviso, e cancelar o que já foi
+ * concluído/cancelado não muda nada.
+ */
+export function avaliarClique(
+  estado: { status: string; presenca_confirmada: boolean },
+  acao: AcaoBotao,
+): { aplicar: boolean; motivo: string } {
+  if (estado.status !== 'agendado') return { aplicar: false, motivo: 'agendamento não está mais agendado' };
+  if (acao === 'confirmar_presenca' && estado.presenca_confirmada) {
+    return { aplicar: false, motivo: 'presença já confirmada' };
+  }
+  return { aplicar: true, motivo: 'ok' };
+}
+
+/**
+ * Envia mensagem interativa com botões (serviço, janela aberta).
+ */
+export async function enviarInterativoMetaCloud(
+  conexao: ConexaoWhatsapp,
+  destino: string,
+  texto: string,
+  botoes: BotaoWhatsapp[],
+): Promise<string> {
+  if (!env.whatsappMetaAccessToken) {
+    throw unavailable('WhatsApp oficial não configurado no servidor (WHATSAPP_META_ACCESS_TOKEN)');
+  }
+  if (!conexao.meta_phone_number_id) {
+    throw unavailable('Empresa sem número conectado na API oficial (meta_phone_number_id)');
+  }
+  const resp = await fetch(
+    `https://graph.facebook.com/${env.whatsappGraphVersion}/${conexao.meta_phone_number_id}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: destino,
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: texto },
+          action: {
+            buttons: botoes.slice(0, 3).map((b) => ({
+              type: 'reply',
+              reply: { id: b.id, title: b.titulo.slice(0, 20) },
+            })),
+          },
+        },
+      }),
+    },
+  );
+  const corpo = (await resp.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string };
+  };
+  if (!resp.ok) {
+    throw new Error(corpo.error?.message ?? `Meta respondeu ${resp.status}`);
+  }
+  return corpo.messages?.[0]?.id ?? '';
+}
 /**
  * Envia texto livre (mensagem de serviço) pela Cloud API.
  * Só pode ser usado com a janela de 24h aberta; é o caminho
@@ -247,6 +358,7 @@ export async function enviarTemplateMetaCloud(
   destino: string,
   templateNome: string,
   parametros: Record<string, string>,
+  botoes: BotaoWhatsapp[] = [],
 ): Promise<string> {
   if (!env.whatsappMetaAccessToken) {
     throw unavailable('WhatsApp oficial não configurado no servidor (WHATSAPP_META_ACCESS_TOKEN)');
@@ -272,7 +384,17 @@ export async function enviarTemplateMetaCloud(
         template: {
           name: templateNome,
           language: { code: 'pt_BR' },
-          components: valores.length ? [{ type: 'body', parameters: valores }] : undefined,
+          components: [
+            ...(valores.length ? [{ type: 'body', parameters: valores }] : []),
+            // Botões quick_reply do template aprovado: cada um
+            // carrega o payload "<acao>:<agendamento_id>".
+            ...botoes.slice(0, 3).map((b, i) => ({
+              type: 'button',
+              sub_type: 'quick_reply',
+              index: String(i),
+              parameters: [{ type: 'payload', payload: b.id }],
+            })),
+          ],
         },
       }),
     },
@@ -311,24 +433,40 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
     try {
       const destino = String(msg.telefone_destino);
       const parametros = (msg.parametros ?? {}) as Record<string, string>;
-      // Dentro da janela de 24h: texto livre (serviço, grátis até
-      // 1.000/mês). Fora dela: template de utilidade (R$ 0,035).
-      // É isso que faz, na prática, só o lembrete custar.
+      const tipo = String(msg.tipo);
+      const botoes = botoesParaMensagem(tipo, msg.agendamento_id ? String(msg.agendamento_id) : null);
+      // Dentro da janela de 24h: texto livre/interativo (serviço,
+      // grátis até 1.000/mês). Fora dela: template de utilidade
+      // (R$ 0,035) com os mesmos botões. É isso que faz, na
+      // prática, só o lembrete custar.
+      // 'resposta' e 'link_agendamento' nascem de uma mensagem do
+      // cliente (janela aberta): sempre texto de serviço.
       const naJanela = await janelaAberta(empresaId, destino);
-      const provedorId = naJanela
-        ? await enviarTextoServicoMetaCloud(conexao, destino, montarTextoServico(String(msg.tipo), parametros))
-        : await enviarTemplateMetaCloud(
-            conexao,
-            destino,
-            String(msg.template_nome ?? 'confirmacao_agendamento'),
-            parametros,
-          );
+      const textoServico = montarTextoServico(tipo, parametros);
+      let provedorId: string;
+      let categoriaFinal: 'servico' | 'utilidade';
+      if (tipo === 'resposta' || tipo === 'link_agendamento' || naJanela) {
+        provedorId =
+          botoes.length > 0
+            ? await enviarInterativoMetaCloud(conexao, destino, textoServico, botoes)
+            : await enviarTextoServicoMetaCloud(conexao, destino, textoServico);
+        categoriaFinal = 'servico';
+      } else {
+        provedorId = await enviarTemplateMetaCloud(
+          conexao,
+          destino,
+          String(msg.template_nome ?? 'confirmacao_agendamento'),
+          parametros,
+          botoes,
+        );
+        categoriaFinal = 'utilidade';
+      }
       await db()
         .from('whatsapp_mensagens')
         .update({
           status: 'enviada',
-          categoria: naJanela ? 'servico' : 'utilidade',
-          custo_estimado: naJanela ? 0 : WHATSAPP_CUSTOS.precoUtilidade,
+          categoria: categoriaFinal,
+          custo_estimado: categoriaFinal === 'servico' ? 0 : WHATSAPP_CUSTOS.precoUtilidade,
           provedor_mensagem_id: provedorId,
           enviado_em: new Date().toISOString(),
           erro: null,
@@ -346,6 +484,139 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
   return { enviadas, falhas };
 }
 
+/**
+ * Trata o clique num botão de confirmação/lembrete.
+ *
+ * Segurança: o telefone de quem clicou precisa ser o telefone
+ * do cliente do agendamento (normalizado com DDI). Clique de
+ * outro número é ignorado — menos no caso "Não fui eu", em que
+ * quem clica é justamente o dono do número que recebeu a
+ * mensagem por engano: esse número É o telefone gravado no
+ * agendamento (o cliente digitou errado e gravou o número de
+ * um terceiro), então a validação passa e o cancelamento é o
+ * comportamento certo.
+ *
+ * Idempotente: clique repetido não duplica notificação nem
+ * resposta (ver avaliarClique).
+ */
+export async function processarCliqueBotao(
+  empresa: { id: string; nome_exibicao: string },
+  telefoneRemetente: string,
+  payload: string,
+): Promise<{ resultado: string }> {
+  const parsed = parsePayloadBotao(payload);
+  if (!parsed) return { resultado: 'payload_invalido' };
+  const { data: agendamento, error } = await db()
+    .from('agendamentos')
+    .select(
+      'id, status, presenca_confirmada, cliente_id, data_hora_inicio, clientes(nome, telefone), servicos(nome), profissionais(nome)',
+    )
+    .eq('id', parsed.agendamentoId)
+    .eq('empresa_id', empresa.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!agendamento) return { resultado: 'agendamento_nao_encontrado' };
+  const ag = agendamento as unknown as {
+    id: string;
+    status: string;
+    presenca_confirmada: boolean;
+    cliente_id: string;
+    data_hora_inicio: string;
+    clientes: { nome: string; telefone: string } | { nome: string; telefone: string }[] | null;
+    servicos: { nome: string } | { nome: string }[] | null;
+    profissionais: { nome: string } | { nome: string }[] | null;
+  };
+  const primeiro = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? null) : v);
+  const cliente = primeiro(ag.clientes);
+  const servico = primeiro(ag.servicos);
+  const profissional = primeiro(ag.profissionais);
+  const telefoneCliente = cliente ? normalizarWhatsapp(cliente.telefone) : null;
+  if (!telefoneCliente || telefoneCliente !== telefoneRemetente) {
+    return { resultado: 'telefone_nao_confere' };
+  }
+  const avaliacao = avaliarClique(
+    { status: String(ag.status), presenca_confirmada: Boolean(ag.presenca_confirmada) },
+    parsed.acao,
+  );
+  if (!avaliacao.aplicar) return { resultado: `ignorado: ${avaliacao.motivo}` };
+
+  const agora = new Date().toISOString();
+  const descricao = `${servico?.nome ?? 'Serviço'} com ${profissional?.nome ?? ''}, ${formatarDataHoraBR(String(ag.data_hora_inicio))}`.trim();
+  const clienteNome = cliente?.nome ?? 'Cliente';
+
+  async function notificar(tipo: string, titulo: string, mensagem: string): Promise<void> {
+    const { error: nError } = await db().from('notificacoes').insert({ empresa_id: empresa.id, tipo, titulo, mensagem });
+    if (nError) throw nError;
+  }
+  async function responder(texto: string): Promise<void> {
+    const { error: rError } = await db().from('whatsapp_mensagens').insert({
+      empresa_id: empresa.id,
+      agendamento_id: ag.id,
+      cliente_id: ag.cliente_id,
+      telefone_destino: telefoneRemetente,
+      tipo: 'resposta',
+      template_nome: null,
+      categoria: 'servico',
+      custo_estimado: 0,
+      parametros: { texto },
+      agendado_para: agora,
+    });
+    if (rError) throw rError;
+  }
+  async function cancelarPendentes(): Promise<void> {
+    const { error: cError } = await db()
+      .from('whatsapp_mensagens')
+      .update({ status: 'cancelada' })
+      .eq('agendamento_id', ag.id)
+      .eq('status', 'pendente');
+    if (cError) throw cError;
+  }
+
+  if (parsed.acao === 'confirmar_presenca') {
+    const { error: uError } = await db()
+      .from('agendamentos')
+      .update({ presenca_confirmada: true, confirmado_em: agora })
+      .eq('id', ag.id);
+    if (uError) throw uError;
+    await notificar('presenca_confirmada', 'Presença confirmada', `${clienteNome} confirmou presença: ${descricao}.`);
+    await responder(`Obrigado, ${clienteNome}! Sua presença está confirmada: ${descricao}. Te esperamos! — ${empresa.nome_exibicao}`);
+    return { resultado: 'presenca_confirmada' };
+  }
+
+  if (parsed.acao === 'nao_fui_eu') {
+    const { error: uError } = await db()
+      .from('agendamentos')
+      .update({ status: 'cancelado', cancelado_motivo: 'telefone_incorreto', cancelado_em: agora })
+      .eq('id', ag.id);
+    if (uError) throw uError;
+    await cancelarPendentes();
+    await notificar(
+      'agendamento_telefone_incorreto',
+      'Telefone incorreto no agendamento',
+      `O número ${telefoneRemetente} informou que não fez o agendamento de ${clienteNome} (${descricao}). O agendamento foi cancelado e o horário foi liberado. Confira o telefone com o cliente.`,
+    );
+    await responder(
+      `Pedimos desculpas pelo engano! Cancelamos este agendamento e você não receberá mais mensagens sobre ele. — ${empresa.nome_exibicao}`,
+    );
+    return { resultado: 'cancelado_telefone_incorreto' };
+  }
+
+  // cancelar_agendamento
+  const { error: uError } = await db()
+    .from('agendamentos')
+    .update({ status: 'cancelado', cancelado_motivo: 'cancelado_pelo_cliente', cancelado_em: agora })
+    .eq('id', ag.id);
+  if (uError) throw uError;
+  await cancelarPendentes();
+  await notificar(
+    'agendamento_cancelado_cliente',
+    'Agendamento cancelado pelo cliente',
+    `${clienteNome} cancelou pelo WhatsApp: ${descricao}. O horário foi liberado.`,
+  );
+  await responder(`Seu agendamento foi cancelado: ${descricao}. Quando quiser, é só agendar novamente. — ${empresa.nome_exibicao}`);
+  return { resultado: 'cancelado_pelo_cliente' };
+}
+
 export interface UsoWhatsapp {
   mes: string;
   total_enviadas: number;
@@ -358,6 +629,199 @@ export interface UsoWhatsapp {
   limite_gratis: number;
   preco_utilidade: number;
   preco_servico: number;
+  /** Custo real do mês (só mensagens ENTREGUES confirmadas pela Meta). */
+  custo_real_total: number | null;
+  entregues_total: number;
+  fechamento: FechamentoWhatsapp | null;
+}
+
+/** Mensagem entregue, já filtrada para o fechamento de um mês. */
+export interface MensagemEntregue {
+  id?: string;
+  categoria?: string | null;
+  meta_categoria?: string | null;
+  meta_billable?: boolean | null;
+  entregue_em?: string | null;
+  tipo?: string | null;
+  agendamento_id?: string | null;
+}
+
+export interface ItemFechamento {
+  id?: string;
+  entregue_em: string | null;
+  categoria_efetiva: 'servico' | 'utilidade';
+  custo: number;
+  agendamento_id?: string | null;
+}
+
+export interface FechamentoWhatsapp {
+  mes: string;
+  servico_total: number;
+  servico_gratis: number;
+  servico_pagas: number;
+  utilidade_total: number;
+  utilidade_gratis: number;
+  utilidade_pagas: number;
+  total_pagas: number;
+  custo_total: number;
+  preco_utilidade: number;
+  preco_servico: number;
+  limite_gratis: number;
+  itens: ItemFechamento[];
+}
+
+function categoriaEfetiva(m: MensagemEntregue): 'servico' | 'utilidade' {
+  const meta = String(m.meta_categoria ?? '').toLowerCase();
+  if (meta === 'service') return 'servico';
+  if (meta === 'utility' || meta === 'marketing' || meta === 'authentication') return 'utilidade';
+  return m.categoria === 'utilidade' ? 'utilidade' : 'servico';
+}
+
+/**
+ * Fechamento mensal do WhatsApp (função pura, testável).
+ *
+ * Recebe as mensagens ENTREGUES de um mês (qualquer ordem) e
+ * aplica a regra da Meta: serviço ordenado por entregue_em, as
+ * primeiras 1.000 grátis e o excedente a R$ 0,035; utilidade
+ * sempre R$ 0,035. Mensagem que a Meta marcou billable=false
+ * custa 0 (a plataforma não foi cobrada, então não repassa).
+ * A categoria da Meta (meta_categoria) manda sobre a local.
+ */
+export function calcularFechamento(mensagens: MensagemEntregue[], mes: string): FechamentoWhatsapp {
+  const ordenadas = [...mensagens].sort((a, b) =>
+    String(a.entregue_em ?? '').localeCompare(String(b.entregue_em ?? '')),
+  );
+  const limite = WHATSAPP_CUSTOS.limiteGratisServicoMes;
+  let servicoTotal = 0;
+  let servicoGratis = 0;
+  let servicoPagas = 0;
+  let utilidadeTotal = 0;
+  let utilidadeGratis = 0;
+  let utilidadePagas = 0;
+  let custo = 0;
+  const itens: ItemFechamento[] = [];
+  for (const m of ordenadas) {
+    const categoria = categoriaEfetiva(m);
+    let custoItem = 0;
+    if (categoria === 'servico') {
+      servicoTotal++;
+      if (m.meta_billable === false || servicoTotal <= limite) {
+        servicoGratis++;
+      } else {
+        servicoPagas++;
+        custoItem = WHATSAPP_CUSTOS.precoServico;
+      }
+    } else {
+      utilidadeTotal++;
+      if (m.meta_billable === false) {
+        utilidadeGratis++;
+      } else {
+        utilidadePagas++;
+        custoItem = WHATSAPP_CUSTOS.precoUtilidade;
+      }
+    }
+    custo += custoItem;
+    itens.push({
+      id: m.id,
+      entregue_em: m.entregue_em ?? null,
+      categoria_efetiva: categoria,
+      custo: custoItem,
+      agendamento_id: m.agendamento_id ?? null,
+    });
+  }
+  return {
+    mes,
+    servico_total: servicoTotal,
+    servico_gratis: servicoGratis,
+    servico_pagas: servicoPagas,
+    utilidade_total: utilidadeTotal,
+    utilidade_gratis: utilidadeGratis,
+    utilidade_pagas: utilidadePagas,
+    total_pagas: servicoPagas + utilidadePagas,
+    custo_total: Number(custo.toFixed(4)),
+    preco_utilidade: WHATSAPP_CUSTOS.precoUtilidade,
+    preco_servico: WHATSAPP_CUSTOS.precoServico,
+    limite_gratis: limite,
+    itens,
+  };
+}
+
+function limitesDoMes(mes: string): { inicio: Date; fim: Date } {
+  const [ano, mesNum] = mes.split('-').map(Number);
+  return { inicio: new Date(Date.UTC(ano, mesNum - 1, 1)), fim: new Date(Date.UTC(ano, mesNum, 1)) };
+}
+
+async function buscarEntreguesDoMes(empresaId: string, mes: string): Promise<MensagemEntregue[]> {
+  const { inicio, fim } = limitesDoMes(mes);
+  const { data, error } = await db()
+    .from('whatsapp_mensagens')
+    .select('id, tipo, categoria, meta_categoria, meta_billable, entregue_em, agendamento_id')
+    .eq('empresa_id', empresaId)
+    .eq('status', 'entregue')
+    .gte('entregue_em', inicio.toISOString())
+    .lt('entregue_em', fim.toISOString())
+    .order('entregue_em', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as MensagemEntregue[];
+}
+
+/**
+ * Fecha o uso de WhatsApp de um mês a partir das mensagens
+ * entregues e grava o custo_real de cada uma (contabilidade).
+ * É esse custo que a empresa reembolsa na mensalidade seguinte.
+ */
+export async function fecharUsoWhatsapp(empresaId: string, mes: string): Promise<FechamentoWhatsapp> {
+  const entregues = await buscarEntreguesDoMes(empresaId, mes);
+  const fechamento = calcularFechamento(entregues, mes);
+  for (const item of fechamento.itens) {
+    if (!item.id) continue;
+    const { error } = await db().from('whatsapp_mensagens').update({ custo_real: item.custo }).eq('id', item.id);
+    if (error) throw error;
+  }
+  return fechamento;
+}
+
+/**
+ * Custo real de WhatsApp num período (financeiro do admin).
+ * O fechamento é por mês calendário: a franquia de 1.000 grátis
+ * conta desde o dia 1º de cada mês, mesmo que o período comece
+ * no meio do mês. Se profissionalId for informado, soma só as
+ * mensagens dos agendamentos daquele profissional.
+ */
+export async function custoWhatsappPeriodo(
+  empresaId: string,
+  inicio: Date,
+  fim: Date,
+  profissionalId?: string | null,
+): Promise<{ custo_whatsapp: number; por_dia: Map<string, number> }> {
+  const porDia = new Map<string, number>();
+  let total = 0;
+  const cursor = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), 1));
+  while (cursor < fim) {
+    const mes = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, '0')}`;
+    const entregues = await buscarEntreguesDoMes(empresaId, mes);
+    const fechamento = calcularFechamento(entregues, mes);
+    let profissionalPorAgendamento = new Map<string, string>();
+    if (profissionalId) {
+      const ids = [...new Set(fechamento.itens.map((i) => i.agendamento_id).filter((v): v is string => Boolean(v)))];
+      if (ids.length > 0) {
+        const { data, error } = await db().from('agendamentos').select('id, profissional_id').in('id', ids);
+        if (error) throw error;
+        profissionalPorAgendamento = new Map((data ?? []).map((a) => [a.id, a.profissional_id]));
+      }
+    }
+    for (const item of fechamento.itens) {
+      if (!item.entregue_em) continue;
+      const quando = new Date(item.entregue_em);
+      if (quando < inicio || quando >= fim) continue;
+      if (profissionalId && profissionalPorAgendamento.get(item.agendamento_id ?? '') !== profissionalId) continue;
+      total += item.custo;
+      const dia = item.entregue_em.slice(0, 10);
+      porDia.set(dia, (porDia.get(dia) ?? 0) + item.custo);
+    }
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return { custo_whatsapp: Number(total.toFixed(4)), por_dia: porDia };
 }
 
 /**
@@ -391,6 +855,15 @@ export async function usoWhatsappMes(empresaId: string, mes: string): Promise<Us
   const servicoPagas = Math.max(0, servico - limite);
   const pagas = utilidade + servicoPagas;
   const custo = utilidade * WHATSAPP_CUSTOS.precoUtilidade + servicoPagas * WHATSAPP_CUSTOS.precoServico;
+  // Custo real: fechamento sobre as ENTREGUES (webhook da Meta).
+  // Antes do script 05 as colunas não existem; nesse caso o real
+  // fica null e só a estimativa aparece.
+  let fechamento: FechamentoWhatsapp | null = null;
+  try {
+    fechamento = await fecharUsoWhatsapp(empresaId, mes);
+  } catch {
+    fechamento = null;
+  }
   return {
     mes,
     total_enviadas: servico + utilidade,
@@ -403,5 +876,8 @@ export async function usoWhatsappMes(empresaId: string, mes: string): Promise<Us
     limite_gratis: limite,
     preco_utilidade: WHATSAPP_CUSTOS.precoUtilidade,
     preco_servico: WHATSAPP_CUSTOS.precoServico,
+    custo_real_total: fechamento ? fechamento.custo_total : null,
+    entregues_total: fechamento ? fechamento.servico_total + fechamento.utilidade_total : 0,
+    fechamento,
   };
 }

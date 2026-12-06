@@ -7,6 +7,7 @@ import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, notFound, unauthorized, unavailable } from '../utils/errors';
 import { normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConfigPlataforma, competenciaDe, criarNotificacao } from '../services/pagamentoService';
+import { fecharUsoWhatsapp } from '../services/whatsappService';
 import { planoDe } from '../config/planos';
 
 const router = Router();
@@ -93,6 +94,60 @@ router.get(
         pagamento_mes: porEmpresa.get(e.id) ?? { status: 'aguardando_pagamento', valor: planoDe(e.plano).precoMensal, competencia },
       })),
     );
+  }),
+);
+
+/* ---------- Relatório de WhatsApp (fechamento e repasse) ---------- */
+// A plataforma paga a Meta centralizado; cada empresa reembolsa
+// o uso junto com a mensalidade seguinte, sem margem. Este
+// relatório mostra, por empresa, o custo do mês e o total a
+// receber (plano + repasse). margem_mensalidades = soma dos
+// planos (o WhatsApp é só repasse: entra e sai pelo mesmo valor).
+router.get(
+  '/relatorio-whatsapp',
+  asyncHandler(async (req, res) => {
+    const mes = String(req.query.mes ?? competenciaDe().slice(0, 7));
+    if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
+    const { data: empresas, error } = await db()
+      .from('empresas')
+      .select('id, slug, nome_exibicao, plano')
+      .order('nome_exibicao');
+    if (error) throw error;
+    const linhas = [];
+    let custoMetaTotal = 0;
+    let totalAReceber = 0;
+    let margemMensalidades = 0;
+    for (const empresa of empresas ?? []) {
+      const fechamento = await fecharUsoWhatsapp(empresa.id, mes);
+      const valorPlano = planoDe(empresa.plano).precoMensal;
+      const custoWhatsapp = Math.round(fechamento.custo_total * 100) / 100;
+      const totalEmpresa = Math.round((valorPlano + custoWhatsapp) * 100) / 100;
+      custoMetaTotal += custoWhatsapp;
+      totalAReceber += totalEmpresa;
+      margemMensalidades += valorPlano;
+      linhas.push({
+        empresa: { id: empresa.id, slug: empresa.slug, nome_exibicao: empresa.nome_exibicao },
+        plano: empresa.plano,
+        plano_nome: planoDe(empresa.plano).nome,
+        servico_total: fechamento.servico_total,
+        servico_gratis: fechamento.servico_gratis,
+        servico_pagas: fechamento.servico_pagas,
+        utilidade_total: fechamento.utilidade_total,
+        total_pagas: fechamento.total_pagas,
+        custo_whatsapp: custoWhatsapp,
+        valor_plano: valorPlano,
+        total_a_receber: totalEmpresa,
+      });
+    }
+    res.json({
+      mes,
+      empresas: linhas,
+      totais: {
+        custo_meta_total: Math.round(custoMetaTotal * 100) / 100,
+        total_a_receber: Math.round(totalAReceber * 100) / 100,
+        margem_mensalidades: Math.round(margemMensalidades * 100) / 100,
+      },
+    });
   }),
 );
 

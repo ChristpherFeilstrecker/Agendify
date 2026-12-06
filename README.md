@@ -14,9 +14,9 @@ agendify/
 
 ## Status
 
-- **Banco:** 17 tabelas. O script 01 (versão com 11 tabelas) já rodou com sucesso em 2026-12-05; rode também `supabase/02-whatsapp.sql` e `supabase/03-whatsapp-custos-pagamentos.sql` no SQL Editor (nessa ordem).
+- **Banco:** 18 tabelas. O script 01 (versão com 11 tabelas) já rodou com sucesso em 2026-12-05; rode também `supabase/02-whatsapp.sql`, `supabase/03-whatsapp-custos-pagamentos.sql`, `supabase/04-whatsapp-janela.sql`, `supabase/05-whatsapp-fechamento.sql` e `supabase/06-botoes-confirmacao.sql` no SQL Editor (nessa ordem).
 - **RLS:** desligado por enquanto (rodado com “Run without RLS”); ativar com políticas quando a API/auth estiver fechada. A API usa a `service_role` apenas no servidor e nunca expõe essa chave no front.
-- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). WhatsApp: confirmação em todos os planos; lembretes (1 dia antes e manhã do dia) só no Intermediário/Completo, cada um com toggle no admin, com contador de uso/custo do mês. Pagamento da assinatura: aba Pagamento no admin (Pix do Christopher + upload de comprovante) e confirmação manual no painel master (`/master`), com pop-up de aviso para a empresa. Pendentes: conectar os números na Meta e aprovar os templates, upload de imagens (logo/QR), RLS.
+- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). WhatsApp: confirmação em todos os planos, com botões [Confirmar presença] e [Não fui eu] (telefone errado cancela e libera o horário); lembretes (1 dia antes e manhã do dia) só no Intermediário/Completo, com botões [Confirmar presença] e [Preciso cancelar], cada lembrete com toggle no admin e contador de uso/custo do mês. Presença confirmada aparece como selo na Agenda. Pagamento da assinatura: aba Pagamento no admin (Pix do Christopher + upload de comprovante) e confirmação manual no painel master (`/master`), com pop-up de aviso para a empresa. Pendentes: conectar os números na Meta e aprovar os templates, upload de imagens (logo/QR), RLS.
 
 ## Como rodar localmente
 
@@ -77,6 +77,8 @@ Nunca commite `.env` nem chaves reais — use os `.env.example` como modelo.
 
 Referência atual (2026-12-05, em `api/src/config/planos.ts`): Básico R$ 19,90 (só confirmação no WhatsApp, 1 profissional), Intermediário R$ 29,90 (+ lembretes com toggles), Completo R$ 49,00 (+ financeiro e vários profissionais). Na API oficial da Meta (Brasil): 1.000 mensagens de serviço grátis/mês por número dentro da janela de 24h; lembrete fora da janela é template de utilidade a R$ 0,035 por mensagem entregue. A aba WhatsApp do admin mostra o contador do mês.
 
+**Repasse do WhatsApp:** quem paga a Meta é a plataforma (Christopher), centralizado. O site verifica o custo real pelos status de entrega do webhook da Meta (só mensagem entregue conta; a categoria e o `billable` da Meta mandam no cálculo) e cada empresa reembolsa o uso junto com a mensalidade do mês seguinte, **sem margem sobre a tarifa**: `valor = valor_plano + valor_whatsapp` (fechamento do mês anterior, em `pagamentos_assinatura.whatsapp_detalhes`). A aba Pagamento mostra o breakdown, o Financeiro da empresa desconta o WhatsApp do lucro, e o master tem o relatório mensal (custo Meta total, total a receber e margem das mensalidades).
+
 ## Master da plataforma
 
-`/master` é a área do Christopher: empresas e planos, pagamentos aguardando confirmação (com link temporário para o comprovante), confirmar/recusar com notificação para a empresa, e a configuração dos dados de recebimento dele (`plataforma_config` — ele não é uma empresa na tabela `empresas`).
+`/master` é a área do Christopher: empresas e planos, relatório de WhatsApp do mês (custo Meta, total a receber por empresa e margem das mensalidades), pagamentos aguardando confirmação (com link temporário para o comprovante), confirmar/recusar com notificação para a empresa, e a configuração dos dados de recebimento dele (`plataforma_config` — ele não é uma empresa na tabela `empresas`).

@@ -12,12 +12,14 @@ interface AgendaItem {
   status: string;
   preco_cobrado: number;
   profissional_id: string;
+  presenca_confirmada?: boolean;
+  cancelado_motivo?: string | null;
   clientes?: { nome: string; telefone: string } | null;
   profissionais?: { nome: string } | null;
   servicos?: { nome: string } | null;
 }
 interface Produto { id: string; nome: string; custo: number }
-interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; lucro: number }> }
+interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
@@ -209,7 +211,14 @@ export default function Admin() {
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
+                {a.presenca_confirmada && a.status === 'agendado' && <span className="ok"> · ✓ Presença confirmada</span>}
                 <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
+                {a.status === 'cancelado' && a.cancelado_motivo === 'telefone_incorreto' && (
+                  <div className="erro">Cancelado: o número informou que não fez este agendamento (telefone incorreto). Horário liberado.</div>
+                )}
+                {a.status === 'cancelado' && a.cancelado_motivo === 'cancelado_pelo_cliente' && (
+                  <div className="muted">Cancelado pelo cliente no WhatsApp. Horário liberado.</div>
+                )}
               </div>
               <div className="acoes">
                 {a.status === 'agendado' && (
@@ -346,6 +355,7 @@ export default function Admin() {
             <div style={{ marginTop: 16 }}>
               <p>Serviços concluídos: <strong>{financeiro.total.servicos_concluidos}</strong></p>
               <p>Receita: <strong>{formatarPreco(financeiro.total.receita)}</strong> · Custo de produtos: {formatarPreco(financeiro.total.custo_produtos)} · Comissão: {formatarPreco(financeiro.total.comissao)}</p>
+              <p>WhatsApp (Meta): <strong>{formatarPreco(financeiro.total.custo_whatsapp ?? 0)}</strong> <span className="muted">(mensagens entregues no período; já descontado do lucro e repassado na mensalidade)</span></p>
               <p>Lucro: <strong>{formatarPreco(financeiro.total.lucro)}</strong></p>
               <table>
                 <thead><tr><th>Dia</th><th>Serviços</th><th>Receita</th><th>Lucro</th></tr></thead>
@@ -418,6 +428,12 @@ export default function Admin() {
               <p>Mensagens enviadas: <strong>{uso.total_enviadas}</strong> (confirmações: {uso.por_tipo.confirmacao ?? 0} · lembretes: {(uso.por_tipo.lembrete_1_dia ?? 0) + (uso.por_tipo.lembrete_manha ?? 0)})</p>
               <p>Grátis estimadas: <strong>{uso.gratuitas_estimadas}</strong> de {uso.limite_gratis} mensagens de serviço do mês</p>
               <p>Pagas estimadas: <strong>{uso.pagas_estimadas}</strong> · Custo estimado do mês: <strong>{formatarPreco(uso.custo_estimado_total)}</strong></p>
+              {uso.custo_real_total !== null && uso.custo_real_total !== undefined ? (
+                <p>Custo real até agora (mensagens entregues e confirmadas pela Meta): <strong>{formatarPreco(uso.custo_real_total)}</strong> · entregues: {uso.entregues_total}</p>
+              ) : (
+                <p className="muted">Custo real: aguardando confirmações de entrega da Meta.</p>
+              )}
+              <p className="muted">O fechamento do mês (só mensagens entregues) entra na mensalidade do mês seguinte, na aba Pagamento. O WhatsApp é pago pelo Agendify à Meta e repassado aqui, sem margem sobre a tarifa.</p>
               {uso.gratuitas_estimadas >= uso.limite_gratis
                 ? <p className="erro">A franquia grátis de mensagens de serviço deste mês acabou: as próximas respostas custam R$ 0,035 cada.</p>
                 : <p className="muted">Você ainda tem {uso.limite_gratis - uso.gratuitas_estimadas} mensagens de serviço grátis neste mês. Os lembretes (utilidade) custam R$ 0,035 desde a primeira.</p>}
@@ -433,7 +449,18 @@ export default function Admin() {
           <h2>Pagamento da mensalidade</h2>
           {pagamento ? (
             <>
-              <p>Plano: <strong>{pagamento.plano_nome}</strong> · Valor do mês: <strong>{formatarPreco(pagamento.pagamento.valor)}</strong></p>
+              <p>Plano: <strong>{pagamento.plano_nome}</strong></p>
+              <table>
+                <tbody>
+                  <tr><td>Plano {pagamento.plano_nome}</td><td><strong>{formatarPreco(pagamento.valor_plano ?? pagamento.pagamento.valor_plano ?? pagamento.valor_mensal)}</strong></td></tr>
+                  <tr>
+                    <td>WhatsApp do mês anterior{pagamento.whatsapp_detalhes?.mes_referencia ? ` (${pagamento.whatsapp_detalhes.mes_referencia})` : ''} · {pagamento.whatsapp_detalhes?.mensagens_pagas ?? pagamento.whatsapp_detalhes?.total_pagas ?? 0} mensagens pagas</td>
+                    <td><strong>{formatarPreco(pagamento.valor_whatsapp ?? pagamento.pagamento.valor_whatsapp ?? 0)}</strong></td>
+                  </tr>
+                  <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento.valor)}</strong></td></tr>
+                </tbody>
+              </table>
+              <p className="muted">O WhatsApp é pago pelo Agendify à Meta e repassado aqui, sem margem sobre a tarifa. O valor é o fechamento do mês anterior, contando só mensagens entregues.</p>
               <p>
                 Status: <strong>{ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status}</strong>
                 {pagamento.pagamento.status === 'aguardando_confirmacao' && ' — recebemos seu comprovante e estamos conferindo.'}

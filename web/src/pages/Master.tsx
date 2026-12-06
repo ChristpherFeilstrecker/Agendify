@@ -20,6 +20,8 @@ interface PagamentoMaster {
   empresa_id: string;
   competencia: string;
   valor: number;
+  valor_plano: number | null;
+  valor_whatsapp: number;
   status: string;
   comprovante_path: string | null;
   pago_em: string | null;
@@ -34,6 +36,23 @@ interface ConfigPlataforma {
   whatsapp_telefone: string | null;
   pix_qr_code_url: string | null;
   pix_copia_cola: string | null;
+}
+interface RelatorioWhatsapp {
+  mes: string;
+  empresas: Array<{
+    empresa: { id: string; slug: string; nome_exibicao: string };
+    plano: string;
+    plano_nome: string;
+    servico_total: number;
+    servico_gratis: number;
+    servico_pagas: number;
+    utilidade_total: number;
+    total_pagas: number;
+    custo_whatsapp: number;
+    valor_plano: number;
+    total_a_receber: number;
+  }>;
+  totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
 type Aba = 'empresas' | 'pagamentos' | 'config';
@@ -53,18 +72,22 @@ export default function Master() {
   const [filtroStatus, setFiltroStatus] = useState('aguardando_confirmacao');
   const [config, setConfig] = useState<ConfigPlataforma>({ nome_recebedor: '', email: '', whatsapp_telefone: '', pix_qr_code_url: '', pix_copia_cola: '' });
   const [observacoes, setObservacoes] = useState<Record<string, string>>({});
+  const [mesRelatorio, setMesRelatorio] = useState(() => new Date().toISOString().slice(0, 7));
+  const [relatorio, setRelatorio] = useState<RelatorioWhatsapp | null>(null);
 
   const token = sessao?.token;
 
   const carregar = useCallback(async () => {
     if (!token) return;
-    const [emps, pags, cfg] = await Promise.all([
+    const [emps, pags, cfg, rel] = await Promise.all([
       api<EmpresaMaster[]>('/api/master/empresas', {}, token),
       api<PagamentoMaster[]>(`/api/master/pagamentos${filtroStatus ? `?status=${filtroStatus}` : ''}`, {}, token),
       api<ConfigPlataforma>('/api/master/config', {}, token),
+      api<RelatorioWhatsapp>(`/api/master/relatorio-whatsapp?mes=${mesRelatorio}`, {}, token),
     ]);
     setEmpresas(emps);
     setPagamentos(pags);
+    setRelatorio(rel);
     setConfig({
       nome_recebedor: cfg.nome_recebedor ?? '',
       email: cfg.email ?? '',
@@ -72,7 +95,7 @@ export default function Master() {
       pix_qr_code_url: cfg.pix_qr_code_url ?? '',
       pix_copia_cola: cfg.pix_copia_cola ?? '',
     });
-  }, [token, filtroStatus]);
+  }, [token, filtroStatus, mesRelatorio]);
 
   useEffect(() => {
     if (!token) return;
@@ -166,7 +189,34 @@ export default function Master() {
 
       {aba === 'pagamentos' && (
         <div className="card">
-          <h2>Pagamentos das empresas</h2>
+          <h2>Relatório de WhatsApp do mês</h2>
+          <p className="muted">Você paga a Meta centralizado; cada empresa reembolsa o uso junto com a mensalidade do mês seguinte, sem margem. O fechamento conta só mensagens entregues.</p>
+          <label>Mês do fechamento</label>
+          <input type="month" value={mesRelatorio} onChange={(e) => setMesRelatorio(e.target.value)} />
+          {relatorio ? (
+            <>
+              <p>Custo Meta total: <strong>{formatarPreco(relatorio.totais.custo_meta_total)}</strong> · Total a receber (mensalidades + WhatsApp): <strong>{formatarPreco(relatorio.totais.total_a_receber)}</strong> · Margem das mensalidades: <strong>{formatarPreco(relatorio.totais.margem_mensalidades)}</strong></p>
+              <table>
+                <thead><tr><th>Empresa</th><th>Plano</th><th>Serviço (grátis/pagas)</th><th>Utilidade</th><th>WhatsApp</th><th>Total a receber</th></tr></thead>
+                <tbody>
+                  {relatorio.empresas.map((l) => (
+                    <tr key={l.empresa.id}>
+                      <td>{l.empresa.nome_exibicao}</td>
+                      <td>{l.plano_nome} · {formatarPreco(l.valor_plano)}</td>
+                      <td>{l.servico_total} ({l.servico_gratis}/{l.servico_pagas})</td>
+                      <td>{l.utilidade_total}</td>
+                      <td>{formatarPreco(l.custo_whatsapp)}</td>
+                      <td><strong>{formatarPreco(l.total_a_receber)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {relatorio.empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada.</p>}
+            </>
+          ) : (
+            <p className="muted">Carregando relatório…</p>
+          )}
+          <h2 style={{ marginTop: 24 }}>Pagamentos das empresas</h2>
           <label>Filtrar por status</label>
           <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}>
             <option value="aguardando_confirmacao">Aguardando confirmação</option>
@@ -180,6 +230,9 @@ export default function Master() {
             <div className="linha" key={p.id}>
               <div>
                 <strong>{p.empresas?.nome_exibicao ?? p.empresa_id}</strong> · {formatarPreco(p.valor)} · competência {p.competencia}
+                <div className="muted">
+                  Plano: {formatarPreco(p.valor_plano ?? p.valor)} · WhatsApp mês anterior: {formatarPreco(p.valor_whatsapp ?? 0)} · Total: {formatarPreco(p.valor)}
+                </div>
                 <div className="muted">
                   {ROTULO_STATUS_PAGAMENTO[p.status] ?? p.status}
                   {p.pago_em ? ` · comprovante enviado em ${formatarDataHora(p.pago_em)}` : ''}
