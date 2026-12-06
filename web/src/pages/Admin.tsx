@@ -235,45 +235,47 @@ export default function Admin() {
 
   return (
     <div className="container">
-      <div className="linha">
+      <div className="linha" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ margin: 0 }}>Admin — {perfil.nome_exibicao ?? slug}</h1>
+          <h1 style={{ margin: 0 }}>Admin</h1>
           <p className="muted">{sessao.usuario.nome_usuario} ({sessao.usuario.papel})</p>
         </div>
-        <button className="btn btn-secundario" onClick={sair}>Sair</button>
-      </div>
-      {assinaturaPronta && assinatura?.situacao === 'pendente' && (
-        <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
-          {assinatura.vencimento && new Date().toISOString().slice(0, 10) > assinatura.vencimento ? (
-            <><strong>Mensalidade vencida.</strong> Pague para não bloquear o seu serviço.{' '}</>
-          ) : (
-            <><strong>Você tem pendências financeiras.</strong>{assinatura.vencimento ? ` Vencimento ${formatarDataCurta(assinatura.vencimento)}.` : ''}{' '}</>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flex: '1 1 280px' }}>
+          {assinaturaPronta && assinatura?.situacao === 'pendente' && (
+            <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB', margin: 0, padding: '10px 14px' }}>
+              {assinatura.vencimento && new Date().toISOString().slice(0, 10) > assinatura.vencimento ? (
+                <><strong>Mensalidade vencida.</strong> Pague para não bloquear o seu serviço.{' '}</>
+              ) : (
+                <><strong>Você tem pendências financeiras.</strong>{assinatura.vencimento ? ` Vencimento ${formatarDataCurta(assinatura.vencimento)}.` : ''}{' '}</>
+              )}
+              <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
+            </div>
           )}
-          <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
+          {assinaturaPronta && bloqueada && assinatura?.bloqueio_manual ? (
+            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px' }}>
+              <strong>Serviço pausado pela plataforma.</strong> A agenda e os novos agendamentos estão travados. Fale com o suporte para regularizar.
+            </div>
+          ) : bloqueada && assinatura?.situacao === 'aguardando_confirmacao' ? (
+            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px' }}>
+              <strong>Comprovante em análise há mais de 7 dias.</strong> O serviço foi pausado até concluirmos a conferência. Se precisar de urgência, fale com o suporte.
+            </div>
+          ) : bloqueada ? (
+            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px' }}>
+              <strong>Serviço bloqueado por pendência financeira.</strong> A agenda e os novos agendamentos estão travados. Pague a fatura na aba Pagamento e envie o comprovante para liberar o acesso.
+            </div>
+          ) : assinatura?.situacao === 'aguardando_confirmacao' ? (
+            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px' }}>
+              <strong>Comprovante recebido.</strong> Seu serviço segue liberado enquanto conferimos o pagamento{assinatura.tolerancia_ate ? ` (prazo de conferência até ${formatarDataCurta(assinatura.tolerancia_ate)})` : ''}. Você verá um aviso aqui quando for confirmado.
+            </div>
+          ) : null}
+          {assinaturaPronta && assinatura?.situacao === 'teste' && (
+            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px' }}>
+              Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
+            </div>
+          )}
+          <button className="btn btn-secundario" onClick={sair}>Sair</button>
         </div>
-      )}
-      {assinaturaPronta && bloqueada && assinatura?.bloqueio_manual ? (
-        <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
-          <strong>Serviço pausado pela plataforma.</strong> A agenda e os novos agendamentos estão travados. Fale com o suporte para regularizar.
-        </div>
-      ) : bloqueada && assinatura?.situacao === 'aguardando_confirmacao' ? (
-        <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
-          <strong>Comprovante em análise há mais de 7 dias.</strong> O serviço foi pausado até concluirmos a conferência. Se precisar de urgência, fale com o suporte.
-        </div>
-      ) : bloqueada ? (
-        <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
-          <strong>Serviço bloqueado por pendência financeira.</strong> A agenda e os novos agendamentos estão travados. Pague a fatura na aba Pagamento e envie o comprovante para liberar o acesso.
-        </div>
-      ) : assinatura?.situacao === 'aguardando_confirmacao' ? (
-        <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
-          <strong>Comprovante recebido.</strong> Seu serviço segue liberado enquanto conferimos o pagamento{assinatura.tolerancia_ate ? ` (prazo de conferência até ${formatarDataCurta(assinatura.tolerancia_ate)})` : ''}. Você verá um aviso aqui quando for confirmado.
-        </div>
-      ) : null}
-      {assinaturaPronta && assinatura?.situacao === 'teste' && (
-        <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
-          Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
-        </div>
-      )}
+      </div>
       <div className="abas">
         {(bloqueada
           ? (['pagamento', 'perfil', 'suporte'] as Aba[])
