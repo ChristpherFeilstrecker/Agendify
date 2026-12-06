@@ -217,6 +217,7 @@ router.get(
         pagamento_mes: assinatura.pagamento
           ? { status: assinatura.pagamento.status, valor: assinatura.pagamento.valor, competencia }
           : { status: 'teste', valor: 0, competencia },
+        pagamento_id: assinatura.pagamento?.id ?? null,
       });
     }
     res.json(lista);

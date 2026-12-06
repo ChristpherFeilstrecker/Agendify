@@ -24,6 +24,7 @@ interface EmpresaMaster {
   vencimento?: string | null;
   situacao?: string;
   bloqueada?: boolean;
+  pagamento_id?: string | null;
 }
 
 const ROTULO_SITUACAO: Record<string, string> = {
@@ -117,6 +118,7 @@ export default function Master() {
   const [aviso, setAviso] = useState('');
   const [empresas, setEmpresas] = useState<EmpresaMaster[]>([]);
   const [pagamentos, setPagamentos] = useState<PagamentoMaster[]>([]);
+  const [pendentes, setPendentes] = useState<PagamentoMaster[]>([]);
   const [filtroStatus, setFiltroStatus] = useState('aguardando_confirmacao');
   const [config, setConfig] = useState<ConfigPlataforma>({ nome_recebedor: '', email: '', whatsapp_telefone: '', pix_qr_code_url: '', pix_copia_cola: '' });
   const [observacoes, setObservacoes] = useState<Record<string, string>>({});
@@ -146,14 +148,16 @@ export default function Master() {
 
   const carregar = useCallback(async () => {
     if (!token) return;
-    const [emps, pags, cfg, rel] = await Promise.all([
+    const [emps, pags, pends, cfg, rel] = await Promise.all([
       api<EmpresaMaster[]>('/api/master/empresas', {}, token),
       api<PagamentoMaster[]>(`/api/master/pagamentos${filtroStatus ? `?status=${filtroStatus}` : ''}`, {}, token),
+      api<PagamentoMaster[]>('/api/master/pagamentos?status=aguardando_confirmacao', {}, token),
       api<ConfigPlataforma>('/api/master/config', {}, token),
       api<RelatorioWhatsapp>(`/api/master/relatorio-whatsapp?mes=${mesRelatorio}`, {}, token),
     ]);
     setEmpresas(emps);
     setPagamentos(pags);
+    setPendentes(pends);
     setRelatorio(rel);
     setConfig({
       nome_recebedor: cfg.nome_recebedor ?? '',
@@ -161,6 +165,9 @@ export default function Master() {
       whatsapp_telefone: cfg.whatsapp_telefone ?? '',
       pix_qr_code_url: cfg.pix_qr_code_url ?? '',
       pix_copia_cola: cfg.pix_copia_cola ?? '',
+      pix_chave: cfg.pix_chave ?? '',
+      pix_nome_recebedor: cfg.pix_nome_recebedor ?? '',
+      pix_cidade: cfg.pix_cidade ?? '',
     });
   }, [token, filtroStatus, mesRelatorio]);
 
@@ -196,6 +203,72 @@ export default function Master() {
     } catch (err) {
       setErro((err as Error).message);
     }
+  }
+
+  function linhaPagamento(p: PagamentoMaster) {
+    return (
+      <div className="linha" key={p.id}>
+        <div>
+          <strong>{p.empresas?.nome_exibicao ?? p.empresa_id}</strong> · {formatarPreco(p.valor)} · competência {p.competencia}
+          <div className="muted">
+            Plano: {formatarPreco(p.valor_plano ?? p.valor)} · WhatsApp mês anterior: {formatarPreco(p.valor_whatsapp ?? 0)} · Total: {formatarPreco(p.valor)}
+          </div>
+          <div className="muted">
+            {ROTULO_STATUS_PAGAMENTO[p.status] ?? p.status}
+            {p.pago_em ? ` · comprovante enviado em ${formatarDataHora(p.pago_em)}` : ''}
+            {p.observacao ? ` · ${p.observacao}` : ''}
+          </div>
+          {p.status === 'aguardando_confirmacao' && (
+            <div style={{ marginTop: 8 }}>
+              <input
+                placeholder="Motivo (só para recusar)"
+                value={observacoes[p.id] ?? ''}
+                onChange={(e) => setObservacoes({ ...observacoes, [p.id]: e.target.value })}
+              />
+            </div>
+          )}
+        </div>
+        <div className="acoes">
+          {p.comprovante_path && (
+            <button
+              className="btn btn-secundario"
+              onClick={() =>
+                acao(async () => {
+                  const r = await api<{ url: string }>(`/api/master/pagamentos/${p.id}/comprovante`, {}, token);
+                  window.open(r.url, '_blank', 'noopener');
+                }, 'Comprovante aberto em nova aba (link válido por 5 minutos).')
+              }
+            >
+              Ver comprovante
+            </button>
+          )}
+          {p.status !== 'confirmado' && (
+            <button
+              className="btn"
+              onClick={() =>
+                acao(async () => {
+                  await api(`/api/master/pagamentos/${p.id}/confirmar`, { method: 'POST' }, token);
+                }, 'Pagamento confirmado. A empresa verá o aviso no admin e o serviço fica liberado.')
+              }
+            >
+              Confirmar recebimento
+            </button>
+          )}
+          {p.status === 'aguardando_confirmacao' && (
+            <button
+              className="btn btn-perigo"
+              onClick={() =>
+                acao(async () => {
+                  await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '' }) }, token);
+                }, 'Pagamento recusado. A empresa foi avisada.')
+              }
+            >
+              Recusar
+            </button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   async function cadastrarEmpresa(ev: React.FormEvent) {
@@ -282,7 +355,7 @@ export default function Master() {
       <div className="abas">
         {(['empresas', 'pagamentos', 'config'] as Aba[]).map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ empresas: 'Empresas', pagamentos: 'Pagamentos', config: 'Configuração' }[a]}
+            {{ empresas: 'Empresas', pagamentos: pendentes.length > 0 ? `Pagamentos (${pendentes.length})` : 'Pagamentos', config: 'Configuração' }[a]}
           </button>
         ))}
       </div>
@@ -468,7 +541,60 @@ export default function Master() {
       )}
 
       {aba === 'pagamentos' && (
-        <div className="card">
+        <>
+          <div className="card">
+            <h2>Conferir comprovantes ({pendentes.length})</h2>
+            <p className="muted">Empresas que pagaram e enviaram o comprovante. Abra o comprovante, confira se o dinheiro caiu na sua conta e confirme o recebimento para manter o serviço liberado.</p>
+            {pendentes.length === 0 && <p className="muted">Nenhum comprovante aguardando conferência.</p>}
+            {pendentes.map((p) => linhaPagamento(p))}
+          </div>
+          <div className="card">
+            <h2>Mensalidades do mês</h2>
+            <p className="muted">Situação de cada empresa neste mês. Se o pagamento caiu direto na sua conta (sem comprovante no sistema), confirme aqui mesmo.</p>
+            {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada.</p>}
+            {empresas.map((e) => (
+              <div className="linha" key={e.id}>
+                <div>
+                  <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
+                  <div className={e.bloqueada ? 'erro' : 'muted'}>
+                    {ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao}
+                    {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
+                    {e.situacao !== 'teste' ? ` · ${formatarPreco(e.pagamento_mes.valor)}` : ''}
+                    {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
+                  </div>
+                </div>
+                <div className="acoes">
+                  {e.situacao === 'em_dia' && <span className="ok">✓ Pago</span>}
+                  {e.situacao !== 'teste' && e.situacao !== 'em_dia' && e.pagamento_id && (
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        acao(async () => {
+                          await api(`/api/master/pagamentos/${e.pagamento_id}/confirmar`, { method: 'POST' }, token);
+                        }, `Pagamento de ${e.nome_exibicao} confirmado. Serviço liberado.`)
+                      }
+                    >
+                      Confirmar pagamento
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h2>Histórico de pagamentos</h2>
+            <label>Filtrar por status</label>
+            <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}>
+              <option value="aguardando_confirmacao">Aguardando confirmação</option>
+              <option value="aguardando_pagamento">Aguardando pagamento</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="recusado">Recusado</option>
+              <option value="">Todos</option>
+            </select>
+            {pagamentos.length === 0 && <p className="muted">Nenhum pagamento neste filtro.</p>}
+            {pagamentos.map((p) => linhaPagamento(p))}
+          </div>
+          <div className="card">
           <h2>Relatório de WhatsApp do mês</h2>
           <p className="muted">Você paga a Meta centralizado; cada empresa reembolsa o uso junto com a mensalidade do mês seguinte, sem margem. O fechamento conta só mensagens entregues.</p>
           <label>Mês do fechamento</label>
@@ -496,80 +622,8 @@ export default function Master() {
           ) : (
             <p className="muted">Carregando relatório…</p>
           )}
-          <h2 style={{ marginTop: 24 }}>Pagamentos das empresas</h2>
-          <label>Filtrar por status</label>
-          <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}>
-            <option value="aguardando_confirmacao">Aguardando confirmação</option>
-            <option value="aguardando_pagamento">Aguardando pagamento</option>
-            <option value="confirmado">Confirmado</option>
-            <option value="recusado">Recusado</option>
-            <option value="">Todos</option>
-          </select>
-          {pagamentos.length === 0 && <p className="muted">Nenhum pagamento neste filtro.</p>}
-          {pagamentos.map((p) => (
-            <div className="linha" key={p.id}>
-              <div>
-                <strong>{p.empresas?.nome_exibicao ?? p.empresa_id}</strong> · {formatarPreco(p.valor)} · competência {p.competencia}
-                <div className="muted">
-                  Plano: {formatarPreco(p.valor_plano ?? p.valor)} · WhatsApp mês anterior: {formatarPreco(p.valor_whatsapp ?? 0)} · Total: {formatarPreco(p.valor)}
-                </div>
-                <div className="muted">
-                  {ROTULO_STATUS_PAGAMENTO[p.status] ?? p.status}
-                  {p.pago_em ? ` · comprovante enviado em ${formatarDataHora(p.pago_em)}` : ''}
-                  {p.observacao ? ` · ${p.observacao}` : ''}
-                </div>
-                {p.status === 'aguardando_confirmacao' && (
-                  <div style={{ marginTop: 8 }}>
-                    <input
-                      placeholder="Motivo (só para recusar)"
-                      value={observacoes[p.id] ?? ''}
-                      onChange={(e) => setObservacoes({ ...observacoes, [p.id]: e.target.value })}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="acoes">
-                {p.comprovante_path && (
-                  <button
-                    className="btn btn-secundario"
-                    onClick={() =>
-                      acao(async () => {
-                        const r = await api<{ url: string }>(`/api/master/pagamentos/${p.id}/comprovante`, {}, token);
-                        window.open(r.url, '_blank', 'noopener');
-                      }, 'Comprovante aberto em nova aba (link válido por 5 minutos).')
-                    }
-                  >
-                    Ver comprovante
-                  </button>
-                )}
-                {p.status === 'aguardando_confirmacao' && (
-                  <>
-                    <button
-                      className="btn"
-                      onClick={() =>
-                        acao(async () => {
-                          await api(`/api/master/pagamentos/${p.id}/confirmar`, { method: 'POST' }, token);
-                        }, 'Pagamento confirmado. A empresa verá o aviso no admin.')
-                      }
-                    >
-                      Confirmar recebimento
-                    </button>
-                    <button
-                      className="btn btn-perigo"
-                      onClick={() =>
-                        acao(async () => {
-                          await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '' }) }, token);
-                        }, 'Pagamento recusado. A empresa foi avisada.')
-                      }
-                    >
-                      Recusar
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+          </div>
+        </>
       )}
 
       {aba === 'config' && (
