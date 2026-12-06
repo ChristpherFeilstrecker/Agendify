@@ -370,22 +370,44 @@ export default function Master() {
     );
   }
 
+  const NAV = [
+    { id: 'empresas' as Aba, rotulo: 'Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2" /></svg>) },
+    { id: 'pagamentos' as Aba, rotulo: 'Pagamentos', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>) },
+    { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
+  ];
+
   return (
-    <div className="container">
-      <div className="linha">
-        <div>
-          <h1 style={{ margin: 0 }}>Master — PlinWeb</h1>
-          <p className="muted">{sessao.usuario.nome_usuario} (plataforma)</p>
+    <div className="container master-container">
+      <header className="master-topo">
+        <div className="master-topo-info">
+          <span className="master-logo" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+          </span>
+          <div>
+            <h1>Master — PlinWeb</h1>
+            <p>{sessao.usuario.nome_usuario} (plataforma)</p>
+          </div>
         </div>
-        <button className="btn btn-secundario" onClick={sair}>Sair</button>
-      </div>
-      <div className="abas">
-        {(['empresas', 'pagamentos', 'config'] as Aba[]).map((a) => (
-          <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ empresas: 'Empresas', pagamentos: pendentes.length > 0 ? `Pagamentos (${pendentes.length})` : 'Pagamentos', config: 'Configuração' }[a]}
+        <button className="master-sair" onClick={sair}>Sair</button>
+      </header>
+      <div className="abas abas-principal">
+        {NAV.map((item) => (
+          <button key={item.id} className={aba === item.id ? 'ativa' : ''} onClick={() => setAba(item.id)}>
+            {item.id === 'pagamentos' && pendentes.length > 0 ? `Pagamentos (${pendentes.length})` : item.rotulo}
           </button>
         ))}
       </div>
+      <nav className="master-nav-inferior" aria-label="Navegação principal">
+        {NAV.map((item) => (
+          <button key={item.id} className={aba === item.id ? 'ativa' : ''} onClick={() => setAba(item.id)}>
+            <span className="master-nav-icone">
+              {item.icone}
+              {item.id === 'pagamentos' && pendentes.length > 0 && <span className="master-nav-badge">{pendentes.length}</span>}
+            </span>
+            <span>{item.rotulo}</span>
+          </button>
+        ))}
+      </nav>
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
 
@@ -644,8 +666,10 @@ export default function Master() {
               <div className="linha" key={e.id}>
                 <div>
                   <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
-                  <div className={e.bloqueada ? 'erro' : 'muted'}>
-                    {e.bloqueio_manual ? 'Bloqueada manualmente por você' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
+                  <div className="muted">
+                    <span className={`selo-status ${e.bloqueada || e.bloqueio_manual ? 'selo-bloqueada' : e.situacao === 'teste' ? 'selo-teste' : e.situacao === 'em_dia' ? 'selo-ok' : 'selo-pendente'}`}>
+                      {e.bloqueio_manual ? 'Bloqueada manualmente' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
+                    </span>
                     {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
                     {e.situacao !== 'teste' ? ` · ${formatarPreco(e.pagamento_mes.valor)}` : ''}
                     {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
