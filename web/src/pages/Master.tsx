@@ -618,10 +618,12 @@ export default function Master() {
             {empresas.length > 0 && empresas.filter((e) => `${e.nome_exibicao} ${e.slug}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase())).length === 0 && (
               <p className="muted">Nenhuma empresa encontrada para "{buscaEmpresa}".</p>
             )}
+          </div>
             {empresas
               .filter((e) => `${e.nome_exibicao} ${e.slug}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase()))
               .map((e) => (
-              <div className="linha" key={e.id}>
+              <div className="card" key={e.id}>
+              <div className="linha" style={{ borderBottom: 'none', padding: 0 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <span>
@@ -835,8 +837,8 @@ export default function Master() {
                   )}
                 </div>
               </div>
+              </div>
             ))}
-          </div>
           )}
           {subAbaPagamentos === 'historico' && (
           <div className="card">
