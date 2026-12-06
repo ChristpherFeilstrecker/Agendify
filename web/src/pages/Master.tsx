@@ -489,14 +489,30 @@ export default function Master() {
                     Plano {e.plano_nome} ({formatarPreco(e.plano_preco)}/mês) · WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
                     {e.master ? ` · Master: ${e.master.nome_usuario} (${e.master.email})` : ''}
                   </div>
-                  <div className="muted" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                    <div>
-                      <div>Agendamento: <a href={`${window.location.origin}/${e.slug}`} target="_blank" rel="noreferrer">{window.location.origin}/{e.slug}</a></div>
-                      <div>Admin: <a href={`${window.location.origin}/admin/${e.slug}`} target="_blank" rel="noreferrer">{window.location.origin}/admin/{e.slug}</a></div>
-                      {e.site_adicional_ativo && <div>Site: <a href={`${window.location.origin}/${e.slug}/site`} target="_blank" rel="noreferrer">{window.location.origin}/{e.slug}/site</a></div>}
-                    </div>
+                  <div className="muted links-empresa">
+                    {([
+                      ['agendamento', 'Agendamento', `${window.location.origin}/${e.slug}`],
+                      ['admin', 'Admin', `${window.location.origin}/admin/${e.slug}`],
+                      ...(e.site_adicional_ativo ? [['site', 'Site', `${window.location.origin}/${e.slug}/site`] as const] : []),
+                    ] as const).map(([chave, rotulo, url]) => (
+                      <div className="link-linha" key={chave}>
+                        <span>{rotulo}: <a href={url} target="_blank" rel="noreferrer">{url}</a></span>
+                        <button
+                          className="btn btn-secundario btn-copiar"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(url).then(() => {
+                              const id = `${e.id}:${chave}`;
+                              setLinksCopiados(id);
+                              setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                            });
+                          }}
+                        >
+                          {linksCopiados === `${e.id}:${chave}` ? 'Copiado!' : 'Copiar'}
+                        </button>
+                      </div>
+                    ))}
                     <button
-                      className="btn btn-secundario"
+                      className="btn btn-secundario btn-copiar"
                       onClick={() => {
                         const texto = [
                           `Olá! Seu PlinWeb está pronto.`,
@@ -508,12 +524,13 @@ export default function Master() {
                           `${window.location.origin}/admin/${e.slug}`,
                         ].join('\n');
                         void navigator.clipboard.writeText(texto).then(() => {
-                          setLinksCopiados(e.id);
-                          setTimeout(() => setLinksCopiados((atual) => (atual === e.id ? '' : atual)), 2500);
+                          const id = `${e.id}:mensagem`;
+                          setLinksCopiados(id);
+                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
                         });
                       }}
                     >
-                      {linksCopiados === e.id ? 'Copiado!' : 'Copiar links'}
+                      {linksCopiados === `${e.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
                     </button>
                   </div>
                   <div className={e.bloqueada ? 'erro' : 'muted'}>

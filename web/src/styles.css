@@ -125,3 +125,17 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-rodape { text-align: center; padding: 22px; border-top: 1px solid var(--borda); color: #6b7280; }
 .landing-adicional { max-width: 780px; margin: 22px auto 0; text-align: center; border: 2px dashed var(--roxo); }
 .landing-adicional .btn { color: #fff; }
+
+/* Master: links da empresa com copia individual */
+.links-empresa { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.link-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.link-linha span { min-width: 0; overflow-wrap: anywhere; word-break: break-all; }
+.link-linha a { overflow-wrap: anywhere; word-break: break-all; }
+.btn-copiar { padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+.linha > div { min-width: 0; }
+.card { overflow-x: hidden; }
+@media (max-width: 640px) {
+  .linha { flex-direction: column; align-items: stretch; }
+  .linha select { max-width: 100%; }
+  .card { padding: 14px; }
+}
