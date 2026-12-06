@@ -626,7 +626,7 @@ export default function Master() {
                   <strong>{e.nome_exibicao}</strong>
                   <div className="muted">
                     WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
-                    {e.master ? ` · Master: ${e.master.nome_usuario} (${e.master.email})` : ''}
+                    {e.master ? ` · E-mail: ${e.master.email}` : ''}
                   </div>
                   <div className="acoes" style={{ margin: '6px 0' }}>
                     <button className="btn btn-secundario btn-copiar" onClick={() => setEmpresaLinks(e)}>
