@@ -5,6 +5,7 @@ import Agendamento from './pages/Agendamento';
 import MeusAgendamentos from './pages/MeusAgendamentos';
 import Admin from './pages/Admin';
 import Master from './pages/Master';
+import RedefinirSenha from './pages/RedefinirSenha';
 
 function Home() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/master" element={<Master />} />
+        <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="/admin/:empresa" element={<Admin />} />
         <Route path="/servicos/:empresa" element={<Servicos />} />
         <Route path="/agendamento/:empresa" element={<Agendamento />} />

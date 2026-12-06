@@ -30,6 +30,10 @@ services:
         value: https://agendify-web-1fsi.onrender.com
       - key: PUBLIC_WEB_URL
         value: https://agendify-web-1fsi.onrender.com
+      - key: RESEND_API_KEY
+        sync: false # opcional: sem ela, o link de redefinição vai pro log (modo teste)
+      - key: EMAIL_FROM
+        sync: false # ex.: Agendify <nao-responda@seudominio.com>
 
   # Front (React + Vite) — site estático gratuito.
   - type: web

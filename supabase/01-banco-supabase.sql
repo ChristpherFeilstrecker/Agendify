@@ -387,3 +387,22 @@ create index if not exists idx_notificacoes_empresa on notificacoes (empresa_id,
 --   plano futuro, precisa de integração com banco/PSP.
 --   Por enquanto: QR Code + copia e cola fixos da empresa.
 -- ============================================================
+
+-- 19) redefinicoes_senha: pedidos de "esqueci minha senha"
+-- (hash do token, validade de 1 hora, uso único).
+create table if not exists redefinicoes_senha (
+  id uuid primary key default gen_random_uuid(),
+  plataforma_admin_id uuid references plataforma_admins(id) on delete cascade,
+  usuario_admin_id uuid references usuarios_admin(id) on delete cascade,
+  token_hash text not null unique,
+  expira_em timestamptz not null,
+  usado_em timestamptz,
+  criado_em timestamptz not null default now(),
+  check (
+    (plataforma_admin_id is not null and usuario_admin_id is null)
+    or (plataforma_admin_id is null and usuario_admin_id is not null)
+  )
+);
+
+create index if not exists redefinicoes_senha_token_idx
+  on redefinicoes_senha (token_hash);

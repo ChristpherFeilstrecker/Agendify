@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
+import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 
 interface SessaoMaster {
   token: string;
@@ -102,7 +103,10 @@ export default function Master() {
     master_senha: '',
   });
   const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
-  const [trocaSenha, setTrocaSenha] = useState({ senha_atual: '', nova_senha: '', confirmar: '', email: '' });
+  const [modalSenha, setModalSenha] = useState(false);
+  const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
+  const [emailEsqueci, setEmailEsqueci] = useState('');
+  const [avisoEsqueci, setAvisoEsqueci] = useState('');
 
   const token = sessao?.token;
 
@@ -206,6 +210,25 @@ export default function Master() {
             {erro && <p className="erro">{erro}</p>}
             <button className="btn" type="submit">Entrar</button>
           </form>
+          {!mostrarEsqueci ? (
+            <p><button className="btn btn-secundario" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setErro('');
+                setAvisoEsqueci('');
+                void api<{ mensagem: string }>('/api/master/esqueci-senha', { method: 'POST', body: JSON.stringify({ email: emailEsqueci }) })
+                  .then((r) => setAvisoEsqueci(r.mensagem))
+                  .catch((err: Error) => setErro(err.message));
+              }}
+            >
+              <label>Seu e-mail de acesso</label>
+              <input type="email" value={emailEsqueci} onChange={(e) => setEmailEsqueci(e.target.value)} required />
+              {avisoEsqueci && <p className="ok">{avisoEsqueci}</p>}
+              <button className="btn" type="submit">Enviar link de redefinição</button>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -452,39 +475,24 @@ export default function Master() {
             <textarea value={config.pix_copia_cola ?? ''} onChange={(e) => setConfig({ ...config, pix_copia_cola: e.target.value })} />
             <button className="btn" type="submit">Salvar</button>
           </form>
-          <h2 style={{ marginTop: 32 }}>Trocar minha senha</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (trocaSenha.nova_senha !== trocaSenha.confirmar) {
-                setErro('A confirmação não bate com a nova senha.');
-                return;
-              }
-              void acao(async () => {
-                await api('/api/master/senha', {
-                  method: 'PUT',
-                  body: JSON.stringify({
-                    senha_atual: trocaSenha.senha_atual,
-                    nova_senha: trocaSenha.nova_senha,
-                    ...(trocaSenha.email ? { email: trocaSenha.email } : {}),
-                  }),
-                }, token);
-                setTrocaSenha({ senha_atual: '', nova_senha: '', confirmar: '', email: '' });
-              }, 'Senha trocada. Use a nova senha no próximo login.');
-            }}
-          >
-            <label>Senha atual</label>
-            <input type="password" value={trocaSenha.senha_atual} onChange={(e) => setTrocaSenha({ ...trocaSenha, senha_atual: e.target.value })} required />
-            <label>Nova senha</label>
-            <input type="password" value={trocaSenha.nova_senha} onChange={(e) => setTrocaSenha({ ...trocaSenha, nova_senha: e.target.value })} required minLength={6} />
-            <label>Confirmar nova senha</label>
-            <input type="password" value={trocaSenha.confirmar} onChange={(e) => setTrocaSenha({ ...trocaSenha, confirmar: e.target.value })} required minLength={6} />
-            <label>Meu e-mail de acesso (opcional, atualiza o cadastro)</label>
-            <input type="email" value={trocaSenha.email} onChange={(e) => setTrocaSenha({ ...trocaSenha, email: e.target.value })} placeholder={sessao.usuario.email} />
-            <button className="btn" type="submit">Trocar senha</button>
-          </form>
+          <h2 style={{ marginTop: 32 }}>Minha conta</h2>
+          <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong> · E-mail: {sessao.usuario.email}</p>
+          <button className="btn" type="button" onClick={() => setModalSenha(true)}>Redefinir senha</button>
         </div>
       )}
+      <ModalRedefinirSenha
+        aberto={modalSenha}
+        aoFechar={() => setModalSenha(false)}
+        nomeUsuarioAtual={sessao.usuario.nome_usuario}
+        emailAtual={sessao.usuario.email}
+        aoSalvar={async (dados) => {
+          const r = await api<{ usuario: { nome_usuario: string; email: string } }>('/api/master/senha', { method: 'PUT', body: JSON.stringify(dados) }, token);
+          const novaSessao = { ...sessao, usuario: { ...sessao.usuario, nome_usuario: r.usuario.nome_usuario, email: r.usuario.email } };
+          localStorage.setItem(chaveMaster(), JSON.stringify(novaSessao));
+          setSessao(novaSessao);
+          setAviso('Senha redefinida. Use a nova senha no próximo login.');
+        }}
+      />
     </div>
   );
 }

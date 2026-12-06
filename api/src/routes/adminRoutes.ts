@@ -10,6 +10,8 @@ import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../uti
 import { buscarConexao, custoWhatsappPeriodo, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { planoDe } from '../config/planos';
 import { buscarConfigPlataforma, competenciaDe, obterOuCriarPagamento } from '../services/pagamentoService';
+import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
+import { enviarLinkRedefinicao } from '../services/emailService';
 
 const router = Router();
 const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
@@ -53,6 +55,55 @@ router.post(
   }),
 );
 
+/* ---------- Esqueci minha senha (admin da empresa) ---------- */
+// Resposta sempre genérica: não revela se o e-mail existe.
+router.post(
+  '/:slug/esqueci-senha',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ email: z.string().email('Informe um e-mail válido') }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data: usuario } = await db()
+      .from('usuarios_admin')
+      .select('id, email')
+      .eq('empresa_id', empresa.id)
+      .eq('email', body.email)
+      .maybeSingle();
+    if (usuario) {
+      const token = await criarTokenRedefinicao({ usuarioAdminId: usuario.id });
+      await enviarLinkRedefinicao(
+        usuario.email,
+        linkRedefinicao(token, { tipo: 'empresa', slug: empresa.slug }),
+        `do admin da empresa ${empresa.nome_exibicao}`,
+      );
+    }
+    res.json({ ok: true, mensagem: 'Se este e-mail estiver cadastrado, você recebe um link para redefinir a senha.' });
+  }),
+);
+
+router.post(
+  '/:slug/redefinir-senha',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({ token: z.string().min(1), nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres') })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const registro = await validarTokenRedefinicao(body.token);
+    if (!registro.usuario_admin_id) throw badRequest('Link de redefinição inválido');
+    const senha_hash = await bcrypt.hash(body.nova_senha, 10);
+    const { data: atualizado, error } = await db()
+      .from('usuarios_admin')
+      .update({ senha_hash })
+      .eq('id', registro.usuario_admin_id)
+      .eq('empresa_id', empresa.id)
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!atualizado) throw badRequest('Link de redefinição inválido');
+    await consumirTokenRedefinicao(registro.id);
+    res.json({ ok: true });
+  }),
+);
+
 router.use('/:slug', authAdmin);
 
 /* ---------- Trocar a própria senha ---------- */
@@ -63,6 +114,8 @@ router.put(
       .object({
         senha_atual: z.string().min(1, 'Informe a senha atual'),
         nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres'),
+        nome_usuario: z.string().trim().min(2, 'Nome de usuário com pelo menos 2 caracteres').optional(),
+        email: z.string().email('E-mail inválido').optional(),
       })
       .parse(req.body);
     const { data: usuario, error } = await db()
@@ -76,9 +129,18 @@ router.put(
     const ok = await bcrypt.compare(body.senha_atual, usuario.senha_hash);
     if (!ok) throw unauthorized('Senha atual incorreta');
     const senha_hash = await bcrypt.hash(body.nova_senha, 10);
-    const { error: updateError } = await db().from('usuarios_admin').update({ senha_hash }).eq('id', usuario.id);
+    const { data: atualizado, error: updateError } = await db()
+      .from('usuarios_admin')
+      .update({
+        senha_hash,
+        ...(body.nome_usuario ? { nome_usuario: body.nome_usuario } : {}),
+        ...(body.email ? { email: body.email } : {}),
+      })
+      .eq('id', usuario.id)
+      .select('id, nome_usuario, email')
+      .single();
     if (updateError) throw updateError;
-    res.json({ ok: true });
+    res.json({ ok: true, usuario: atualizado });
   }),
 );
 

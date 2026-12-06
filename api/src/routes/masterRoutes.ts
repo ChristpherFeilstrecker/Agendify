@@ -8,6 +8,8 @@ import { badRequest, notFound, unauthorized, unavailable } from '../utils/errors
 import { normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConfigPlataforma, competenciaDe, criarNotificacao } from '../services/pagamentoService';
 import { fecharUsoWhatsapp } from '../services/whatsappService';
+import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
+import { enviarLinkRedefinicao } from '../services/emailService';
 import { planoDe } from '../config/planos';
 
 const router = Router();
@@ -31,6 +33,41 @@ router.post(
   }),
 );
 
+/* ---------- Esqueci minha senha (master geral) ---------- */
+// Resposta sempre genérica: não revela se o e-mail existe.
+router.post(
+  '/esqueci-senha',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ email: z.string().email('Informe um e-mail válido') }).parse(req.body);
+    const { data: admin } = await db()
+      .from('plataforma_admins')
+      .select('id, email')
+      .eq('email', body.email)
+      .maybeSingle();
+    if (admin) {
+      const token = await criarTokenRedefinicao({ plataformaAdminId: admin.id });
+      await enviarLinkRedefinicao(admin.email, linkRedefinicao(token, { tipo: 'master' }), 'do master geral do Agendify');
+    }
+    res.json({ ok: true, mensagem: 'Se este e-mail estiver cadastrado, você recebe um link para redefinir a senha.' });
+  }),
+);
+
+router.post(
+  '/redefinir-senha',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({ token: z.string().min(1), nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres') })
+      .parse(req.body);
+    const registro = await validarTokenRedefinicao(body.token);
+    if (!registro.plataforma_admin_id) throw badRequest('Link de redefinição inválido');
+    const senha_hash = await bcrypt.hash(body.nova_senha, 10);
+    const { error } = await db().from('plataforma_admins').update({ senha_hash }).eq('id', registro.plataforma_admin_id);
+    if (error) throw error;
+    await consumirTokenRedefinicao(registro.id);
+    res.json({ ok: true });
+  }),
+);
+
 router.use(authPlataforma);
 
 /* ---------- Trocar a própria senha (e e-mail) do master ---------- */
@@ -41,6 +78,7 @@ router.put(
       .object({
         senha_atual: z.string().min(1, 'Informe a senha atual'),
         nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres'),
+        nome_usuario: z.string().trim().min(2, 'Nome de usuário com pelo menos 2 caracteres').optional(),
         email: z.string().email('E-mail inválido').optional(),
       })
       .parse(req.body);
@@ -54,12 +92,18 @@ router.put(
     const ok = await bcrypt.compare(body.senha_atual, admin.senha_hash);
     if (!ok) throw unauthorized('Senha atual incorreta');
     const senha_hash = await bcrypt.hash(body.nova_senha, 10);
-    const { error: updateError } = await db()
+    const { data: atualizado, error: updateError } = await db()
       .from('plataforma_admins')
-      .update({ senha_hash, ...(body.email ? { email: body.email } : {}) })
-      .eq('id', admin.id);
+      .update({
+        senha_hash,
+        ...(body.email ? { email: body.email } : {}),
+        ...(body.nome_usuario ? { nome_usuario: body.nome_usuario } : {}),
+      })
+      .eq('id', admin.id)
+      .select('id, nome_usuario, email')
+      .single();
     if (updateError) throw updateError;
-    res.json({ ok: true });
+    res.json({ ok: true, usuario: atualizado });
   }),
 );
 
@@ -134,7 +178,7 @@ router.get(
 );
 
 /* ---------- Cadastro de empresa (com o usuário master dela) ---------- */
-const SLUGS_RESERVADOS = new Set(['admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health']);
+const SLUGS_RESERVADOS = new Set(['admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health', 'redefinir-senha']);
 
 function gerarSlug(nome: string): string {
   return nome

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
+import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 
 interface Sessao {
   token: string;
-  usuario: { nome_usuario: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
+  usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
 }
 interface AgendaItem {
   id: string;
@@ -66,7 +67,10 @@ export default function Admin() {
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
   const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
-  const [trocaSenha, setTrocaSenha] = useState({ senha_atual: '', nova_senha: '', confirmar: '' });
+  const [modalSenha, setModalSenha] = useState(false);
+  const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
+  const [emailEsqueci, setEmailEsqueci] = useState('');
+  const [avisoEsqueci, setAvisoEsqueci] = useState('');
 
   const token = sessao?.token;
   const master = sessao?.usuario.papel === 'master';
@@ -158,6 +162,25 @@ export default function Admin() {
             {erro && <p className="erro">{erro}</p>}
             <button className="btn" type="submit">Entrar</button>
           </form>
+          {!mostrarEsqueci ? (
+            <p><button className="btn btn-secundario" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setErro('');
+                setAvisoEsqueci('');
+                void api<{ mensagem: string }>(`/api/admin/${slug}/esqueci-senha`, { method: 'POST', body: JSON.stringify({ email: emailEsqueci }) })
+                  .then((r) => setAvisoEsqueci(r.mensagem))
+                  .catch((err: Error) => setErro(err.message));
+              }}
+            >
+              <label>Seu e-mail de acesso</label>
+              <input type="email" value={emailEsqueci} onChange={(e) => setEmailEsqueci(e.target.value)} required />
+              {avisoEsqueci && <p className="ok">{avisoEsqueci}</p>}
+              <button className="btn" type="submit">Enviar link de redefinição</button>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -524,15 +547,24 @@ export default function Admin() {
             <p className="muted">Upload direto de imagem entra depois (Supabase Storage); por enquanto cole a URL da imagem.</p>
             <button className="btn" type="submit" disabled={!master}>Salvar perfil</button>
           </form>
-          <h2 style={{ marginTop: 32 }}>Trocar minha senha</h2>
-          <form onSubmit={(e) => { e.preventDefault(); if (trocaSenha.nova_senha !== trocaSenha.confirmar) { setErro('A confirmação não bate com a nova senha.'); return; } void acao(async () => { await api(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify({ senha_atual: trocaSenha.senha_atual, nova_senha: trocaSenha.nova_senha }) }, token); setTrocaSenha({ senha_atual: '', nova_senha: '', confirmar: '' }); }, 'Senha trocada. Use a nova senha no próximo login.'); }}>
-            <label>Senha atual</label><input type="password" value={trocaSenha.senha_atual} onChange={(e) => setTrocaSenha({ ...trocaSenha, senha_atual: e.target.value })} required />
-            <label>Nova senha</label><input type="password" value={trocaSenha.nova_senha} onChange={(e) => setTrocaSenha({ ...trocaSenha, nova_senha: e.target.value })} required minLength={6} />
-            <label>Confirmar nova senha</label><input type="password" value={trocaSenha.confirmar} onChange={(e) => setTrocaSenha({ ...trocaSenha, confirmar: e.target.value })} required minLength={6} />
-            <button className="btn" type="submit">Trocar senha</button>
-          </form>
+          <h2 style={{ marginTop: 32 }}>Minha conta</h2>
+          <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong>{sessao.usuario.email ? ` · E-mail: ${sessao.usuario.email}` : ''}</p>
+          <button className="btn" type="button" onClick={() => setModalSenha(true)}>Redefinir senha</button>
         </div>
       )}
+      <ModalRedefinirSenha
+        aberto={modalSenha}
+        aoFechar={() => setModalSenha(false)}
+        nomeUsuarioAtual={sessao.usuario.nome_usuario}
+        emailAtual={sessao.usuario.email ?? ''}
+        aoSalvar={async (dados) => {
+          const r = await api<{ usuario: { nome_usuario: string; email: string } }>(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify(dados) }, token);
+          const novaSessao = { ...sessao, usuario: { ...sessao.usuario, nome_usuario: r.usuario.nome_usuario, email: r.usuario.email } };
+          localStorage.setItem(chaveAdmin(slug), JSON.stringify(novaSessao));
+          setSessao(novaSessao);
+          setAviso('Senha redefinida. Use a nova senha no próximo login.');
+        }}
+      />
 
       {aba === 'suporte' && (
         <div className="card">
