@@ -243,34 +243,34 @@ export default function Admin() {
         <div style={{ flex: '1 1 260px', display: 'flex', justifyContent: 'center' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 560 }}>
           {assinaturaPronta && assinatura?.situacao === 'pendente' && (
-            <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB', margin: 0, padding: '10px 14px' }}>
+            <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               {assinatura.vencimento && new Date().toISOString().slice(0, 10) > assinatura.vencimento ? (
                 <><strong>Mensalidade vencida.</strong> Pague para não bloquear o seu serviço.{' '}</>
               ) : (
                 <><strong>Você tem pendências financeiras.</strong>{assinatura.vencimento ? ` Vencimento ${formatarDataCurta(assinatura.vencimento)}.` : ''}{' '}</>
               )}
-              <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
+              <div style={{ marginTop: 8 }}><button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button></div>
             </div>
           )}
           {assinaturaPronta && bloqueada && assinatura?.bloqueio_manual ? (
-            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px' }}>
+            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               <strong>Serviço pausado pela plataforma.</strong> A agenda e os novos agendamentos estão travados. Fale com o suporte para regularizar.
             </div>
           ) : bloqueada && assinatura?.situacao === 'aguardando_confirmacao' ? (
-            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px' }}>
+            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               <strong>Comprovante em análise há mais de 7 dias.</strong> O serviço foi pausado até concluirmos a conferência. Se precisar de urgência, fale com o suporte.
             </div>
           ) : bloqueada ? (
-            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px' }}>
+            <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               <strong>Serviço bloqueado por pendência financeira.</strong> A agenda e os novos agendamentos estão travados. Pague a fatura na aba Pagamento e envie o comprovante para liberar o acesso.
             </div>
           ) : assinatura?.situacao === 'aguardando_confirmacao' ? (
-            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px' }}>
+            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               <strong>Comprovante recebido.</strong> Seu serviço segue liberado enquanto conferimos o pagamento{assinatura.tolerancia_ate ? ` (prazo de conferência até ${formatarDataCurta(assinatura.tolerancia_ate)})` : ''}. Você verá um aviso aqui quando for confirmado.
             </div>
           ) : null}
           {assinaturaPronta && assinatura?.situacao === 'teste' && (
-            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px' }}>
+            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
             </div>
           )}
