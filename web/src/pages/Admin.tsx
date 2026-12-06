@@ -226,7 +226,7 @@ export default function Admin() {
       </div>
       {assinatura?.situacao === 'pendente' && (
         <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
-          <strong>Você tem pendências financeiras.</strong> A mensalidade vence{assinatura.vencimento ? ` em ${formatarDataCurta(assinatura.vencimento)}` : ' no dia 10'}{assinatura.tolerancia_ate ? `, com tolerância até ${formatarDataCurta(assinatura.tolerancia_ate)}` : ''}. Pague para não travar o seu serviço.{' '}
+          <strong>Você tem pendências financeiras.</strong>{assinatura.vencimento ? ` Vencimento ${formatarDataCurta(assinatura.vencimento)}.` : ''}{' '}
           <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
         </div>
       )}
