@@ -13,7 +13,24 @@ interface EmpresaMaster {
   plano_nome: string;
   plano_preco: number;
   whatsapp_telefone: string | null;
+  master?: { nome_usuario: string; email: string } | null;
   pagamento_mes: { status: string; valor: number; competencia: string };
+}
+
+const PLANOS_OPCOES = [
+  { valor: 'basico', rotulo: 'Básico — R$ 19,90/mês' },
+  { valor: 'intermediario', rotulo: 'Intermediário — R$ 29,90/mês' },
+  { valor: 'completo', rotulo: 'Completo — R$ 49,00/mês' },
+];
+
+function gerarSlugWeb(nome: string): string {
+  return nome
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
 }
 interface PagamentoMaster {
   id: string;
@@ -74,6 +91,17 @@ export default function Master() {
   const [observacoes, setObservacoes] = useState<Record<string, string>>({});
   const [mesRelatorio, setMesRelatorio] = useState(() => new Date().toISOString().slice(0, 7));
   const [relatorio, setRelatorio] = useState<RelatorioWhatsapp | null>(null);
+  const [novaEmpresa, setNovaEmpresa] = useState({
+    nome_exibicao: '',
+    slug: '',
+    slugEditado: false,
+    plano: 'basico',
+    whatsapp_telefone: '',
+    master_usuario: '',
+    master_email: '',
+    master_senha: '',
+  });
+  const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
 
   const token = sessao?.token;
 
@@ -131,6 +159,38 @@ export default function Master() {
     }
   }
 
+  async function cadastrarEmpresa(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErro('');
+    setAviso('');
+    setEmpresaCriada(null);
+    try {
+      const r = await api<{ empresa: { slug: string; nome_exibicao: string } }>(
+        '/api/master/empresas',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            nome_exibicao: novaEmpresa.nome_exibicao,
+            slug: novaEmpresa.slug || undefined,
+            plano: novaEmpresa.plano,
+            whatsapp_telefone: novaEmpresa.whatsapp_telefone || null,
+            master: {
+              nome_usuario: novaEmpresa.master_usuario,
+              email: novaEmpresa.master_email,
+              senha: novaEmpresa.master_senha,
+            },
+          }),
+        },
+        token,
+      );
+      setEmpresaCriada(r.empresa);
+      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', whatsapp_telefone: '', master_usuario: '', master_email: '', master_senha: '' });
+      await carregar();
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
   if (!sessao) {
     return (
       <div className="container">
@@ -170,21 +230,86 @@ export default function Master() {
       {aviso && <p className="ok">{aviso}</p>}
 
       {aba === 'empresas' && (
-        <div className="card">
-          <h2>Empresas cadastradas</h2>
-          {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada ainda.</p>}
-          {empresas.map((e) => (
-            <div className="linha" key={e.id}>
-              <div>
-                <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
-                <div className="muted">
-                  Plano {e.plano_nome} ({formatarPreco(e.plano_preco)}/mês) · WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
+        <>
+          <div className="card">
+            <h2>Cadastrar empresa</h2>
+            <p className="muted">Cria o salão já com o usuário master dele (o dono do salão). Você entrega pra empresa o link de agendamento, o link do admin e esse login master.</p>
+            <form onSubmit={cadastrarEmpresa}>
+              <label>Nome da empresa (como aparece pro cliente)</label>
+              <input
+                value={novaEmpresa.nome_exibicao}
+                onChange={(e) => {
+                  const nome = e.target.value;
+                  setNovaEmpresa((n) => ({ ...n, nome_exibicao: nome, slug: n.slugEditado ? n.slug : gerarSlugWeb(nome) }));
+                }}
+                placeholder="Ex.: Salão da Maria"
+                required
+              />
+              <label>Endereço no site (link da empresa)</label>
+              <input
+                value={novaEmpresa.slug}
+                onChange={(e) => setNovaEmpresa((n) => ({ ...n, slug: gerarSlugWeb(e.target.value), slugEditado: true }))}
+                placeholder="salao-da-maria"
+                required
+              />
+              <p className="muted">Link do cliente: {window.location.origin}/{novaEmpresa.slug || '...'} · Link do admin: {window.location.origin}/admin/{novaEmpresa.slug || '...'}</p>
+              <label>Plano</label>
+              <select value={novaEmpresa.plano} onChange={(e) => setNovaEmpresa((n) => ({ ...n, plano: e.target.value }))}>
+                {PLANOS_OPCOES.map((p) => (
+                  <option key={p.valor} value={p.valor}>{p.rotulo}</option>
+                ))}
+              </select>
+              <label>WhatsApp da empresa (opcional, DDD + número)</label>
+              <input value={novaEmpresa.whatsapp_telefone} onChange={(e) => setNovaEmpresa((n) => ({ ...n, whatsapp_telefone: e.target.value }))} placeholder="(51) 99999-9999" />
+              <label>Usuário master da empresa</label>
+              <input value={novaEmpresa.master_usuario} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_usuario: e.target.value }))} placeholder="Ex.: maria" required />
+              <label>E-mail do master (pra recuperar a senha)</label>
+              <input type="email" value={novaEmpresa.master_email} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_email: e.target.value }))} required />
+              <label>Senha inicial do master</label>
+              <input type="password" value={novaEmpresa.master_senha} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_senha: e.target.value }))} required minLength={6} />
+              <button className="btn" type="submit">Cadastrar empresa</button>
+            </form>
+            {empresaCriada && (
+              <p className="ok">
+                Empresa {empresaCriada.nome_exibicao} cadastrada. Link do cliente: {window.location.origin}/{empresaCriada.slug} · Admin: {window.location.origin}/admin/{empresaCriada.slug}
+              </p>
+            )}
+          </div>
+          <div className="card">
+            <h2>Empresas cadastradas</h2>
+            {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada ainda.</p>}
+            {empresas.map((e) => (
+              <div className="linha" key={e.id}>
+                <div>
+                  <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
+                  <div className="muted">
+                    Plano {e.plano_nome} ({formatarPreco(e.plano_preco)}/mês) · WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
+                    {e.master ? ` · Master: ${e.master.nome_usuario} (${e.master.email})` : ''}
+                  </div>
+                  <div className="muted">
+                    Cliente: {window.location.origin}/{e.slug} · Admin: {window.location.origin}/admin/{e.slug}
+                  </div>
+                </div>
+                <div>
+                  <select
+                    value={e.plano}
+                    onChange={(ev) =>
+                      void acao(
+                        () => api(`/api/master/empresas/${e.id}/plano`, { method: 'PUT', body: JSON.stringify({ plano: ev.target.value }) }, token).then(() => undefined),
+                        `Plano de ${e.nome_exibicao} atualizado.`,
+                      )
+                    }
+                  >
+                    {PLANOS_OPCOES.map((p) => (
+                      <option key={p.valor} value={p.valor}>{p.rotulo}</option>
+                    ))}
+                  </select>
+                  <div>{ROTULO_STATUS_PAGAMENTO[e.pagamento_mes.status] ?? e.pagamento_mes.status}</div>
                 </div>
               </div>
-              <span>{ROTULO_STATUS_PAGAMENTO[e.pagamento_mes.status] ?? e.pagamento_mes.status}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
 
       {aba === 'pagamentos' && (

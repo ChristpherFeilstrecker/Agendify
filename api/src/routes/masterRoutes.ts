@@ -86,14 +86,109 @@ router.get(
       .eq('competencia', competencia);
     if (pError) throw pError;
     const porEmpresa = new Map((pagamentos ?? []).map((p) => [p.empresa_id, p]));
+    const { data: masters } = await db()
+      .from('usuarios_admin')
+      .select('empresa_id, nome_usuario, email')
+      .eq('papel', 'master');
+    const masterPorEmpresa = new Map((masters ?? []).map((m) => [m.empresa_id, m]));
     res.json(
       (empresas ?? []).map((e) => ({
         ...e,
         plano_nome: planoDe(e.plano).nome,
         plano_preco: planoDe(e.plano).precoMensal,
+        master: masterPorEmpresa.get(e.id) ?? null,
         pagamento_mes: porEmpresa.get(e.id) ?? { status: 'aguardando_pagamento', valor: planoDe(e.plano).precoMensal, competencia },
       })),
     );
+  }),
+);
+
+/* ---------- Cadastro de empresa (com o usuário master dela) ---------- */
+const SLUGS_RESERVADOS = new Set(['admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health']);
+
+function gerarSlug(nome: string): string {
+  return nome
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+router.post(
+  '/empresas',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome_exibicao: z.string().trim().min(2, 'Informe o nome da empresa'),
+        slug: z.string().trim().optional(),
+        plano: z.enum(['basico', 'intermediario', 'completo']),
+        whatsapp_telefone: z.string().trim().nullable().optional(),
+        master: z.object({
+          nome_usuario: z.string().trim().min(2, 'Informe o usuário do master'),
+          email: z.string().email('E-mail do master inválido'),
+          senha: z.string().min(6, 'Senha do master com pelo menos 6 caracteres'),
+        }),
+      })
+      .parse(req.body);
+    const slug = gerarSlug(body.slug?.trim() ? body.slug : body.nome_exibicao);
+    if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw badRequest('Endereço (slug) inválido: use letras, números e hífens');
+    if (SLUGS_RESERVADOS.has(slug)) throw badRequest('Este endereço é reservado do sistema, escolha outro');
+    let whatsapp: string | null = null;
+    if (body.whatsapp_telefone) {
+      whatsapp = normalizarWhatsapp(body.whatsapp_telefone);
+      if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
+    }
+    const { data: empresa, error } = await db()
+      .from('empresas')
+      .insert({
+        slug,
+        nome_exibicao: body.nome_exibicao,
+        plano: body.plano,
+        whatsapp_telefone: whatsapp,
+        cor_primaria: '#7C3AED',
+        cor_secundaria: '#EC4899',
+      })
+      .select('id, slug, nome_exibicao, plano, whatsapp_telefone, criado_em')
+      .single();
+    if (error) throw error;
+    const senha_hash = await bcrypt.hash(body.master.senha, 10);
+    const { data: master, error: masterError } = await db()
+      .from('usuarios_admin')
+      .insert({
+        empresa_id: empresa.id,
+        nome_usuario: body.master.nome_usuario,
+        email: body.master.email,
+        senha_hash,
+        papel: 'master',
+        pode_ver_outros_profissionais: true,
+        pode_ver_financeiro: true,
+      })
+      .select('id, nome_usuario, email, papel')
+      .single();
+    if (masterError) {
+      // Sem master a empresa fica órfã: desfaz a criação.
+      await db().from('empresas').delete().eq('id', empresa.id);
+      throw masterError;
+    }
+    res.status(201).json({ empresa, master, links: { cliente: `/${slug}`, admin: `/admin/${slug}` } });
+  }),
+);
+
+router.put(
+  '/empresas/:id/plano',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ plano: z.enum(['basico', 'intermediario', 'completo']) }).parse(req.body);
+    const { data, error } = await db()
+      .from('empresas')
+      .update({ plano: body.plano })
+      .eq('id', String(req.params.id))
+      .select('id, slug, nome_exibicao, plano')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Empresa não encontrada');
+    res.json({ ...data, plano_nome: planoDe(data.plano).nome, plano_preco: planoDe(data.plano).precoMensal });
   }),
 );
 
