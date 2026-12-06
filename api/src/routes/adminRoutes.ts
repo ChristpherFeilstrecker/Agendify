@@ -13,6 +13,7 @@ import { buscarConfigPlataforma, competenciaDe, obterOuCriarPagamento } from '..
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
 import { uploadImagemPublica } from '../services/storageService';
+import { gerarPixComValor } from '../services/pixService';
 
 const router = Router();
 const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
@@ -501,6 +502,25 @@ router.put(
   }),
 );
 
+/* Marcar/desmarcar pagamento recebido (confirmação manual do Pix). */
+router.put(
+  '/:slug/agenda/:id/pago',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ pago: z.boolean() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('agendamentos')
+      .update({ pago: body.pago, pago_em: body.pago ? new Date().toISOString() : null })
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Agendamento não encontrado');
+    res.json(data);
+  }),
+);
+
 /* ---------- Financeiro (só concluídos) ---------- */
 router.get(
   '/:slug/financeiro',
@@ -614,6 +634,9 @@ router.put(
         cor_secundaria: z.string().nullable().optional(),
         pix_qr_code_url: z.string().nullable().optional(),
         pix_copia_cola: z.string().nullable().optional(),
+        pix_chave: z.string().trim().max(77, 'Chave Pix muito longa').nullable().optional(),
+        pix_nome_recebedor: z.string().trim().max(60).nullable().optional(),
+        pix_cidade: z.string().trim().max(30).nullable().optional(),
         whatsapp_telefone: z.string().nullable().optional(),
         lembrete_1_dia_ativo: z.boolean().optional(),
         lembrete_manha_ativo: z.boolean().optional(),
@@ -748,6 +771,17 @@ router.get(
     const pagamento = await obterOuCriarPagamento(empresa);
     const config = await buscarConfigPlataforma();
     const plano = planoDe(empresa.plano);
+    // Com a chave Pix do recebedor cadastrada, o QR da mensalidade
+    // já sai com o valor exato do mês (plano + WhatsApp).
+    const pixGerado = config.pix_chave
+      ? await gerarPixComValor({
+          chave: config.pix_chave,
+          nomeRecebedor: config.pix_nome_recebedor || config.nome_recebedor || 'AGENDIFY',
+          cidade: config.pix_cidade || 'BRASIL',
+          valor: Number(pagamento.valor),
+          txid: `ASS${pagamento.competencia.replace(/-/g, '')}${String(empresa.id).replace(/-/g, '').slice(0, 8)}`,
+        })
+      : null;
     res.json({
       plano: empresa.plano,
       plano_nome: plano.nome,
@@ -759,8 +793,9 @@ router.get(
       pagamento,
       recebedor: {
         nome_recebedor: config.nome_recebedor,
-        pix_qr_code_url: config.pix_qr_code_url,
-        pix_copia_cola: config.pix_copia_cola,
+        pix_qr_code_url: pixGerado?.qr_code_url ?? config.pix_qr_code_url,
+        pix_copia_cola: pixGerado?.copia_cola ?? config.pix_copia_cola,
+        valor_fixo: Boolean(pixGerado),
       },
     });
   }),

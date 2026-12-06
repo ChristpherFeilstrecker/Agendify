@@ -23,3 +23,5 @@ A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem d
 `07-seed-teste.sql` cria a empresa de teste `salao-teste` (2 profissionais, 4 serviços, horários), o login master dela (`admin`) e o login do painel geral (`christopher`). Troque as senhas e o e-mail marcados no arquivo antes de rodar; as senhas são gravadas só como hash.
 
 `08-redefinir-senha.sql` cria a tabela dos pedidos de "esqueci minha senha" (master geral e admin da empresa). Rode depois do 07. O envio do e-mail usa o Resend: configure `RESEND_API_KEY` e `EMAIL_FROM` no servidor; sem a chave, o link aparece no log do servidor (modo de teste).
+
+`09-pix-valor-exato.sql` adiciona a chave Pix da empresa e da plataforma (o sistema gera o QR com o valor exato de cada agendamento ou da soma de vários) e a marcação de agendamento pago. Rode depois do 08.

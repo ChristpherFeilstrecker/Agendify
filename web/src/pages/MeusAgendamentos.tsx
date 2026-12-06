@@ -8,12 +8,21 @@ interface ItemAgendamento {
   data_hora_fim: string;
   status: string;
   preco_cobrado: number;
+  pago?: boolean;
   profissionais?: { nome: string } | null;
   servicos?: { nome: string; duracao_minutos: number } | null;
 }
 
 interface Detalhe extends ItemAgendamento {
-  pix: { qr_code_url: string | null; copia_cola: string | null; valor: number };
+  pix: { qr_code_url: string | null; copia_cola: string | null; valor: number; valor_fixo?: boolean };
+}
+
+interface PixCombinado {
+  valor: number;
+  valor_fixo: boolean;
+  copia_cola: string | null;
+  qr_code_url: string | null;
+  itens: Array<{ id: string; servico: string; valor: number }>;
 }
 
 export default function MeusAgendamentos() {
@@ -25,6 +34,9 @@ export default function MeusAgendamentos() {
   const [mostrarPix, setMostrarPix] = useState(false);
   const [erro, setErro] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [pixCombinado, setPixCombinado] = useState<PixCombinado | null>(null);
+  const [copiadoCombinado, setCopiadoCombinado] = useState(false);
 
   const buscar = useCallback(
     async (tel: string) => {
@@ -68,6 +80,28 @@ export default function MeusAgendamentos() {
     setCopiado(true);
   }
 
+  const emAberto = itens.filter((a) => a.status !== 'cancelado' && !a.pago);
+  const totalSelecionado = emAberto.filter((a) => selecionados.includes(a.id)).reduce((s, a) => s + Number(a.preco_cobrado), 0);
+
+  function alternarSelecao(id: string) {
+    setPixCombinado(null);
+    setSelecionados((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]));
+  }
+
+  async function gerarPixCombinado() {
+    setErro('');
+    setCopiadoCombinado(false);
+    try {
+      const r = await api<PixCombinado>(`/api/${slug}/pix`, {
+        method: 'POST',
+        body: JSON.stringify({ telefone: somenteDigitos(telefone), agendamento_ids: selecionados }),
+      });
+      setPixCombinado(r);
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
   return (
     <div className="container">
       <div className="card">
@@ -87,12 +121,59 @@ export default function MeusAgendamentos() {
         {itens.map((a) => (
           <div className="linha" key={a.id}>
             <div>
+              {a.status !== 'cancelado' && !a.pago && (
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400 }}>
+                  <input type="checkbox" style={{ width: 'auto', margin: 0 }} checked={selecionados.includes(a.id)} onChange={() => alternarSelecao(a.id)} />
+                  Pagar junto
+                </label>
+              )}
               <strong>{a.servicos?.nome ?? 'Serviço'}</strong> com {a.profissionais?.nome ?? 'profissional'}
+              {a.pago && <span className="ok"> · ✓ Pago</span>}
               <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
             </div>
             <button className="btn btn-secundario" onClick={() => abrirDetalhe(a.id)}>Detalhes</button>
           </div>
         ))}
+        {emAberto.length > 1 && (
+          <p className="muted">Vai fazer mais de um serviço? Marque "Pagar junto" nos agendamentos e pague tudo num Pix só.</p>
+        )}
+        {selecionados.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <button className="btn" onClick={() => void gerarPixCombinado()}>
+              Pagar {selecionados.length} serviço(s) · {formatarPreco(totalSelecionado)}
+            </button>
+          </div>
+        )}
+        {pixCombinado && (
+          <div style={{ marginTop: 16 }}>
+            <h3>Pix de {formatarPreco(pixCombinado.valor)}</h3>
+            <p className="muted">{pixCombinado.itens.map((i) => `${i.servico} (${formatarPreco(i.valor)})`).join(' + ')}</p>
+            {pixCombinado.valor_fixo ? (
+              <p>O valor já vem preenchido: é só ler o QR Code ou colar o código no app do seu banco.</p>
+            ) : (
+              <p>Digite o valor de <strong>{formatarPreco(pixCombinado.valor)}</strong> no app do seu banco.</p>
+            )}
+            {pixCombinado.qr_code_url ? (
+              <img className="qr" src={pixCombinado.qr_code_url} alt="QR Code Pix" />
+            ) : (
+              <p className="muted">A empresa ainda não cadastrou o Pix.</p>
+            )}
+            {pixCombinado.copia_cola && (
+              <>
+                <p className="codigo">{pixCombinado.copia_cola}</p>
+                <button
+                  className="btn btn-secundario"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(pixCombinado.copia_cola ?? '');
+                    setCopiadoCombinado(true);
+                  }}
+                >
+                  {copiadoCombinado ? 'Copiado' : 'Copiar código Pix'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <p style={{ marginTop: 16 }}><Link to={`/servicos/${slug}`}>Fazer um novo agendamento</Link></p>
       </div>
 
@@ -100,10 +181,18 @@ export default function MeusAgendamentos() {
         <div className="card">
           <h2>{detalhe.servicos?.nome ?? 'Agendamento'}</h2>
           <p>{formatarDataHora(detalhe.data_hora_inicio)} · {detalhe.status} · {formatarPreco(detalhe.preco_cobrado)}</p>
-          {!mostrarPix && <button className="btn" onClick={() => setMostrarPix(true)}>Pagar com Pix</button>}
-          {mostrarPix && (
-            <div>
-              <p>Valor do serviço: <strong>{formatarPreco(detalhe.pix.valor)}</strong> (digite este valor no app do seu banco).</p>
+          {detalhe.pago ? (
+            <p className="ok">✓ Este agendamento já está pago.</p>
+          ) : (
+            <>
+              {!mostrarPix && <button className="btn" onClick={() => setMostrarPix(true)}>Pagar com Pix</button>}
+              {mostrarPix && (
+                <div>
+                  {detalhe.pix.valor_fixo ? (
+                    <p>Valor do serviço: <strong>{formatarPreco(detalhe.pix.valor)}</strong>. O valor já vem preenchido no QR Code e no código.</p>
+                  ) : (
+                    <p>Valor do serviço: <strong>{formatarPreco(detalhe.pix.valor)}</strong> (digite este valor no app do seu banco).</p>
+                  )}
               {detalhe.pix.qr_code_url ? (
                 <img className="qr" src={detalhe.pix.qr_code_url} alt="QR Code Pix" />
               ) : (
@@ -116,6 +205,8 @@ export default function MeusAgendamentos() {
                 </>
               )}
             </div>
+              )}
+            </>
           )}
         </div>
       )}

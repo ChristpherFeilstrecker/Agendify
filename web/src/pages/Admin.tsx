@@ -16,6 +16,7 @@ interface AgendaItem {
   preco_cobrado: number;
   profissional_id: string;
   presenca_confirmada?: boolean;
+  pago?: boolean;
   cancelado_motivo?: string | null;
   clientes?: { nome: string; telefone: string } | null;
   profissionais?: { nome: string } | null;
@@ -55,7 +56,7 @@ export default function Admin() {
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
-  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null }>({});
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
@@ -245,6 +246,7 @@ export default function Admin() {
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
                 {a.presenca_confirmada && a.status === 'agendado' && <span className="ok"> · ✓ Presença confirmada</span>}
+                {a.pago && <span className="ok"> · ✓ Pago</span>}
                 <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
                 {a.status === 'cancelado' && a.cancelado_motivo === 'telefone_incorreto' && (
                   <div className="erro">Cancelado: o número informou que não fez este agendamento (telefone incorreto). Horário liberado.</div>
@@ -254,6 +256,9 @@ export default function Admin() {
                 )}
               </div>
               <div className="acoes">
+                {a.status !== 'cancelado' && (
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !a.pago }) }, token); }, a.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.')}>{a.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
+                )}
                 {a.status === 'agendado' && (
                   <>
                     <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); }, 'Agendamento concluído.')}>Concluir</button>
@@ -500,6 +505,7 @@ export default function Admin() {
                 {pagamento.pagamento.status === 'recusado' && pagamento.pagamento.observacao ? ` Motivo: ${pagamento.pagamento.observacao}` : ''}
               </p>
               {pagamento.recebedor.nome_recebedor && <p>Recebedor: {pagamento.recebedor.nome_recebedor}</p>}
+              {pagamento.recebedor.valor_fixo && <p className="ok">Este QR Code já vem com o valor exato do mês preenchido.</p>}
               {pagamento.recebedor.pix_qr_code_url && <img className="qr" src={pagamento.recebedor.pix_qr_code_url} alt="QR Code Pix" />}
               {pagamento.recebedor.pix_copia_cola && (
                 <>
@@ -545,12 +551,18 @@ export default function Admin() {
       {aba === 'perfil' && (
         <div className="card">
           <h2>Perfil da empresa</h2>
-          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <label>Cor primária (ex. #7C3AED)</label><input value={perfil.cor_primaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_primaria: e.target.value })} />
             <label>Cor secundária</label><input value={perfil.cor_secundaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_secundaria: e.target.value })} />
-            <CampoImagem rotulo="QR Code Pix da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="No aplicativo do banco, gere o QR Code Pix estático, salve/compartilhe a imagem e envie aqui. O banco gera a imagem, não uma URL." />
+            <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
+            <p className="muted">Cadastre sua chave Pix e o sistema gera o QR Code já com o valor de cada agendamento, ou da soma de vários serviços. A cliente não digita valor nenhum. A confirmação do recebimento continua manual: marque "pago" na agenda quando o dinheiro cair.</p>
+            <label>Chave Pix</label><input value={perfil.pix_chave ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
+            <label>Nome do recebedor (como consta no banco)</label><input value={perfil.pix_nome_recebedor ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_nome_recebedor: e.target.value })} placeholder="Ex.: MARIA SILVA" />
+            <label>Cidade do recebedor</label><input value={perfil.pix_cidade ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
+            <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
+            <CampoImagem rotulo="QR Code Pix geral da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="Só é usado se a chave Pix acima estiver vazia. Nesse QR geral, a cliente digita o valor no app do banco." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
             <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(11) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
             <p className="muted">Depois de enviar as imagens, clique em Salvar perfil.</p>

@@ -157,6 +157,9 @@ router.put(
         whatsapp_telefone: z.string().nullable().optional(),
         pix_qr_code_url: z.string().nullable().optional(),
         pix_copia_cola: z.string().nullable().optional(),
+        pix_chave: z.string().trim().max(77, 'Chave Pix muito longa').nullable().optional(),
+        pix_nome_recebedor: z.string().trim().max(60).nullable().optional(),
+        pix_cidade: z.string().trim().max(30).nullable().optional(),
       })
       .parse(req.body);
     if (body.whatsapp_telefone) {

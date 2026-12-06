@@ -6,6 +6,7 @@ import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, notFound } from '../utils/errors';
 import { adicionarMinutos, somenteDigitos, telefoneValido } from '../utils/phoneDates';
 import { enfileirarMensagensAgendamento } from '../services/whatsappService';
+import { gerarPixComValor } from '../services/pixService';
 
 const router = Router();
 
@@ -198,7 +199,7 @@ router.get(
     }
     const { data: agendamentos, error: agError } = await supabase
       .from('agendamentos')
-      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, profissionais(nome), servicos(nome, duracao_minutos)')
+      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, pago, profissionais(nome), servicos(nome, duracao_minutos)')
       .eq('cliente_id', cliente.id)
       .order('data_hora_inicio', { ascending: false });
     if (agError) throw agError;
@@ -212,15 +213,69 @@ router.get(
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
     const { data, error } = await db()
       .from('agendamentos')
-      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, criado_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)')
+      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, pago, criado_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)')
       .eq('id', String(req.params.id))
       .eq('empresa_id', empresa.id)
       .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Agendamento não encontrado');
+    // Com chave Pix cadastrada, o sistema gera o código com o valor
+    // exato deste agendamento; sem chave, usa o QR geral da empresa.
+    const pix = empresa.pix_chave
+      ? await gerarPixComValor({
+          chave: empresa.pix_chave,
+          nomeRecebedor: empresa.pix_nome_recebedor || empresa.nome_exibicao,
+          cidade: empresa.pix_cidade || 'BRASIL',
+          valor: Number(data.preco_cobrado),
+          txid: `AGD${String(data.id).replace(/-/g, '').slice(0, 20)}`,
+        })
+      : { valor: Number(data.preco_cobrado), valor_fixo: false, copia_cola: empresa.pix_copia_cola, qr_code_url: empresa.pix_qr_code_url };
+    res.json({ ...data, pix });
+  }),
+);
+
+/* Pix de um ou vários agendamentos somados (serviços combinados). */
+router.post(
+  '/:slug/pix',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        telefone: z.string().min(1, 'Informe o telefone'),
+        agendamento_ids: z.array(z.string().uuid()).min(1, 'Selecione pelo menos um agendamento').max(20),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const digitos = somenteDigitos(body.telefone);
+    const { data: cliente, error: clienteError } = await db()
+      .from('clientes')
+      .select('id, nome, telefone')
+      .eq('empresa_id', empresa.id)
+      .eq('telefone', digitos)
+      .maybeSingle();
+    if (clienteError) throw clienteError;
+    if (!cliente) throw notFound('Nenhum agendamento encontrado para este telefone');
+    const { data: itens, error } = await db()
+      .from('agendamentos')
+      .select('id, preco_cobrado, status, pago, servicos(nome)')
+      .eq('empresa_id', empresa.id)
+      .eq('cliente_id', cliente.id)
+      .in('id', body.agendamento_ids);
+    if (error) throw error;
+    const validos = (itens ?? []).filter((i) => i.status !== 'cancelado' && !i.pago);
+    if (validos.length === 0) throw badRequest('Nenhum agendamento em aberto para pagar');
+    const valorTotal = validos.reduce((soma, i) => soma + Number(i.preco_cobrado), 0);
+    const pix = empresa.pix_chave
+      ? await gerarPixComValor({
+          chave: empresa.pix_chave,
+          nomeRecebedor: empresa.pix_nome_recebedor || empresa.nome_exibicao,
+          cidade: empresa.pix_cidade || 'BRASIL',
+          valor: valorTotal,
+          txid: `AGD${Date.now().toString(36).toUpperCase()}${validos.length}`,
+        })
+      : { valor: valorTotal, valor_fixo: false, copia_cola: empresa.pix_copia_cola, qr_code_url: empresa.pix_qr_code_url };
     res.json({
-      ...data,
-      pix: { qr_code_url: empresa.pix_qr_code_url, copia_cola: empresa.pix_copia_cola, valor: data.preco_cobrado },
+      ...pix,
+      itens: validos.map((i) => ({ id: i.id, servico: (i.servicos as { nome?: string } | null)?.nome ?? 'Serviço', valor: Number(i.preco_cobrado) })),
     });
   }),
 );

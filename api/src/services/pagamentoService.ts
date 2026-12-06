@@ -9,6 +9,9 @@ export interface PlataformaConfig {
   whatsapp_telefone: string | null;
   pix_qr_code_url: string | null;
   pix_copia_cola: string | null;
+  pix_chave: string | null;
+  pix_nome_recebedor: string | null;
+  pix_cidade: string | null;
   atualizado_em: string;
 }
 

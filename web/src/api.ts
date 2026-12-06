@@ -83,6 +83,7 @@ export interface PagamentoInfo {
     nome_recebedor: string | null;
     pix_qr_code_url: string | null;
     pix_copia_cola: string | null;
+    valor_fixo?: boolean;
   };
 }
 

@@ -56,6 +56,9 @@ interface ConfigPlataforma {
   whatsapp_telefone: string | null;
   pix_qr_code_url: string | null;
   pix_copia_cola: string | null;
+  pix_chave?: string | null;
+  pix_nome_recebedor?: string | null;
+  pix_cidade?: string | null;
 }
 interface RelatorioWhatsapp {
   mes: string;
@@ -459,6 +462,9 @@ export default function Master() {
                     whatsapp_telefone: config.whatsapp_telefone || null,
                     pix_qr_code_url: config.pix_qr_code_url || null,
                     pix_copia_cola: config.pix_copia_cola || null,
+                    pix_chave: config.pix_chave || null,
+                    pix_nome_recebedor: config.pix_nome_recebedor || null,
+                    pix_cidade: config.pix_cidade || null,
                   }),
                 }, token);
               }, 'Configuração salva.');
@@ -470,8 +476,17 @@ export default function Master() {
             <input type="email" value={config.email ?? ''} onChange={(e) => setConfig({ ...config, email: e.target.value })} />
             <label>Meu WhatsApp</label>
             <input inputMode="tel" placeholder="(51) 99999-9999" value={config.whatsapp_telefone ?? ''} onChange={(e) => setConfig({ ...config, whatsapp_telefone: e.target.value })} />
+            <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
+            <p className="muted">Cadastre sua chave Pix e cada empresa recebe o QR da mensalidade já com o valor exato do mês, incluindo o WhatsApp. Sem a chave, vale o QR geral abaixo e a empresa digita o valor.</p>
+            <label>Minha chave Pix</label>
+            <input value={config.pix_chave ?? ''} onChange={(e) => setConfig({ ...config, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
+            <label>Nome do recebedor (como consta no banco)</label>
+            <input value={config.pix_nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, pix_nome_recebedor: e.target.value })} placeholder="Ex.: CHRISTOPHER FEILSTRECKER" />
+            <label>Cidade do recebedor</label>
+            <input value={config.pix_cidade ?? ''} onChange={(e) => setConfig({ ...config, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
+            <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem
-              rotulo="Meu QR Code Pix"
+              rotulo="Meu QR Code Pix geral"
               valor={config.pix_qr_code_url ?? ''}
               aoMudar={(url) => setConfig({ ...config, pix_qr_code_url: url })}
               aoEnviar={async (arquivo) => {
@@ -480,7 +495,7 @@ export default function Master() {
                 const r = await apiForm<{ url: string }>('/api/master/upload-imagem', form, token);
                 return r.url;
               }}
-              ajuda="No aplicativo do seu banco, gere o QR Code Pix estático, salve/compartilhe a imagem e envie aqui. O banco gera a imagem e o código copia e cola, não uma URL. Depois clique em Salvar."
+              ajuda="Só é usado se a chave Pix acima estiver vazia. Gere o QR estático no app do banco, salve a imagem e envie aqui. Depois clique em Salvar."
             />
             <label>Meu Pix copia e cola</label>
             <textarea value={config.pix_copia_cola ?? ''} onChange={(e) => setConfig({ ...config, pix_copia_cola: e.target.value })} />

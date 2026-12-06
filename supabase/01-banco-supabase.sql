@@ -406,3 +406,18 @@ create table if not exists redefinicoes_senha (
 
 create index if not exists redefinicoes_senha_token_idx
   on redefinicoes_senha (token_hash);
+
+-- 20) Pix com valor exato gerado pelo sistema + marcação de pago.
+alter table empresas
+  add column if not exists pix_chave text,
+  add column if not exists pix_nome_recebedor text,
+  add column if not exists pix_cidade text;
+
+alter table plataforma_config
+  add column if not exists pix_chave text,
+  add column if not exists pix_nome_recebedor text,
+  add column if not exists pix_cidade text;
+
+alter table agendamentos
+  add column if not exists pago boolean not null default false,
+  add column if not exists pago_em timestamptz;
