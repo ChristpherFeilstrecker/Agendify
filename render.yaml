@@ -1,0 +1,48 @@
+# Agendify no Render (plano gratuito, conectado ao GitHub)
+# Como usar: render.com > New > Blueprint > selecione o repositório
+# Agendify. O Render lê este arquivo e cria os dois serviços.
+# Segredos (sync: false) são preenchidos no painel do Render,
+# nunca neste arquivo.
+
+services:
+  # API (Node + Express) — serviço web gratuito.
+  # Dorme após 15 min sem uso; a primeira chamada leva ~1 min.
+  - type: web
+    name: agendify-api
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        value: https://mvfrgywpmpwwblkxyrci.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false # cole a service_role do Supabase no painel do Render
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WHATSAPP_WEBHOOK_VERIFY_TOKEN
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false # depois do 1º deploy: URL do site (agendify-web)
+      - key: PUBLIC_WEB_URL
+        sync: false # depois do 1º deploy: URL do site (agendify-web)
+
+  # Front (React + Vite) — site estático gratuito.
+  - type: web
+    name: agendify-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false # depois do 1º deploy: URL da API (agendify-api)
+    routes:
+      # React Router: qualquer rota serve o index.html
+      - type: rewrite
+        source: /*
+        destination: /index.html
