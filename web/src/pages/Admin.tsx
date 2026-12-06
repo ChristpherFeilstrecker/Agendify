@@ -320,13 +320,14 @@ export default function Admin() {
       {aba === 'perfil' && (
         <div className="card">
           <h2>Perfil da empresa</h2>
-          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null }) }, token); }, 'Perfil salvo.'); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <label>URL da logo/imagem</label><input value={perfil.imagem_url ?? ''} onChange={(e) => setPerfil({ ...perfil, imagem_url: e.target.value })} />
             <label>Cor primária (ex. #7C3AED)</label><input value={perfil.cor_primaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_primaria: e.target.value })} />
             <label>Cor secundária</label><input value={perfil.cor_secundaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_secundaria: e.target.value })} />
             <label>URL da imagem do QR Code Pix</label><input value={perfil.pix_qr_code_url ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_qr_code_url: e.target.value })} />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
+            <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(11) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
             <p className="muted">Upload direto de imagem entra depois (Supabase Storage); por enquanto cole a URL da imagem.</p>
             <button className="btn" type="submit" disabled={!master}>Salvar perfil</button>
           </form>

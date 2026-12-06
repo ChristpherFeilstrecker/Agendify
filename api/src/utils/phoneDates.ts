@@ -7,6 +7,17 @@ export function telefoneValido(digitos: string): boolean {
   return digitos.length >= 10 && digitos.length <= 11;
 }
 
+/**
+ * Normaliza um WhatsApp brasileiro para só dígitos com DDI (55...).
+ * Aceita com ou sem máscara e com ou sem o 55. Retorna null se inválido.
+ */
+export function normalizarWhatsapp(valor: string): string | null {
+  const digitos = somenteDigitos(valor);
+  if (digitos.length === 10 || digitos.length === 11) return `55${digitos}`;
+  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')) return digitos;
+  return null;
+}
+
 /** Horários são montados no fuso de Brasília (UTC-03:00, sem horário de verão). */
 export const OFFSET_BRASILIA = '-03:00';
 

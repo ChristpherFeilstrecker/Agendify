@@ -5,6 +5,7 @@ import { calcularDisponibilidade, garantirSemColisao } from '../services/disponi
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, notFound } from '../utils/errors';
 import { adicionarMinutos, somenteDigitos, telefoneValido } from '../utils/phoneDates';
+import { enfileirarMensagensAgendamento } from '../services/whatsappService';
 
 const router = Router();
 
@@ -135,9 +136,9 @@ router.post(
     const supabase = db();
 
     const [{ data: cliente }, { data: profissional }, { data: servico }, { data: vinculo }] = await Promise.all([
-      supabase.from('clientes').select('id').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle(),
-      supabase.from('profissionais').select('id').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
-      supabase.from('servicos').select('id, preco, duracao_minutos').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('clientes').select('id, nome, telefone').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle(),
+      supabase.from('profissionais').select('id, nome').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id, nome, preco, duracao_minutos').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
       supabase.from('profissional_servicos').select('profissional_id').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
     ]);
     if (!cliente) throw notFound('Cliente não encontrado');
@@ -163,6 +164,16 @@ router.post(
       .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
       .single();
     if (error) throw error; // 23P01 (trava do banco) vira 409 no errorHandler
+    // Confirmação/lembretes saem pelo WhatsApp desta empresa (fila).
+    await enfileirarMensagensAgendamento(empresa, {
+      agendamentoId: criado.id,
+      clienteId: cliente.id,
+      clienteNome: cliente.nome,
+      clienteTelefone: cliente.telefone,
+      servicoNome: servico.nome,
+      profissionalNome: profissional.nome,
+      inicioISO: inicio.toISOString(),
+    });
     res.status(201).json(criado);
   }),
 );

@@ -16,7 +16,7 @@ agendify/
 
 - **Banco:** pronto no Supabase (11 tabelas, incluindo `historico_chat`), rodado com sucesso em 2026-12-05.
 - **RLS:** desligado por enquanto (rodado com “Run without RLS”); ativar com políticas quando a API/auth estiver fechada. A API usa a `service_role` apenas no servidor e nunca expõe essa chave no front.
-- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). Pendentes: WhatsApp (confirmação/lembretes), painel master do Christopher, upload de imagens, RLS.
+- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). WhatsApp: fila de confirmação/lembretes pelo número de cada empresa implementada (script `supabase/02-whatsapp.sql`); falta conectar o número na Meta e aprovar os templates. Pendentes: painel master do Christopher, upload de imagens, RLS.
 
 ## Como rodar localmente
 

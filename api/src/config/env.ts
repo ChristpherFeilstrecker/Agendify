@@ -7,6 +7,10 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET ?? '',
   corsOrigin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
   nodeEnv: process.env.NODE_ENV ?? 'development',
+  // WhatsApp oficial (Meta Cloud API). O token fica só no servidor;
+  // por empresa, o número sai de whatsapp_conexoes.meta_phone_number_id.
+  whatsappMetaAccessToken: process.env.WHATSAPP_META_ACCESS_TOKEN ?? '',
+  whatsappGraphVersion: process.env.WHATSAPP_GRAPH_VERSION ?? 'v21.0',
 };
 
 export function supabaseConfigurado(): boolean {

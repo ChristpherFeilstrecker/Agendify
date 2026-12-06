@@ -8,6 +8,7 @@ export interface Empresa {
   cor_primaria: string | null;
   cor_secundaria: string | null;
   plano: string;
+  whatsapp_telefone?: string | null;
 }
 
 export interface Cliente {

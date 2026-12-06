@@ -5,7 +5,8 @@ import { buscarEmpresaPorSlug, db } from '../services/empresaService';
 import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized } from '../utils/errors';
-import { adicionarMinutos, instanteDeDataHora } from '../utils/phoneDates';
+import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
+import { buscarConexao, processarFilaEmpresa } from '../services/whatsappService';
 
 const router = Router();
 const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
@@ -501,12 +502,100 @@ router.put(
         cor_secundaria: z.string().nullable().optional(),
         pix_qr_code_url: z.string().nullable().optional(),
         pix_copia_cola: z.string().nullable().optional(),
+        whatsapp_telefone: z.string().nullable().optional(),
       })
       .parse(req.body);
+    if (body.whatsapp_telefone) {
+      const normalizado = normalizarWhatsapp(body.whatsapp_telefone);
+      if (!normalizado) throw badRequest('WhatsApp da empresa inválido: informe DDD + número');
+      body.whatsapp_telefone = normalizado;
+    }
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db().from('empresas').update(body).eq('id', empresa.id).select('*').single();
     if (error) throw error;
     res.json(data);
+  }),
+);
+
+/* ---------- WhatsApp da empresa ---------- */
+// Os envios saem pelo número desta empresa. Aqui o master guarda
+// como esse número está conectado (sem token em texto puro).
+router.get(
+  '/:slug/whatsapp',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const conexao = await buscarConexao(empresa.id);
+    res.json({ whatsapp_telefone: empresa.whatsapp_telefone, conexao });
+  }),
+);
+
+router.put(
+  '/:slug/whatsapp',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        whatsapp_telefone: z.string().nullable().optional(),
+        provedor: z.enum(['meta_cloud', 'evolution', 'zapi']).optional(),
+        meta_phone_number_id: z.string().nullable().optional(),
+        meta_waba_id: z.string().nullable().optional(),
+        instancia_id: z.string().nullable().optional(),
+        status: z.enum(['nao_conectado', 'conectado', 'erro', 'desconectado']).optional(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (body.whatsapp_telefone !== undefined) {
+      let telefone: string | null = null;
+      if (body.whatsapp_telefone) {
+        telefone = normalizarWhatsapp(body.whatsapp_telefone);
+        if (!telefone) throw badRequest('WhatsApp da empresa inválido: informe DDD + número');
+      }
+      const { error } = await db().from('empresas').update({ whatsapp_telefone: telefone }).eq('id', empresa.id);
+      if (error) throw error;
+    }
+    const { whatsapp_telefone: _ignorado, ...conexaoBody } = body;
+    const { data, error } = await db()
+      .from('whatsapp_conexoes')
+      .upsert(
+        {
+          empresa_id: empresa.id,
+          ...conexaoBody,
+          conectado_em: conexaoBody.status === 'conectado' ? new Date().toISOString() : undefined,
+          atualizado_em: new Date().toISOString(),
+        },
+        { onConflict: 'empresa_id' },
+      )
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+router.get(
+  '/:slug/whatsapp/mensagens',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('whatsapp_mensagens')
+      .select('id, telefone_destino, tipo, template_nome, status, erro, agendado_para, enviado_em, criado_em, agendamento_id')
+      .eq('empresa_id', empresa.id)
+      .order('criado_em', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/whatsapp/processar',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const resultado = await processarFilaEmpresa(empresa.id);
+    res.json(resultado);
   }),
 );
 

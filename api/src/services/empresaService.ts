@@ -16,6 +16,7 @@ export interface Empresa {
   cor_primaria: string | null;
   cor_secundaria: string | null;
   plano: string;
+  whatsapp_telefone: string | null;
   pix_qr_code_url: string | null;
   pix_copia_cola: string | null;
   criado_em: string;
@@ -37,5 +38,8 @@ export function empresaPublica(e: Empresa) {
     cor_primaria: e.cor_primaria,
     cor_secundaria: e.cor_secundaria,
     plano: e.plano,
+    // Contato público da empresa: é o número que o cliente já usa
+    // para falar com o salão e pelo qual os envios saem.
+    whatsapp_telefone: e.whatsapp_telefone,
   };
 }

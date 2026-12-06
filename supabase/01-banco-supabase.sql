@@ -24,6 +24,8 @@ create table if not exists empresas (
   cor_secundaria text,
   plano text not null default 'basico'
     check (plano in ('basico', 'intermediario', 'completo')),
+  whatsapp_telefone text
+    check (whatsapp_telefone is null or whatsapp_telefone ~ '^[0-9]{10,15}$'), -- WhatsApp da empresa (só dígitos, com DDI); os envios saem por este número
   pix_qr_code_url text,                   -- imagem do QR Code cadastrada no admin
   pix_copia_cola text,                    -- código copia e cola do Pix
   criado_em timestamptz not null default now()
@@ -197,6 +199,52 @@ create table if not exists historico_chat (
 );
 
 -- ------------------------------------------------------------
+-- 10. WhatsApp de cada empresa (script 02 incorporado)
+--     Os envios saem pelo número de cada empresa: o telefone
+--     fica em empresas.whatsapp_telefone, a conexão aqui e a
+--     fila/log de mensagens em whatsapp_mensagens. O token de
+--     acesso não fica em texto puro (token_ref = referência).
+-- ------------------------------------------------------------
+create unique index if not exists empresas_whatsapp_telefone_unico
+  on empresas (whatsapp_telefone)
+  where whatsapp_telefone is not null;
+
+create table if not exists whatsapp_conexoes (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null unique references empresas(id) on delete cascade,
+  provedor text not null default 'meta_cloud'
+    check (provedor in ('meta_cloud', 'evolution', 'zapi')),
+  meta_phone_number_id text,
+  meta_waba_id text,
+  instancia_id text,
+  token_ref text,
+  status text not null default 'nao_conectado'
+    check (status in ('nao_conectado', 'conectado', 'erro', 'desconectado')),
+  conectado_em timestamptz,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+create table if not exists whatsapp_mensagens (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  agendamento_id uuid references agendamentos(id) on delete set null,
+  cliente_id uuid references clientes(id) on delete set null,
+  telefone_destino text not null,
+  tipo text not null
+    check (tipo in ('confirmacao', 'lembrete_1_dia', 'lembrete_manha', 'link_agendamento', 'suporte_escalado')),
+  template_nome text,
+  parametros jsonb not null default '{}'::jsonb,
+  status text not null default 'pendente'
+    check (status in ('pendente', 'enviada', 'entregue', 'falhou', 'cancelada')),
+  provedor_mensagem_id text,
+  erro text,
+  agendado_para timestamptz not null default now(),
+  enviado_em timestamptz,
+  criado_em timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
 -- Índices para as consultas mais comuns da API
 -- ------------------------------------------------------------
 create index if not exists idx_profissionais_empresa on profissionais (empresa_id);
@@ -205,15 +253,20 @@ create index if not exists idx_clientes_empresa_telefone on clientes (empresa_id
 create index if not exists idx_agendamentos_empresa_data on agendamentos (empresa_id, data_hora_inicio);
 create index if not exists idx_agendamentos_profissional_data on agendamentos (profissional_id, data_hora_inicio);
 create index if not exists idx_agendamentos_cliente on agendamentos (cliente_id, data_hora_inicio desc);
+create index if not exists idx_whatsapp_mensagens_fila on whatsapp_mensagens (status, agendado_para);
+create index if not exists idx_whatsapp_mensagens_empresa on whatsapp_mensagens (empresa_id, criado_em desc);
+create index if not exists idx_whatsapp_mensagens_agendamento on whatsapp_mensagens (agendamento_id);
 
 -- ------------------------------------------------------------
 -- Notas / o que ficou DE FORA de propósito
 -- - Row Level Security (RLS) do Supabase: NÃO ativado aqui.
 --   Ativar depois, quando a API/auth estiver definida, para não
 --   bloquear as primeiras consultas de teste.
--- - WhatsApp (confirmação, lembretes, suporte): mecanismo ainda
---   não decidido (ex.: WhatsApp Business API / Evolution API);
---   não há tabela para isso — é configuração da aplicação.
+-- - WhatsApp (confirmação, lembretes, suporte): os envios saem
+--   pelo número de cada empresa (empresas.whatsapp_telefone).
+--   Caminho recomendado: API oficial da Meta (Cloud API), com
+--   templates de utilidade. Evolution/Z-API ficam como opção
+--   não oficial registrada em whatsapp_conexoes.provedor.
 -- - Planos (2 ou 3, financeiro no Intermediário ou só no
 --   Completo): decisão pendente do Christopher. O banco já tem
 --   as tabelas de financeiro/produtos/comissão; o que cada plano

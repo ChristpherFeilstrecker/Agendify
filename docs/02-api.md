@@ -95,10 +95,22 @@ Para `profissional_id`, `servico_id` e uma data:
    no script 01), então mesmo com duas requisições ao mesmo tempo só
    uma consegue gravar — a outra recebe `409`.
 
-## 5. WhatsApp (gatilhos, mecanismo em aberto)
+## 5. WhatsApp (envio pelo número de cada empresa)
 
-A API só precisa disparar os eventos; **como** enviar ainda não foi
-decidido (ex.: WhatsApp Business API, Evolution API ou outro):
+Decisão (2026-12-05): os envios saem pelo WhatsApp **de cada empresa**.
+O telefone fica em `empresas.whatsapp_telefone`; a conexão, em
+`whatsapp_conexoes`; a fila/log, em `whatsapp_mensagens`
+(script `supabase/02-whatsapp.sql`).
+
+Caminho recomendado e implementado: **API oficial da Meta (Cloud API)**,
+com templates de utilidade aprovados (`confirmacao_agendamento`,
+`lembrete_agendamento`). No Brasil, utilidade custa R$ 0,035 por
+mensagem entregue e cada número tem 1.000 mensagens de serviço grátis
+por mês (tabela Meta de 01/10/2026). Evolution/Z-API (conexão não
+oficial via WhatsApp Web) ficam registrados como opção em
+`whatsapp_conexoes.provedor`, com risco de banimento do número.
+
+Eventos:
 
 - `agendamento.criado` → confirmação no WhatsApp da empresa
   (todos os planos).
@@ -108,8 +120,9 @@ decidido (ex.: WhatsApp Business API, Evolution API ou outro):
 - `suporte.escalado` → mensagem para o WhatsApp do Christopher com
   empresa + resumo, quando a IA não resolver.
 
-Enquanto o mecanismo não for escolhido, estes ficam como
-"jobs"/filas a implementar, sem tabela própria no banco.
+A API enfileira em `whatsapp_mensagens` ao criar o agendamento
+(confirmação em todos os planos; lembretes no Intermediário/Completo)
+e envia pela Cloud API com o `meta_phone_number_id` da empresa.
 
 ## 6. Decisões em aberto (antes ou durante a construção da API)
 
@@ -119,7 +132,7 @@ Enquanto o mecanismo não for escolhido, estes ficam como
 3. Como a sessão do cliente persiste (sem senha): o front guarda o
    `cliente_id`/telefone localmente, ou a API emite um token curto?
 4. Login do Christopher no master: tabela própria ou auth do Supabase?
-5. Mecanismo de WhatsApp (ver § 5).
+5. Conectar cada empresa na Meta (Embedded Signup/coexistência), aprovar os templates e agendar o processamento da fila (cron).
 6. Planos finais (2 ou 3; financeiro em qual plano) — vira só
    configuração por plano (§ 0), não muda os endpoints.
 7. Row Level Security (RLS) do Supabase: o script 01 deixou desligado
