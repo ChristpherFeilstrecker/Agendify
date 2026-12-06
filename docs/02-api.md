@@ -130,6 +130,15 @@ Eventos:
 - `suporte.escalado` → mensagem para o WhatsApp do Christopher com
   empresa + resumo, quando a IA não resolver.
 
+O webhook da Meta (`GET/POST /api/whatsapp/webhook`) registra cada
+mensagem do cliente em `whatsapp_conversas` e abre a janela de 24h
+dele; a primeira mensagem dispara a resposta automática com o link
+de agendamento (no máximo 1x por hora por cliente). Ao enviar, a
+API decide: janela aberta → texto livre de serviço (grátis até
+1.000/mês por número); janela fechada → template de utilidade
+(R$ 0,035). Na prática, a confirmação tende a ser grátis e só o
+lembrete de outro dia custa.
+
 A API enfileira em `whatsapp_mensagens` ao criar o agendamento
 (confirmação em todos os planos; lembretes no Intermediário/Completo
 com toggle ligado) e envia pela Cloud API com o

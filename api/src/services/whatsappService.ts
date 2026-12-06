@@ -40,6 +40,96 @@ export async function buscarConexao(empresaId: string): Promise<ConexaoWhatsapp 
   return (data as ConexaoWhatsapp | null) ?? null;
 }
 
+/**
+ * Registra uma mensagem recebida do cliente (webhook da Meta) e
+ * abre/renova a janela de 24h dele. Só mensagem DO CLIENTE abre
+ * a janela; mensagem da empresa não abre nem estica.
+ */
+export async function registrarMensagemCliente(empresaId: string, telefoneCliente: string): Promise<void> {
+  const agora = new Date();
+  const { error } = await db()
+    .from('whatsapp_conversas')
+    .upsert(
+      {
+        empresa_id: empresaId,
+        telefone_cliente: telefoneCliente,
+        ultima_mensagem_cliente_em: agora.toISOString(),
+        janela_ate: new Date(agora.getTime() + 24 * 60 * 60_000).toISOString(),
+        atualizado_em: agora.toISOString(),
+      },
+      { onConflict: 'empresa_id,telefone_cliente' },
+    );
+  if (error) throw error;
+}
+
+/** A janela de 24h desse cliente está aberta agora? */
+export async function janelaAberta(empresaId: string, telefoneCliente: string): Promise<boolean> {
+  try {
+    const { data, error } = await db()
+      .from('whatsapp_conversas')
+      .select('janela_ate')
+      .eq('empresa_id', empresaId)
+      .eq('telefone_cliente', telefoneCliente)
+      .maybeSingle();
+    if (error || !data) return false;
+    return new Date(data.janela_ate) > new Date();
+  } catch {
+    return false; // sem registro da janela, usa template (caminho seguro)
+  }
+}
+
+function montarTextoServico(tipo: string, p: Record<string, string>): string {
+  if (tipo === 'link_agendamento') {
+    return `Oi! Para agendar seu horário, é só acessar: ${p.link ?? ''}`;
+  }
+  if (tipo === 'confirmacao') {
+    return `Agendamento confirmado! ${p.servico ?? 'Seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. Te esperamos! — ${p.empresa ?? ''}`.trim();
+  }
+  return `Lembrete: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. — ${p.empresa ?? ''}`.trim();
+}
+
+/**
+ * Envia texto livre (mensagem de serviço) pela Cloud API.
+ * Só pode ser usado com a janela de 24h aberta; é o caminho
+ * grátis (até 1.000/mês por número) da confirmação.
+ */
+export async function enviarTextoServicoMetaCloud(
+  conexao: ConexaoWhatsapp,
+  destino: string,
+  texto: string,
+): Promise<string> {
+  if (!env.whatsappMetaAccessToken) {
+    throw unavailable('WhatsApp oficial não configurado no servidor (WHATSAPP_META_ACCESS_TOKEN)');
+  }
+  if (!conexao.meta_phone_number_id) {
+    throw unavailable('Empresa sem número conectado na API oficial (meta_phone_number_id)');
+  }
+  const resp = await fetch(
+    `https://graph.facebook.com/${env.whatsappGraphVersion}/${conexao.meta_phone_number_id}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: destino,
+        type: 'text',
+        text: { body: texto },
+      }),
+    },
+  );
+  const corpo = (await resp.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string };
+  };
+  if (!resp.ok) {
+    throw new Error(corpo.error?.message ?? `Meta respondeu ${resp.status}`);
+  }
+  return corpo.messages?.[0]?.id ?? '';
+}
+
 function formatarDataHoraBR(iso: string): string {
   return new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',
@@ -219,15 +309,30 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
   let falhas = 0;
   for (const msg of pendentes ?? []) {
     try {
-      const provedorId = await enviarTemplateMetaCloud(
-        conexao,
-        String(msg.telefone_destino),
-        String(msg.template_nome ?? 'confirmacao_agendamento'),
-        (msg.parametros ?? {}) as Record<string, string>,
-      );
+      const destino = String(msg.telefone_destino);
+      const parametros = (msg.parametros ?? {}) as Record<string, string>;
+      // Dentro da janela de 24h: texto livre (serviço, grátis até
+      // 1.000/mês). Fora dela: template de utilidade (R$ 0,035).
+      // É isso que faz, na prática, só o lembrete custar.
+      const naJanela = await janelaAberta(empresaId, destino);
+      const provedorId = naJanela
+        ? await enviarTextoServicoMetaCloud(conexao, destino, montarTextoServico(String(msg.tipo), parametros))
+        : await enviarTemplateMetaCloud(
+            conexao,
+            destino,
+            String(msg.template_nome ?? 'confirmacao_agendamento'),
+            parametros,
+          );
       await db()
         .from('whatsapp_mensagens')
-        .update({ status: 'enviada', provedor_mensagem_id: provedorId, enviado_em: new Date().toISOString(), erro: null })
+        .update({
+          status: 'enviada',
+          categoria: naJanela ? 'servico' : 'utilidade',
+          custo_estimado: naJanela ? 0 : WHATSAPP_CUSTOS.precoUtilidade,
+          provedor_mensagem_id: provedorId,
+          enviado_em: new Date().toISOString(),
+          erro: null,
+        })
         .eq('id', msg.id);
       enviadas++;
     } catch (err) {

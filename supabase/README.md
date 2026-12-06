@@ -13,3 +13,5 @@ Para um projeto novo, rode só o `01-banco-supabase.sql` atual: ele já inclui o
 Não envie a senha do banco nem chaves para ninguém; a API usa `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` apenas no servidor (ver `api/.env.example`). O login do master geral é criado com `npm run criar-master` na pasta `api/` (ver README da raiz).
 
 RLS está desligado por enquanto e deve ser ativado com políticas antes de produção pública.
+
+`04-whatsapp-janela.sql` adiciona `whatsapp_conversas`, que registra a última mensagem de cada cliente (via webhook da Meta) para a API saber se a janela de 24h está aberta: dentro dela, a confirmação sai como mensagem de serviço (grátis até 1.000/mês por número); fora dela, sai como template de utilidade (R$ 0,035).

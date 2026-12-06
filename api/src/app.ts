@@ -6,6 +6,7 @@ import { env, supabaseConfigurado } from './config/env';
 import publicRoutes from './routes/publicRoutes';
 import adminRoutes from './routes/adminRoutes';
 import masterRoutes from './routes/masterRoutes';
+import whatsappWebhookRoutes from './routes/whatsappWebhookRoutes';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
@@ -20,6 +21,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/master', masterRoutes);
+app.use('/api/whatsapp', whatsappWebhookRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', publicRoutes);
 

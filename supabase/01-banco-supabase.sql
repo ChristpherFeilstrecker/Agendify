@@ -314,6 +314,20 @@ create index if not exists idx_clientes_empresa_telefone on clientes (empresa_id
 create index if not exists idx_agendamentos_empresa_data on agendamentos (empresa_id, data_hora_inicio);
 create index if not exists idx_agendamentos_profissional_data on agendamentos (profissional_id, data_hora_inicio);
 create index if not exists idx_agendamentos_cliente on agendamentos (cliente_id, data_hora_inicio desc);
+create table if not exists whatsapp_conversas (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  telefone_cliente text not null,
+  cliente_id uuid references clientes(id) on delete set null,
+  ultima_mensagem_cliente_em timestamptz not null,
+  janela_ate timestamptz not null,
+  ultima_resposta_automatica_em timestamptz,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  unique (empresa_id, telefone_cliente)
+);
+
+create index if not exists idx_whatsapp_conversas_empresa_janela on whatsapp_conversas (empresa_id, janela_ate);
 create index if not exists idx_whatsapp_mensagens_fila on whatsapp_mensagens (status, agendado_para);
 create index if not exists idx_whatsapp_mensagens_empresa on whatsapp_mensagens (empresa_id, criado_em desc);
 create index if not exists idx_whatsapp_mensagens_agendamento on whatsapp_mensagens (agendamento_id);
