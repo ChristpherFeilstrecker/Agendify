@@ -1,0 +1,62 @@
+import type { NextFunction, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import { env } from '../config/env';
+import { buscarEmpresaPorSlug } from '../services/empresaService';
+import { forbidden, unauthorized } from '../utils/errors';
+
+export interface AdminToken {
+  sub: string;
+  empresa_id: string;
+  papel: 'master' | 'profissional';
+  nome_usuario: string;
+  pode_ver_outros_profissionais: boolean;
+  pode_ver_financeiro: boolean;
+}
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      admin?: AdminToken;
+    }
+  }
+}
+
+export function assinarToken(payload: AdminToken): string {
+  if (!env.jwtSecret) throw new Error('JWT_SECRET não configurado');
+  return jwt.sign(payload, env.jwtSecret, { expiresIn: '8h' });
+}
+
+/** Exige JWT válido e confere que a empresa do token é a empresa da rota (:slug). */
+export async function authAdmin(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  try {
+    const header = req.headers.authorization ?? '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (!token || !env.jwtSecret) throw unauthorized();
+    let payload: AdminToken;
+    try {
+      payload = jwt.verify(token, env.jwtSecret) as AdminToken;
+    } catch {
+      throw unauthorized('Token inválido ou expirado');
+    }
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    if (empresa.id !== payload.empresa_id) throw forbidden('Token não pertence a esta empresa');
+    req.admin = payload;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function requireMaster(req: Request, _res: Response, next: NextFunction): void {
+  if (req.admin?.papel !== 'master') return next(forbidden('Apenas o master da empresa pode fazer isso'));
+  next();
+}
+
+export function requireFinanceiro(req: Request, _res: Response, next: NextFunction): void {
+  const a = req.admin;
+  if (!a || (a.papel !== 'master' && !a.pode_ver_financeiro)) {
+    return next(forbidden('Sem permissão para o financeiro'));
+  }
+  next();
+}

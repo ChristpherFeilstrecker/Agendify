@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, aplicarCores, chaveCliente, mascaraTelefone, type Cliente, type Empresa } from '../api';
+
+export default function LoginEmpresa() {
+  const { empresa: slug = '' } = useParams();
+  const navigate = useNavigate();
+  const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const [nome, setNome] = useState('');
+  const [telefone, setTelefone] = useState('');
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    api<Empresa>(`/api/empresas/${slug}`)
+      .then((e) => {
+        setEmpresa(e);
+        aplicarCores(e);
+      })
+      .catch((err: Error) => setErro(err.message))
+      .finally(() => setCarregando(false));
+  }, [slug]);
+
+  async function entrar(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErro('');
+    setEnviando(true);
+    try {
+      const { cliente } = await api<{ cliente: Cliente }>(`/api/${slug}/login`, {
+        method: 'POST',
+        body: JSON.stringify({ nome, telefone }),
+      });
+      localStorage.setItem(chaveCliente(slug), JSON.stringify(cliente));
+      navigate(`/servicos/${slug}`);
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (carregando) return <div className="container"><p>Carregando…</p></div>;
+  if (!empresa) return <div className="container"><div className="card"><h1>Agendify</h1><p className="erro">{erro || 'Empresa não encontrada. Confira o link.'}</p></div></div>;
+
+  return (
+    <div className="container">
+      <div className="topo">
+        {empresa.imagem_url && <img src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
+        <div>
+          <h1 style={{ margin: 0 }}>{empresa.nome_exibicao}</h1>
+          <p className="muted">Agende seu horário em menos de um minuto.</p>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Entrar</h2>
+        <p className="muted">Só nome e telefone, sem senha. Na primeira vez a gente cria seu cadastro automaticamente.</p>
+        <form onSubmit={entrar}>
+          <label htmlFor="nome">Nome</label>
+          <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome" required />
+          <label htmlFor="telefone">Telefone</label>
+          <input id="telefone" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(11) 99999-9999" inputMode="tel" required />
+          {erro && <p className="erro">{erro}</p>}
+          <button className="btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Continuar'}</button>
+        </form>
+        <p className="muted" style={{ marginTop: 16 }}>
+          Já agendou antes? <Link to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
+        </p>
+      </div>
+    </div>
+  );
+}

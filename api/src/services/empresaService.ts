@@ -1,0 +1,41 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSupabase } from '../config/supabase';
+import { notFound, unavailable } from '../utils/errors';
+
+export function db(): SupabaseClient {
+  const client = getSupabase();
+  if (!client) throw unavailable();
+  return client;
+}
+
+export interface Empresa {
+  id: string;
+  slug: string;
+  nome_exibicao: string;
+  imagem_url: string | null;
+  cor_primaria: string | null;
+  cor_secundaria: string | null;
+  plano: string;
+  pix_qr_code_url: string | null;
+  pix_copia_cola: string | null;
+  criado_em: string;
+}
+
+export async function buscarEmpresaPorSlug(slug: string): Promise<Empresa> {
+  const { data, error } = await db().from('empresas').select('*').eq('slug', slug).maybeSingle();
+  if (error) throw error;
+  if (!data) throw notFound('Empresa não encontrada');
+  return data as Empresa;
+}
+
+export function empresaPublica(e: Empresa) {
+  return {
+    id: e.id,
+    slug: e.slug,
+    nome_exibicao: e.nome_exibicao,
+    imagem_url: e.imagem_url,
+    cor_primaria: e.cor_primaria,
+    cor_secundaria: e.cor_secundaria,
+    plano: e.plano,
+  };
+}

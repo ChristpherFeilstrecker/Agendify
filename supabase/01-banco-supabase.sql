@@ -1,0 +1,224 @@
+-- ============================================================
+-- Site de agendamento para salões de beleza — Banco de dados
+-- Postgres / Supabase (plano gratuito) — script 01
+-- Data: 2026-12-05 · Status: RASCUNHO pronto para revisar,
+--   baseado só na especificação fechada em
+--   workspace/projects/site-agendamento-beleza/ESPECIFICACAO.md
+-- Como usar: no Supabase, depois de criar o projeto,
+--   vá em SQL Editor > New query, cole este arquivo e clique Run.
+--   Não é preciso enviar senha nenhuma para o Dovakin.
+-- ============================================================
+
+-- uuid: gen_random_uuid() já existe no Postgres 13+ / Supabase.
+
+-- ------------------------------------------------------------
+-- 1. empresas — uma linha por salão/empresa (multi-tenant).
+--    O slug é o <nome-da-empresa> da URL: /<empresa>
+-- ------------------------------------------------------------
+create table if not exists empresas (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,              -- ex.: 'salao-da-maria' (minúsculo, sem espaços)
+  nome_exibicao text not null,            -- nome como aparece no login
+  imagem_url text,                        -- logo/imagem enviada no admin
+  cor_primaria text,                      -- cores escolhidas no admin (ex.: '#7C3AED')
+  cor_secundaria text,
+  plano text not null default 'basico'
+    check (plano in ('basico', 'intermediario', 'completo')),
+  pix_qr_code_url text,                   -- imagem do QR Code cadastrada no admin
+  pix_copia_cola text,                    -- código copia e cola do Pix
+  criado_em timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- 2. usuarios_admin — acesso ao /admin/<empresa>
+--    Níveis: 'master' (um fixo por empresa, criado pelo
+--    Christopher) e 'profissional' (criado pelo master).
+--    senha_hash: guardar SÓ o hash, nunca a senha em texto.
+--    A recuperação "esqueci minha senha" usa o e-mail aqui.
+-- ------------------------------------------------------------
+create table if not exists usuarios_admin (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  nome_usuario text not null,
+  email text not null,
+  senha_hash text not null,
+  papel text not null default 'profissional'
+    check (papel in ('master', 'profissional')),
+  pode_ver_outros_profissionais boolean not null default false,
+  pode_ver_financeiro boolean not null default false,
+  criado_em timestamptz not null default now(),
+  unique (empresa_id, nome_usuario),
+  unique (empresa_id, email)
+);
+-- Só um master por empresa (os demais são profissionais).
+create unique index if not exists usuarios_admin_um_master_por_empresa
+  on usuarios_admin (empresa_id) where papel = 'master';
+
+-- ------------------------------------------------------------
+-- 3. profissionais — funcionários do salão
+-- ------------------------------------------------------------
+create table if not exists profissionais (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  nome text not null,
+  foto_url text,                          -- opcional; sem foto, mostra só o nome
+  especialidade text,                     -- ex.: 'coloração', 'manicure e pedicure'
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- 4. servicos — preço e duração cadastrados no admin
+-- ------------------------------------------------------------
+create table if not exists servicos (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  nome text not null,
+  descricao text,
+  foto_url text,
+  preco numeric(10,2) not null check (preco >= 0),
+  duracao_minutos integer not null check (duracao_minutos > 0),
+  ativo boolean not null default true,
+  criado_em timestamptz not null default now()
+);
+
+-- Um serviço pode ser feito por vários profissionais e um
+-- profissional faz vários serviços (escolha na mesma página).
+create table if not exists profissional_servicos (
+  profissional_id uuid not null references profissionais(id) on delete cascade,
+  servico_id uuid not null references servicos(id) on delete cascade,
+  primary key (profissional_id, servico_id)
+);
+
+-- ------------------------------------------------------------
+-- 5. produtos e custo por serviço (financeiro / plano Completo)
+-- ------------------------------------------------------------
+create table if not exists produtos (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  nome text not null,
+  custo numeric(10,2) not null default 0 check (custo >= 0),
+  criado_em timestamptz not null default now()
+);
+
+create table if not exists servico_produtos (
+  servico_id uuid not null references servicos(id) on delete cascade,
+  produto_id uuid not null references produtos(id) on delete cascade,
+  quantidade numeric(10,2) not null default 1 check (quantidade > 0),
+  primary key (servico_id, produto_id)
+);
+
+-- ------------------------------------------------------------
+-- 6. clientes — login só com nome + telefone, sem senha.
+--    O telefone é a chave: guardar SÓ dígitos, ex.: '11999999999'
+--    (a máscara (11) 99999-9999 é só exibição no front).
+--    Único POR EMPRESA: o mesmo telefone pode ser cliente
+--    de dois salões diferentes, com cadastros separados.
+--    Na 1ª vez cria com o nome digitado; depois, busca pelo
+--    telefone e reutiliza o id, mesmo que o nome venha errado.
+-- ------------------------------------------------------------
+create table if not exists clientes (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  nome text not null,
+  telefone text not null,                 -- só dígitos
+  criado_em timestamptz not null default now(),
+  unique (empresa_id, telefone)
+);
+
+-- ------------------------------------------------------------
+-- 7. horarios_trabalho — horários de cada profissional
+--    dia_semana: 0 = domingo ... 6 = sábado
+-- ------------------------------------------------------------
+create table if not exists horarios_trabalho (
+  id uuid primary key default gen_random_uuid(),
+  profissional_id uuid not null references profissionais(id) on delete cascade,
+  dia_semana integer not null check (dia_semana between 0 and 6),
+  hora_inicio time not null,
+  hora_fim time not null,
+  unique (profissional_id, dia_semana, hora_inicio),
+  check (hora_fim > hora_inicio)
+);
+
+-- ------------------------------------------------------------
+-- 8. agendamentos — o coração do sistema
+--    data_hora_fim = início + duração do serviço (a API calcula
+--    e grava os dois; o banco só garante fim > início).
+--    status: o financeiro conta só 'concluido'.
+--    comissao_valor: taxa/comissão do salão quando o profissional
+--    é terceirizado (opcional, por empresa); 0 quando não há.
+-- ------------------------------------------------------------
+create table if not exists agendamentos (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  cliente_id uuid not null references clientes(id) on delete restrict,
+  profissional_id uuid not null references profissionais(id) on delete restrict,
+  servico_id uuid not null references servicos(id) on delete restrict,
+  data_hora_inicio timestamptz not null,
+  data_hora_fim timestamptz not null,
+  status text not null default 'agendado'
+    check (status in ('agendado', 'concluido', 'cancelado', 'faltou')),
+  preco_cobrado numeric(10,2),           -- preço do serviço na hora do agendamento
+  comissao_valor numeric(10,2) not null default 0 check (comissao_valor >= 0),
+  criado_em timestamptz not null default now(),
+  check (data_hora_fim > data_hora_inicio)
+);
+
+-- Evita dois agendamentos sobrepostos do mesmo profissional.
+-- É uma CONSTRAINT de exclusão (não um índice comum): um índice
+-- GiST sozinho não impediria a sobreposição.
+create extension if not exists btree_gist;
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'agendamentos_sem_sobreposicao'
+  ) then
+    alter table agendamentos
+      add constraint agendamentos_sem_sobreposicao
+      exclude using gist (
+        profissional_id with =,
+        tstzrange(data_hora_inicio, data_hora_fim) with &&
+      ) where (status = 'agendado');
+  end if;
+end $$;
+
+-- ------------------------------------------------------------
+-- 9. historico_chat — aba de Suporte no admin
+--    (a resposta da IA e o escalonamento para o WhatsApp do
+--    Christopher são feitos pela aplicação, não pelo banco)
+-- ------------------------------------------------------------
+create table if not exists historico_chat (
+  id uuid primary key default gen_random_uuid(),
+  empresa_id uuid not null references empresas(id) on delete cascade,
+  usuario_admin_id uuid references usuarios_admin(id) on delete set null,
+  mensagem text not null,
+  resposta text,
+  criado_em timestamptz not null default now()
+);
+
+-- ------------------------------------------------------------
+-- Índices para as consultas mais comuns da API
+-- ------------------------------------------------------------
+create index if not exists idx_profissionais_empresa on profissionais (empresa_id);
+create index if not exists idx_servicos_empresa on servicos (empresa_id);
+create index if not exists idx_clientes_empresa_telefone on clientes (empresa_id, telefone);
+create index if not exists idx_agendamentos_empresa_data on agendamentos (empresa_id, data_hora_inicio);
+create index if not exists idx_agendamentos_profissional_data on agendamentos (profissional_id, data_hora_inicio);
+create index if not exists idx_agendamentos_cliente on agendamentos (cliente_id, data_hora_inicio desc);
+
+-- ------------------------------------------------------------
+-- Notas / o que ficou DE FORA de propósito
+-- - Row Level Security (RLS) do Supabase: NÃO ativado aqui.
+--   Ativar depois, quando a API/auth estiver definida, para não
+--   bloquear as primeiras consultas de teste.
+-- - WhatsApp (confirmação, lembretes, suporte): mecanismo ainda
+--   não decidido (ex.: WhatsApp Business API / Evolution API);
+--   não há tabela para isso — é configuração da aplicação.
+-- - Planos (2 ou 3, financeiro no Intermediário ou só no
+--   Completo): decisão pendente do Christopher. O banco já tem
+--   as tabelas de financeiro/produtos/comissão; o que cada plano
+--   LIBERA é regra da aplicação, não precisa mudar o banco.
+-- - Pix dinâmico (valor exato + notificação de pagamento):
+--   plano futuro, precisa de integração com banco/PSP.
+--   Por enquanto: QR Code + copia e cola fixos da empresa.
+-- ============================================================

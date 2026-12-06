@@ -1,0 +1,358 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api, chaveAdmin, formatarDataHora, formatarPreco, type Empresa, type Profissional, type Servico } from '../api';
+
+interface Sessao {
+  token: string;
+  usuario: { nome_usuario: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
+}
+interface AgendaItem {
+  id: string;
+  data_hora_inicio: string;
+  status: string;
+  preco_cobrado: number;
+  profissional_id: string;
+  clientes?: { nome: string; telefone: string } | null;
+  profissionais?: { nome: string } | null;
+  servicos?: { nome: string } | null;
+}
+interface Produto { id: string; nome: string; custo: number }
+interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; lucro: number }> }
+interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
+interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
+
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+type Aba = 'agenda' | 'profissionais' | 'servicos' | 'financeiro' | 'perfil' | 'suporte';
+
+function hojeISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export default function Admin() {
+  const { empresa: slug = '' } = useParams();
+  const [sessao, setSessao] = useState<Sessao | null>(() => {
+    const s = localStorage.getItem(chaveAdmin(slug));
+    return s ? (JSON.parse(s) as Sessao) : null;
+  });
+  const [nomeUsuario, setNomeUsuario] = useState('');
+  const [senha, setSenha] = useState('');
+  const [aba, setAba] = useState<Aba>('agenda');
+  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
+
+  const [dataAgenda, setDataAgenda] = useState(hojeISO());
+  const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+  const [profissionais, setProfissionais] = useState<Profissional[]>([]);
+  const [servicos, setServicos] = useState<Servico[]>([]);
+  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [horarios, setHorarios] = useState<Horario[]>([]);
+  const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
+  const [de, setDe] = useState(hojeISO());
+  const [ate, setAte] = useState(hojeISO());
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null }>({});
+  const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
+  const [novaMensagem, setNovaMensagem] = useState('');
+
+  const [formProf, setFormProf] = useState({ nome: '', especialidade: '', foto_url: '' });
+  const [formServ, setFormServ] = useState({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissional_ids: [] as string[] });
+  const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
+  const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
+  const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
+
+  const token = sessao?.token;
+  const master = sessao?.usuario.papel === 'master';
+
+  const carregarBase = useCallback(async () => {
+    if (!token) return;
+    const [profs, servs, prods, hors, emp] = await Promise.all([
+      api<Profissional[]>(`/api/admin/${slug}/profissionais`, {}, token),
+      api<Servico[]>(`/api/admin/${slug}/servicos`, {}, token),
+      api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token),
+      api<Horario[]>(`/api/admin/${slug}/horarios`, {}, token),
+      api<Empresa & { pix_qr_code_url: string | null; pix_copia_cola: string | null }>(`/api/admin/${slug}/empresa`, {}, token),
+    ]);
+    setProfissionais(profs);
+    setServicos(servs);
+    setProdutos(prods);
+    setHorarios(hors);
+    setPerfil(emp);
+  }, [slug, token]);
+
+  const carregarAgenda = useCallback(async () => {
+    if (!token) return;
+    setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
+  }, [slug, token, dataAgenda]);
+
+  useEffect(() => {
+    if (!token) return;
+    carregarBase().catch((e: Error) => setErro(e.message));
+    carregarAgenda().catch((e: Error) => setErro(e.message));
+  }, [token, carregarBase, carregarAgenda]);
+
+  async function login(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErro('');
+    try {
+      const r = await api<Sessao>(`/api/admin/${slug}/login`, { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha }) });
+      localStorage.setItem(chaveAdmin(slug), JSON.stringify(r));
+      setSessao(r);
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
+  function sair() {
+    localStorage.removeItem(chaveAdmin(slug));
+    setSessao(null);
+  }
+
+  async function acao(fn: () => Promise<void>, okMsg: string) {
+    setErro('');
+    setAviso('');
+    try {
+      await fn();
+      setAviso(okMsg);
+      await carregarBase();
+      await carregarAgenda();
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
+  if (!sessao) {
+    return (
+      <div className="container">
+        <div className="card">
+          <h1>Admin — {slug}</h1>
+          <form onSubmit={login}>
+            <label>Usuário</label>
+            <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
+            <label>Senha</label>
+            <input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+            {erro && <p className="erro">{erro}</p>}
+            <button className="btn" type="submit">Entrar</button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container">
+      <div className="linha">
+        <div>
+          <h1 style={{ margin: 0 }}>Admin — {perfil.nome_exibicao ?? slug}</h1>
+          <p className="muted">{sessao.usuario.nome_usuario} ({sessao.usuario.papel})</p>
+        </div>
+        <button className="btn btn-secundario" onClick={sair}>Sair</button>
+      </div>
+      <div className="abas">
+        {(['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[]).map((a) => (
+          <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
+            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+          </button>
+        ))}
+      </div>
+      {erro && <p className="erro">{erro}</p>}
+      {aviso && <p className="ok">{aviso}</p>}
+
+      {aba === 'agenda' && (
+        <div className="card">
+          <label>Dia</label>
+          <input type="date" value={dataAgenda} onChange={(e) => setDataAgenda(e.target.value)} />
+          {agenda.length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
+          {agenda.map((a) => (
+            <div className="linha" key={a.id}>
+              <div>
+                <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
+                <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
+              </div>
+              <div className="acoes">
+                {a.status === 'agendado' && (
+                  <>
+                    <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); }, 'Agendamento concluído.')}>Concluir</button>
+                    <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); }, 'Agendamento cancelado.')}>Cancelar</button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {aba === 'profissionais' && (
+        <>
+          <div className="card">
+            <h2>Profissionais</h2>
+            {profissionais.map((p) => (
+              <div className="linha" key={p.id}>
+                <div><strong>{p.nome}</strong><div className="muted">{p.especialidade ?? ''} {p.ativo === false ? '· inativo' : ''}</div></div>
+                {master && (
+                  <div className="acoes">
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/profissionais/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: p.ativo === false }) }, token); }, 'Profissional atualizado.')}>{p.ativo === false ? 'Ativar' : 'Desativar'}</button>
+                    <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/profissionais/${p.id}`, { method: 'DELETE' }, token); }, 'Profissional excluído.')}>Excluir</button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {master && (
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); }, 'Profissional cadastrado.'); }}>
+                <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
+                <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
+                <label>URL da foto (opcional)</label><input value={formProf.foto_url} onChange={(e) => setFormProf({ ...formProf, foto_url: e.target.value })} />
+                <button className="btn" type="submit">Cadastrar profissional</button>
+              </form>
+            )}
+          </div>
+          <div className="card">
+            <h2>Horários de trabalho</h2>
+            {horarios.map((h) => (
+              <div className="linha" key={h.id}>
+                <span>{profissionais.find((p) => p.id === h.profissional_id)?.nome ?? h.profissional_id} · {DIAS[h.dia_semana]} · {h.hora_inicio.slice(0, 5)}–{h.hora_fim.slice(0, 5)}</span>
+                {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/horarios/${h.id}`, { method: 'DELETE' }, token); }, 'Horário excluído.')}>Excluir</button>}
+              </div>
+            ))}
+            {master && (
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/horarios`, { method: 'POST', body: JSON.stringify({ profissional_id: formHorario.profissional_id, dia_semana: Number(formHorario.dia_semana), hora_inicio: formHorario.hora_inicio, hora_fim: formHorario.hora_fim }) }, token); }, 'Horário cadastrado.'); }}>
+                <label>Profissional</label>
+                <select value={formHorario.profissional_id} onChange={(e) => setFormHorario({ ...formHorario, profissional_id: e.target.value })} required>
+                  <option value="">Selecione…</option>
+                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+                <label>Dia da semana</label>
+                <select value={formHorario.dia_semana} onChange={(e) => setFormHorario({ ...formHorario, dia_semana: e.target.value })}>
+                  {DIAS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+                </select>
+                <label>Início</label><input type="time" value={formHorario.hora_inicio} onChange={(e) => setFormHorario({ ...formHorario, hora_inicio: e.target.value })} />
+                <label>Fim</label><input type="time" value={formHorario.hora_fim} onChange={(e) => setFormHorario({ ...formHorario, hora_fim: e.target.value })} />
+                <button className="btn" type="submit">Cadastrar horário</button>
+              </form>
+            )}
+          </div>
+          {master && (
+            <div className="card">
+              <h2>Criar login de profissional</h2>
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais`, { method: 'POST', body: JSON.stringify(formUsuario) }, token); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); }, 'Login criado.'); }}>
+                <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
+                <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
+                <label>Senha inicial</label><input type="password" value={formUsuario.senha} onChange={(e) => setFormUsuario({ ...formUsuario, senha: e.target.value })} required />
+                <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label><br />
+                <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
+                <div style={{ marginTop: 12 }}><button className="btn" type="submit">Criar login</button></div>
+              </form>
+            </div>
+          )}
+        </>
+      )}
+
+      {aba === 'servicos' && (
+        <>
+          <div className="card">
+            <h2>Serviços</h2>
+            {servicos.map((s) => (
+              <div className="linha" key={s.id}>
+                <div><strong>{s.nome}</strong><div className="muted">{formatarPreco(s.preco)} · {s.duracao_minutos} min {s.ativo === false ? '· inativo' : ''}</div></div>
+                {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/servicos/${s.id}`, { method: 'DELETE' }, token); }, 'Serviço excluído.')}>Excluir</button>}
+              </div>
+            ))}
+            {master && (
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify({ nome: formServ.nome, descricao: formServ.descricao || null, preco: Number(formServ.preco), duracao_minutos: Number(formServ.duracao_minutos), profissional_ids: formServ.profissional_ids }) }, token); setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissional_ids: [] }); }, 'Serviço cadastrado.'); }}>
+                <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
+                <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
+                <label>Preço (R$)</label><input type="number" step="0.01" min="0" value={formServ.preco} onChange={(e) => setFormServ({ ...formServ, preco: e.target.value })} required />
+                <label>Duração (minutos)</label><input type="number" min="1" value={formServ.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, duracao_minutos: e.target.value })} required />
+                <label>Quem faz este serviço</label>
+                {profissionais.map((p) => (
+                  <div key={p.id}>
+                    <label>
+                      <input type="checkbox" style={{ width: 'auto' }} checked={formServ.profissional_ids.includes(p.id)} onChange={(e) => setFormServ({ ...formServ, profissional_ids: e.target.checked ? [...formServ.profissional_ids, p.id] : formServ.profissional_ids.filter((id) => id !== p.id) })} /> {p.nome}
+                    </label>
+                  </div>
+                ))}
+                <div style={{ marginTop: 12 }}><button className="btn" type="submit">Cadastrar serviço</button></div>
+              </form>
+            )}
+          </div>
+          <div className="card">
+            <h2>Produtos (custo por serviço)</h2>
+            {produtos.map((p) => (
+              <div className="linha" key={p.id}>
+                <span>{p.nome} · {formatarPreco(p.custo)}</span>
+                {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produtos/${p.id}`, { method: 'DELETE' }, token); }, 'Produto excluído.')}>Excluir</button>}
+              </div>
+            ))}
+            {master && (
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/produtos`, { method: 'POST', body: JSON.stringify({ nome: formProduto.nome, custo: Number(formProduto.custo) }) }, token); setFormProduto({ nome: '', custo: '' }); }, 'Produto cadastrado.'); }}>
+                <label>Nome</label><input value={formProduto.nome} onChange={(e) => setFormProduto({ ...formProduto, nome: e.target.value })} required />
+                <label>Custo (R$)</label><input type="number" step="0.01" min="0" value={formProduto.custo} onChange={(e) => setFormProduto({ ...formProduto, custo: e.target.value })} required />
+                <button className="btn" type="submit">Cadastrar produto</button>
+              </form>
+            )}
+          </div>
+        </>
+      )}
+
+      {aba === 'financeiro' && (
+        <div className="card">
+          <h2>Financeiro (só serviços concluídos)</h2>
+          <label>De</label><input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
+          <label>Até</label><input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
+          <button className="btn" onClick={() => acao(async () => { setFinanceiro(await api<Financeiro>(`/api/admin/${slug}/financeiro?de=${de}&ate=${ate}`, {}, token)); }, 'Financeiro carregado.')}>Consultar</button>
+          {financeiro && (
+            <div style={{ marginTop: 16 }}>
+              <p>Serviços concluídos: <strong>{financeiro.total.servicos_concluidos}</strong></p>
+              <p>Receita: <strong>{formatarPreco(financeiro.total.receita)}</strong> · Custo de produtos: {formatarPreco(financeiro.total.custo_produtos)} · Comissão: {formatarPreco(financeiro.total.comissao)}</p>
+              <p>Lucro: <strong>{formatarPreco(financeiro.total.lucro)}</strong></p>
+              <table>
+                <thead><tr><th>Dia</th><th>Serviços</th><th>Receita</th><th>Lucro</th></tr></thead>
+                <tbody>
+                  {financeiro.por_dia.map((d) => (
+                    <tr key={d.dia}><td>{d.dia}</td><td>{d.servicos}</td><td>{formatarPreco(d.receita)}</td><td>{formatarPreco(d.lucro)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {aba === 'perfil' && (
+        <div className="card">
+          <h2>Perfil da empresa</h2>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null }) }, token); }, 'Perfil salvo.'); }}>
+            <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
+            <label>URL da logo/imagem</label><input value={perfil.imagem_url ?? ''} onChange={(e) => setPerfil({ ...perfil, imagem_url: e.target.value })} />
+            <label>Cor primária (ex. #7C3AED)</label><input value={perfil.cor_primaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_primaria: e.target.value })} />
+            <label>Cor secundária</label><input value={perfil.cor_secundaria ?? ''} onChange={(e) => setPerfil({ ...perfil, cor_secundaria: e.target.value })} />
+            <label>URL da imagem do QR Code Pix</label><input value={perfil.pix_qr_code_url ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_qr_code_url: e.target.value })} />
+            <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
+            <p className="muted">Upload direto de imagem entra depois (Supabase Storage); por enquanto cole a URL da imagem.</p>
+            <button className="btn" type="submit" disabled={!master}>Salvar perfil</button>
+          </form>
+        </div>
+      )}
+
+      {aba === 'suporte' && (
+        <div className="card">
+          <h2>Suporte</h2>
+          <button className="btn btn-secundario" onClick={() => acao(async () => { setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token)); }, 'Histórico carregado.')}>Carregar histórico</button>
+          {mensagens.map((m) => (
+            <div className="linha" key={m.id}>
+              <div>
+                <div>{m.mensagem}</div>
+                <div className="muted">{formatarDataHora(m.criado_em)}{m.resposta ? ` · Resposta: ${m.resposta}` : ' · aguardando resposta'}</div>
+              </div>
+            </div>
+          ))}
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/suporte`, { method: 'POST', body: JSON.stringify({ mensagem: novaMensagem }) }, token); setNovaMensagem(''); setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token)); }, 'Mensagem enviada.'); }}>
+            <label>Nova mensagem</label>
+            <textarea value={novaMensagem} onChange={(e) => setNovaMensagem(e.target.value)} required />
+            <button className="btn" type="submit">Enviar</button>
+          </form>
+          <p className="muted">A resposta automática da IA e o escalonamento para o WhatsApp entram na próxima etapa.</p>
+        </div>
+      )}
+    </div>
+  );
+}

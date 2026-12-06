@@ -1,108 +1,63 @@
-🚀 Agendify_api/
+# Agendify
 
-API para gerenciar empresas: criação, atualização, listagem e exclusão.
-Feita com Node.js, Express e MySQL, seguindo boas práticas de segurança, validação e tratamento de erros.
+Sistema de agendamento multi-empresa para salões de beleza (cabeleireiro, manicure, pedicure): o cliente agenda pelo link `/<empresa>` enviado no WhatsApp, e cada empresa gerencia profissionais, serviços, agenda e financeiro no admin `/admin/<empresa>`.
 
-🛠️ Setup e execução
-1. Clonar o repositório
-git clone <URL_DO_REPO>
-cd <PASTA_DO_PROJETO>
-
-2. Instalar dependências
-npm install
-
-3. Rodar o servidor
-# Ambiente de desenvolvimento (com hot reload)
-npm run dev
-
-# Produção
-npm start
-
-4. Criar arquivo .env com as variáveis
-PORT=3000
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=senha
-DB_DATABASE=nome_do_banco
-
-
-O servidor estará disponível em: http://localhost:3000
-
-📌 Endpoints
-
-Base URL: http://localhost:3000/empresa
-
-Método	Rota	Descrição
-GET	/	Lista todas as empresas
-GET	/:id	Busca empresa pelo ID
-POST	/	Cria nova empresa
-PUT	/:id	Atualiza empresa
-DELETE	/:id	Deleta empresa
-✨ Exemplos de requisição
-POST /empresa
-{
-  "nome": "Minha Empresa",
-  "cnpj": "00.000.000/0001-00",
-  "telefone": "123456789",
-  "endereco": "Rua Exemplo, 123"
-}
-
-GET /empresa/:id
-{
-  "id": 1,
-  "nome": "Minha Empresa",
-  "cnpj": "00.000.000/0001-00",
-  "telefone": "123456789",
-  "endereco": "Rua Exemplo, 123"
-}
-
-PUT /empresa/:id
-{
-  "nome": "Empresa Atualizada",
-  "telefone": "987654321"
-}
-
-DELETE /empresa/:id
-{
-  "mensagem": "Empresa deletada com sucesso"
-}
-
-⚠️ Tratamento de erros
-
-Todos os erros são capturados pelo middleware global errorHandler.
-
-Exemplo de retorno de erro:
-
-{
-  "mensagem": "Empresa não encontrada",
-  "status": 404
-}
-
-🗂️ Estrutura do projeto
-## 🗂️ Estrutura do projeto
+## Estrutura
 
 ```text
-src/
-├─ config/             # Configurações (database.ts, env.ts)
-├─ controllers/        # Controladores (empresaController.ts)
-├─ middleware/         # Middlewares (errorHandler.ts, logger.ts, validationMiddleware.ts)
-├─ routes/             # Rotas (empresaRouter.ts)
-├─ services/           # Serviços (empresaService.ts)
-├─ validations/        # Validações (empresaValidation.ts)
-└─ index.ts            # Arquivo principal
+agendify/
+├─ api/        # Node + Express + TypeScript, fala com o Supabase (service_role só no servidor)
+├─ web/        # React + Vite + TypeScript (cliente + admin)
+├─ supabase/   # script do banco (já rodado no Supabase)
+└─ docs/       # especificação, desenho da API e revisão do banco
 ```
 
+## Status
 
+- **Banco:** pronto no Supabase (11 tabelas, incluindo `historico_chat`), rodado com sucesso em 2026-12-05.
+- **RLS:** desligado por enquanto (rodado com “Run without RLS”); ativar com políticas quando a API/auth estiver fechada. A API usa a `service_role` apenas no servidor e nunca expõe essa chave no front.
+- **API e web:** primeira versão funcional (fluxo do cliente + admin básico). Pendentes: WhatsApp (confirmação/lembretes), painel master do Christopher, upload de imagens, RLS.
 
-📦 Scripts úteis
-Comando	Descrição
-npm run dev	Inicia servidor em desenvolvimento (nodemon)
-npm start	Inicia servidor em produção
-npm run build	Transpila TypeScript (se aplicável)
-📬 Contato
+## Como rodar localmente
 
-Desenvolvedor: Christopher Feilstrecker
-GitHub: Seu GitHub
+Pré-requisitos: Node 20+ e um projeto Supabase com o script de `supabase/01-banco-supabase.sql` já rodado.
 
+### 1. API
 
-Email: seuemail@exemplo.com
+```bash
+cd api
+cp .env.example .env   # preencha SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY e JWT_SECRET
+npm install
+npm run dev            # http://localhost:3000  (GET /health)
+```
+
+### 2. Web
+
+```bash
+cd web
+cp .env.example .env   # VITE_API_URL=http://localhost:3000
+npm install
+npm run dev            # http://localhost:5173
+```
+
+Na raiz também há atalhos: `npm run dev:api`, `npm run dev:web`, `npm run build`.
+
+## Variáveis de ambiente
+
+API (`api/.env`): `PORT`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (secreta, só servidor), `JWT_SECRET`, `CORS_ORIGIN`.
+
+Web (`web/.env`): `VITE_API_URL` (URL pública da API; nenhuma chave secreta vai para o front).
+
+Nunca commite `.env` nem chaves reais — use os `.env.example` como modelo.
+
+## Fluxo do cliente
+
+1. Abre `/<empresa>` — a API traz nome, logo e cores da empresa.
+2. Login só com nome + telefone (máscara `(11) 99999-9999`); o telefone é a chave: na primeira vez cria o cliente, depois reutiliza o mesmo cadastro.
+3. Em `/servicos/<empresa>` escolhe o profissional e, na mesma página, o serviço dele.
+4. Em `/agendamento/<empresa>` escolhe dia e horário livre; o agendamento bloqueia exatamente a duração do serviço.
+5. Em `/meus-agendamentos/<empresa>` vê os agendamentos e pode pagar via Pix (QR Code + copia e cola cadastrados pela empresa; o valor é digitado no app do banco).
+
+## Admin
+
+`/admin/<empresa>` com usuário + senha (JWT). Master da empresa vê tudo; profissional vê a agenda dele e, conforme as permissões, outros profissionais e o financeiro. Abas: Agenda, Profissionais, Serviços, Financeiro, Perfil da empresa e Suporte (`historico_chat`).

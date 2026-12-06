@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, aplicarCores, chaveCliente, chaveSelecao, formatarPreco, type Empresa, type Profissional, type Servico } from '../api';
+
+export default function Servicos() {
+  const { empresa: slug = '' } = useParams();
+  const navigate = useNavigate();
+  const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const [profissionais, setProfissionais] = useState<Profissional[]>([]);
+  const [profissional, setProfissional] = useState<Profissional | null>(null);
+  const [servicos, setServicos] = useState<Servico[]>([]);
+  const [servico, setServico] = useState<Servico | null>(null);
+  const [erro, setErro] = useState('');
+  const [carregandoServicos, setCarregandoServicos] = useState(false);
+
+  useEffect(() => {
+    if (!localStorage.getItem(chaveCliente(slug))) {
+      navigate(`/${slug}`);
+      return;
+    }
+    Promise.all([api<Empresa>(`/api/empresas/${slug}`), api<Profissional[]>(`/api/${slug}/profissionais`)])
+      .then(([e, profs]) => {
+        setEmpresa(e);
+        aplicarCores(e);
+        setProfissionais(profs);
+      })
+      .catch((err: Error) => setErro(err.message));
+  }, [slug, navigate]);
+
+  async function escolherProfissional(p: Profissional) {
+    setProfissional(p);
+    setServico(null);
+    setErro('');
+    setCarregandoServicos(true);
+    try {
+      const lista = await api<Servico[]>(`/api/${slug}/servicos?profissional_id=${p.id}`);
+      setServicos(lista);
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setCarregandoServicos(false);
+    }
+  }
+
+  function continuar() {
+    if (!profissional || !servico) return;
+    localStorage.setItem(chaveSelecao(slug), JSON.stringify({ profissional, servico }));
+    navigate(`/agendamento/${slug}`);
+  }
+
+  return (
+    <div className="container">
+      <div className="topo">
+        {empresa?.imagem_url && <img src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
+        <div>
+          <h1 style={{ margin: 0 }}>{empresa?.nome_exibicao ?? 'Agendamento'}</h1>
+          <p className="muted">Escolha o profissional e o serviço.</p>
+        </div>
+      </div>
+      {erro && <p className="erro">{erro}</p>}
+
+      <div className="card">
+        <h2>1. Profissional</h2>
+        {profissionais.length === 0 && <p className="muted">Nenhum profissional ativo no momento.</p>}
+        <div className="grid">
+          {profissionais.map((p) => (
+            <button key={p.id} className={`opcao ${profissional?.id === p.id ? 'selecionada' : ''}`} onClick={() => escolherProfissional(p)}>
+              <strong>{p.nome}</strong>
+              {p.especialidade && <div className="muted">{p.especialidade}</div>}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {profissional && (
+        <div className="card">
+          <h2>2. Serviço com {profissional.nome}</h2>
+          {carregandoServicos && <p>Carregando serviços…</p>}
+          {!carregandoServicos && servicos.length === 0 && <p className="muted">Este profissional ainda não tem serviços cadastrados.</p>}
+          <div className="grid">
+            {servicos.map((s) => (
+              <button key={s.id} className={`opcao ${servico?.id === s.id ? 'selecionada' : ''}`} onClick={() => setServico(s)}>
+                <strong>{s.nome}</strong>
+                <div className="muted">{formatarPreco(s.preco)} · {s.duracao_minutos} min</div>
+                {s.descricao && <div className="muted">{s.descricao}</div>}
+              </button>
+            ))}
+          </div>
+          <div style={{ marginTop: 16 }}>
+            <button className="btn" disabled={!servico} onClick={continuar}>Escolher horário</button>
+          </div>
+        </div>
+      )}
+
+      <p><Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link></p>
+    </div>
+  );
+}

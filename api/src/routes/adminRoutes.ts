@@ -1,0 +1,546 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { buscarEmpresaPorSlug, db } from '../services/empresaService';
+import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
+import { asyncHandler } from '../middleware/errorHandler';
+import { badRequest, forbidden, notFound, unauthorized } from '../utils/errors';
+import { adicionarMinutos, instanteDeDataHora } from '../utils/phoneDates';
+
+const router = Router();
+const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
+
+/* ---------- Login ---------- */
+router.post(
+  '/:slug/login',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ nome_usuario: z.string().trim().min(1), senha: z.string().min(1) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data: usuario, error } = await db()
+      .from('usuarios_admin')
+      .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro')
+      .eq('empresa_id', empresa.id)
+      .eq('nome_usuario', body.nome_usuario)
+      .maybeSingle();
+    if (error) throw error;
+    if (!usuario) throw unauthorized('Usuário ou senha inválidos');
+    const ok = await bcrypt.compare(body.senha, usuario.senha_hash);
+    if (!ok) throw unauthorized('Usuário ou senha inválidos');
+    const token = assinarToken({
+      sub: usuario.id,
+      empresa_id: empresa.id,
+      papel: usuario.papel,
+      nome_usuario: usuario.nome_usuario,
+      pode_ver_outros_profissionais: usuario.pode_ver_outros_profissionais,
+      pode_ver_financeiro: usuario.pode_ver_financeiro,
+    });
+    res.json({
+      token,
+      usuario: {
+        id: usuario.id,
+        nome_usuario: usuario.nome_usuario,
+        email: usuario.email,
+        papel: usuario.papel,
+        pode_ver_outros_profissionais: usuario.pode_ver_outros_profissionais,
+        pode_ver_financeiro: usuario.pode_ver_financeiro,
+      },
+      empresa: { id: empresa.id, slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, plano: empresa.plano },
+    });
+  }),
+);
+
+router.use('/:slug', authAdmin);
+
+/* ---------- Profissionais ---------- */
+const profissionalSchema = z.object({
+  nome: z.string().trim().min(1),
+  foto_url: z.string().nullable().optional(),
+  especialidade: z.string().nullable().optional(),
+  ativo: z.boolean().optional(),
+});
+
+router.get(
+  '/:slug/profissionais',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('profissionais').select('*').eq('empresa_id', empresa.id).order('nome');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/profissionais',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = profissionalSchema.parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('profissionais').insert({ ...body, empresa_id: empresa.id }).select('*').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/profissionais/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = profissionalSchema.partial().parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('profissionais').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Profissional não encontrado');
+    res.json(data);
+  }),
+);
+
+router.delete(
+  '/:slug/profissionais/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('profissionais').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.status(204).send();
+  }),
+);
+
+/* ---------- Usuários profissionais (login) ---------- */
+router.get(
+  '/:slug/usuarios-profissionais',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('usuarios_admin')
+      .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
+      .eq('empresa_id', empresa.id)
+      .order('nome_usuario');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/usuarios-profissionais',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome_usuario: z.string().trim().min(1),
+        email: z.string().email(),
+        senha: z.string().min(6, 'Senha com pelo menos 6 caracteres'),
+        pode_ver_outros_profissionais: z.boolean().optional().default(false),
+        pode_ver_financeiro: z.boolean().optional().default(false),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const senha_hash = await bcrypt.hash(body.senha, 10);
+    const { data, error } = await db()
+      .from('usuarios_admin')
+      .insert({
+        empresa_id: empresa.id,
+        nome_usuario: body.nome_usuario,
+        email: body.email,
+        senha_hash,
+        papel: 'profissional',
+        pode_ver_outros_profissionais: body.pode_ver_outros_profissionais,
+        pode_ver_financeiro: body.pode_ver_financeiro,
+      })
+      .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+/* ---------- Serviços ---------- */
+const servicoSchema = z.object({
+  nome: z.string().trim().min(1),
+  descricao: z.string().nullable().optional(),
+  foto_url: z.string().nullable().optional(),
+  preco: z.number().min(0),
+  duracao_minutos: z.number().int().positive(),
+  ativo: z.boolean().optional(),
+  profissional_ids: z.array(z.string().uuid()).optional(),
+  produtos: z.array(z.object({ produto_id: z.string().uuid(), quantidade: z.number().positive() })).optional(),
+});
+
+async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servicoSchema>): Promise<void> {
+  const supabase = db();
+  if (body.profissional_ids) {
+    await supabase.from('profissional_servicos').delete().eq('servico_id', servicoId);
+    if (body.profissional_ids.length > 0) {
+      const { error } = await supabase
+        .from('profissional_servicos')
+        .insert(body.profissional_ids.map((profissional_id) => ({ profissional_id, servico_id: servicoId })));
+      if (error) throw error;
+    }
+  }
+  if (body.produtos) {
+    await supabase.from('servico_produtos').delete().eq('servico_id', servicoId);
+    if (body.produtos.length > 0) {
+      const { error } = await supabase
+        .from('servico_produtos')
+        .insert(body.produtos.map((p) => ({ servico_id: servicoId, produto_id: p.produto_id, quantidade: p.quantidade })));
+      if (error) throw error;
+    }
+  }
+}
+
+router.get(
+  '/:slug/servicos',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('servicos')
+      .select('*, profissional_servicos(profissional_id), servico_produtos(produto_id, quantidade)')
+      .eq('empresa_id', empresa.id)
+      .order('nome');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/servicos',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = servicoSchema.parse(req.body);
+    const { profissional_ids: _p, produtos: _pr, ...campos } = body;
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('servicos').insert({ ...campos, empresa_id: empresa.id }).select('*').single();
+    if (error) throw error;
+    await sincronizarVinculos(data.id, body);
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/servicos/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = servicoSchema.partial().parse(req.body);
+    const { profissional_ids: _p, produtos: _pr, ...campos } = body;
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('servicos').update(campos).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Serviço não encontrado');
+    await sincronizarVinculos(data.id, body as z.infer<typeof servicoSchema>);
+    res.json(data);
+  }),
+);
+
+router.delete(
+  '/:slug/servicos/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('servicos').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.status(204).send();
+  }),
+);
+
+/* ---------- Horários de trabalho ---------- */
+const horarioSchema = z.object({
+  profissional_id: z.string().uuid(),
+  dia_semana: z.number().int().min(0).max(6),
+  hora_inicio: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+  hora_fim: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+});
+
+router.get(
+  '/:slug/horarios',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data: profissionais, error: pError } = await db().from('profissionais').select('id').eq('empresa_id', empresa.id);
+    if (pError) throw pError;
+    const ids = (profissionais ?? []).map((p) => p.id);
+    if (ids.length === 0) return void res.json([]);
+    let query = db().from('horarios_trabalho').select('*').in('profissional_id', ids).order('dia_semana').order('hora_inicio');
+    if (typeof req.query.profissional_id === 'string') query = query.eq('profissional_id', req.query.profissional_id);
+    const { data, error } = await query;
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/horarios',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = horarioSchema.parse(req.body);
+    if (body.hora_fim <= body.hora_inicio) throw badRequest('hora_fim deve ser depois de hora_inicio');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data: profissional } = await db().from('profissionais').select('id').eq('id', body.profissional_id).eq('empresa_id', empresa.id).maybeSingle();
+    if (!profissional) throw notFound('Profissional não encontrado');
+    const { data, error } = await db().from('horarios_trabalho').insert(body).select('*').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/horarios/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = horarioSchema.partial().parse(req.body);
+    const { data, error } = await db().from('horarios_trabalho').update(body).eq('id', String(req.params.id)).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Horário não encontrado');
+    res.json(data);
+  }),
+);
+
+router.delete(
+  '/:slug/horarios/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const { error } = await db().from('horarios_trabalho').delete().eq('id', String(req.params.id));
+    if (error) throw error;
+    res.status(204).send();
+  }),
+);
+
+/* ---------- Produtos ---------- */
+const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0) });
+
+router.get(
+  '/:slug/produtos',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('produtos').select('*').eq('empresa_id', empresa.id).order('nome');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/produtos',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = produtoSchema.parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('produtos').insert({ ...body, empresa_id: empresa.id }).select('*').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/produtos/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = produtoSchema.partial().parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('produtos').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Produto não encontrado');
+    res.json(data);
+  }),
+);
+
+router.delete(
+  '/:slug/produtos/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('produtos').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.status(204).send();
+  }),
+);
+
+/* ---------- Agenda ---------- */
+function filtroProfissional(req: { admin?: { papel: string; pode_ver_outros_profissionais: boolean }; query: Record<string, unknown> }): string | null {
+  const profissionalId = typeof req.query.profissional_id === 'string' ? req.query.profissional_id : null;
+  const admin = req.admin!;
+  if (admin.papel === 'master' || admin.pode_ver_outros_profissionais) return profissionalId;
+  // Profissional sem a permissão: o schema atual não liga usuarios_admin a profissionais
+  // (ponto pendente da REVISAO-BANCO.md). Exigimos o profissional_id explicitamente;
+  // quando o vínculo existir, trocar por req.admin.profissional_id.
+  if (!profissionalId) throw forbidden('Informe profissional_id (vínculo usuário↔profissional ainda pendente no schema)');
+  return profissionalId;
+}
+
+router.get(
+  '/:slug/agenda',
+  asyncHandler(async (req, res) => {
+    const data = String(req.query.data ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw badRequest('Informe data=YYYY-MM-DD');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const profissionalId = filtroProfissional(req as never);
+    const inicio = instanteDeDataHora(data, '00:00');
+    const fim = adicionarMinutos(inicio, 24 * 60);
+    let query = db()
+      .from('agendamentos')
+      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)')
+      .eq('empresa_id', empresa.id)
+      .gte('data_hora_inicio', inicio.toISOString())
+      .lt('data_hora_inicio', fim.toISOString())
+      .order('data_hora_inicio');
+    if (profissionalId) query = query.eq('profissional_id', profissionalId);
+    const { data: rows, error } = await query;
+    if (error) throw error;
+    res.json(rows ?? []);
+  }),
+);
+
+router.put(
+  '/:slug/agenda/:id/status',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({ status: z.enum(['agendado', 'concluido', 'cancelado', 'faltou']), comissao_valor: z.number().min(0).optional() })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('agendamentos')
+      .update(body)
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Agendamento não encontrado');
+    res.json(data);
+  }),
+);
+
+/* ---------- Financeiro (só concluídos) ---------- */
+router.get(
+  '/:slug/financeiro',
+  requireFinanceiro,
+  asyncHandler(async (req, res) => {
+    const de = String(req.query.de ?? '');
+    const ate = String(req.query.ate ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) throw badRequest('Informe de=YYYY-MM-DD e ate=YYYY-MM-DD');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const profissionalId = filtroProfissional(req as never);
+    const inicio = instanteDeDataHora(de, '00:00');
+    const fim = adicionarMinutos(instanteDeDataHora(ate, '00:00'), 24 * 60);
+    const supabase = db();
+    let query = supabase
+      .from('agendamentos')
+      .select('id, servico_id, profissional_id, data_hora_inicio, preco_cobrado, comissao_valor')
+      .eq('empresa_id', empresa.id)
+      .eq('status', 'concluido')
+      .gte('data_hora_inicio', inicio.toISOString())
+      .lt('data_hora_inicio', fim.toISOString());
+    if (profissionalId) query = query.eq('profissional_id', profissionalId);
+    const { data: concluidos, error } = await query;
+    if (error) throw error;
+
+    const servicoIds = [...new Set((concluidos ?? []).map((a) => a.servico_id))];
+    let custoPorServico = new Map<string, number>();
+    if (servicoIds.length > 0) {
+      const { data: vinculos, error: vError } = await supabase
+        .from('servico_produtos')
+        .select('servico_id, quantidade, produtos(custo)')
+        .in('servico_id', servicoIds);
+      if (vError) throw vError;
+      for (const v of vinculos ?? []) {
+        const custo = Number((v as { produtos?: { custo?: number } }).produtos?.custo ?? 0);
+        custoPorServico.set(v.servico_id, (custoPorServico.get(v.servico_id) ?? 0) + custo * Number(v.quantidade));
+      }
+    }
+
+    let receita = 0;
+    let custoProdutos = 0;
+    let comissao = 0;
+    const porDia = new Map<string, { servicos: number; receita: number; custo_produtos: number; comissao: number; lucro: number }>();
+    for (const a of concluidos ?? []) {
+      const preco = Number(a.preco_cobrado ?? 0);
+      const custo = custoPorServico.get(a.servico_id) ?? 0;
+      const com = Number(a.comissao_valor ?? 0);
+      receita += preco;
+      custoProdutos += custo;
+      comissao += com;
+      const dia = String(a.data_hora_inicio).slice(0, 10);
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, lucro: 0 };
+      atual.servicos += 1;
+      atual.receita += preco;
+      atual.custo_produtos += custo;
+      atual.comissao += com;
+      atual.lucro = atual.receita - atual.custo_produtos - atual.comissao;
+      porDia.set(dia, atual);
+    }
+
+    res.json({
+      periodo: { de, ate },
+      total: {
+        servicos_concluidos: (concluidos ?? []).length,
+        receita,
+        custo_produtos: custoProdutos,
+        comissao,
+        lucro: receita - custoProdutos - comissao,
+      },
+      por_dia: [...porDia.entries()].map(([dia, valores]) => ({ dia, ...valores })).sort((a, b) => a.dia.localeCompare(b.dia)),
+    });
+  }),
+);
+
+/* ---------- Perfil da empresa ---------- */
+router.get(
+  '/:slug/empresa',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    res.json(empresa);
+  }),
+);
+
+router.put(
+  '/:slug/empresa',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome_exibicao: z.string().trim().min(1).optional(),
+        imagem_url: z.string().nullable().optional(),
+        cor_primaria: z.string().nullable().optional(),
+        cor_secundaria: z.string().nullable().optional(),
+        pix_qr_code_url: z.string().nullable().optional(),
+        pix_copia_cola: z.string().nullable().optional(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('empresas').update(body).eq('id', empresa.id).select('*').single();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+/* ---------- Suporte (historico_chat) ---------- */
+router.get(
+  '/:slug/suporte',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('historico_chat')
+      .select('id, mensagem, resposta, criado_em, usuario_admin_id')
+      .eq('empresa_id', empresa.id)
+      .order('criado_em', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/suporte',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ mensagem: z.string().trim().min(1) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    // A resposta automática da IA e o escalonamento para o WhatsApp são pendentes;
+    // aqui só registramos a mensagem no histórico, sem fingir uma resposta.
+    const { data, error } = await db()
+      .from('historico_chat')
+      .insert({ empresa_id: empresa.id, usuario_admin_id: req.admin!.sub, mensagem: body.mensagem, resposta: null })
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+export default router;

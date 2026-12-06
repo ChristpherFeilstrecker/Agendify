@@ -1,0 +1,106 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, chaveCliente, chaveSelecao, formatarDataHora, formatarHora, formatarPreco, type Cliente, type Profissional, type Servico } from '../api';
+
+interface Slot { inicio: string; fim: string }
+interface AgendamentoCriado { id: string; data_hora_inicio: string; data_hora_fim: string; preco_cobrado: number }
+
+function hojeISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export default function Agendamento() {
+  const { empresa: slug = '' } = useParams();
+  const navigate = useNavigate();
+  const [cliente, setCliente] = useState<Cliente | null>(null);
+  const [profissional, setProfissional] = useState<Profissional | null>(null);
+  const [servico, setServico] = useState<Servico | null>(null);
+  const [data, setData] = useState(hojeISO());
+  const [horarios, setHorarios] = useState<Slot[]>([]);
+  const [horario, setHorario] = useState<Slot | null>(null);
+  const [erro, setErro] = useState('');
+  const [confirmado, setConfirmado] = useState<AgendamentoCriado | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    const c = localStorage.getItem(chaveCliente(slug));
+    const s = localStorage.getItem(chaveSelecao(slug));
+    if (!c || !s) {
+      navigate(`/${slug}`);
+      return;
+    }
+    setCliente(JSON.parse(c) as Cliente);
+    const selecao = JSON.parse(s) as { profissional: Profissional; servico: Servico };
+    setProfissional(selecao.profissional);
+    setServico(selecao.servico);
+  }, [slug, navigate]);
+
+  useEffect(() => {
+    if (!profissional || !servico || !data) return;
+    setHorario(null);
+    setErro('');
+    api<{ horarios: Slot[] }>(`/api/${slug}/disponibilidade?profissional_id=${profissional.id}&servico_id=${servico.id}&data=${data}`)
+      .then((r) => setHorarios(r.horarios))
+      .catch((err: Error) => setErro(err.message));
+  }, [slug, profissional, servico, data]);
+
+  async function confirmar() {
+    if (!cliente || !profissional || !servico || !horario) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      const criado = await api<AgendamentoCriado>(`/api/${slug}/agendamentos`, {
+        method: 'POST',
+        body: JSON.stringify({ cliente_id: cliente.id, profissional_id: profissional.id, servico_id: servico.id, data_hora_inicio: horario.inicio }),
+      });
+      setConfirmado(criado);
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (confirmado) {
+    return (
+      <div className="container">
+        <div className="card">
+          <h1>Agendamento confirmado</h1>
+          <p className="ok">{servico?.nome} com {profissional?.nome}</p>
+          <p>{formatarDataHora(confirmado.data_hora_inicio)} · {formatarPreco(confirmado.preco_cobrado)}</p>
+          <div className="acoes">
+            <Link className="btn" to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
+            <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Agendar outro</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container">
+      <div className="card">
+        <h1>Escolher horário</h1>
+        <p className="muted">
+          {servico?.nome} com {profissional?.nome} · {servico ? formatarPreco(servico.preco) : ''} · {servico?.duracao_minutos} min
+        </p>
+        <label htmlFor="data">Dia</label>
+        <input id="data" type="date" value={data} min={hojeISO()} onChange={(e) => setData(e.target.value)} />
+        {erro && <p className="erro">{erro}</p>}
+        {horarios.length === 0 && !erro && <p className="muted">Sem horários livres neste dia. Tente outro dia.</p>}
+        <div className="horarios">
+          {horarios.map((h) => (
+            <button key={h.inicio} className={`horario ${horario?.inicio === h.inicio ? 'selecionado' : ''}`} onClick={() => setHorario(h)}>
+              {formatarHora(h.inicio)}
+            </button>
+          ))}
+        </div>
+        <div style={{ marginTop: 18 }} className="acoes">
+          <button className="btn" disabled={!horario || enviando} onClick={confirmar}>{enviando ? 'Confirmando…' : 'Confirmar agendamento'}</button>
+          <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Voltar</Link>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,137 @@
+# API — desenho (rascunho, passo 2)
+
+**Data:** 2026-12-05 · **Status:** RASCUNHO para revisar, não é código.
+Baseado só em `ESPECIFICACAO.md` e em `01-banco-supabase.sql`.
+Nada aqui trava a escolha de linguagem, framework ou hospedagem — isso
+ainda está em aberto (ver "Decisões em aberto" no fim). O objetivo é deixar
+o passo 2 pronto para começar assim que o banco estiver rodando no Supabase
+e o GitHub estiver conectado, sem precisar redesenhar os endpoints.
+
+## 0. Convenções
+
+- Todas as rotas são multi-tenant: o `:slug` é o `<nome-da-empresa>` da URL
+  (tabela `empresas.slug`, minúsculo, sem espaços).
+- Telefone: o front envia com máscara `(11) 99999-9999`; a API guarda e
+  busca **só dígitos** (`11999999999`), como na tabela `clientes`.
+- Datas/horas em UTC (`timestamptz`); o front converte para o horário de
+  Brasília na exibição.
+- Respostas de erro: `400` dados inválidos, `401` não autenticado,
+  `403` sem permissão para aquele profissional/empresa, `404` empresa /
+  profissional / serviço / agendamento não encontrado, `409` horário
+  já ocupado (além da trava do banco).
+- Regras de plano **não** ficam fixas no código: ficam numa tabela de
+  configuração por plano (ex.: `financeiro: true/false`,
+  `lembretes_whatsapp: true/false`, `max_profissionais: 1 ou null`).
+  Isso porque a estrutura de planos (2 ou 3) ainda não foi decidida
+  pelo Christopher — mudar o plano não pode exigir mudar o banco.
+
+## 1. Cliente (sem senha)
+
+| Método / rota | O que faz | Tabelas |
+|---|---|---|
+| `GET /api/empresas/:slug` | Nome, imagem e cores da empresa para o login | `empresas` |
+| `POST /api/:slug/login` `{nome, telefone}` | Busca cliente por `(empresa_id, telefone)`. Se existir, reutiliza o `id` (o nome digitado é ignorado). Se não existir, cria o cliente com o nome digitado. Devolve o cliente (id, nome, telefone). | `clientes` |
+| `GET /api/:slug/profissionais` | Profissionais ativos da empresa, com foto e especialidade (se houver) | `profissionais` |
+| `GET /api/:slug/servicos?profissional_id=` | Serviços que aquele profissional faz, com preço e duração | `servicos`, `profissional_servicos` |
+| `GET /api/:slug/disponibilidade?profissional_id=&servico_id=&data=YYYY-MM-DD` | Horários livres daquele dia (ver § 4) | `horarios_trabalho`, `agendamentos` |
+| `POST /api/:slug/agendamentos` `{cliente_id, profissional_id, servico_id, data_hora_inicio}` | Cria o agendamento; a API calcula `data_hora_fim = início + duracao_minutos` e grava `preco_cobrado` (preço do serviço naquele momento). Se o horário colidir, devolve `409`. | `agendamentos` |
+| `GET /api/:slug/meus-agendamentos?telefone=` | Agendamentos daquele cliente (telefone = chave) | `agendamentos`, `clientes` |
+| `GET /api/:slug/agendamentos/:id` | Detalhe de um agendamento, com Pix: `pix_qr_code_url`, `pix_copia_cola` e o `preco_cobrado` a digitar no app do banco | `agendamentos`, `empresas` |
+
+Ideias **não confirmadas** (não construir sem o Christopher aprovar):
+cancelar/remarcar pelo cliente, confirmação de presença, avaliação
+pós-serviço, "qualquer profissional / primeiro horário livre".
+
+## 2. Admin (`/admin/:slug`, usuário + senha)
+
+| Método / rota | O que faz |
+|---|---|
+| `POST /api/admin/:slug/login` `{nome_usuario, senha}` | Autentica contra `usuarios_admin` (comparar com `senha_hash`, nunca guardar senha em texto). Devolve sessão/token com `papel`, `empresa_id` e as permissões. |
+| `POST /api/admin/:slug/esqueci-senha` `{email}` | Envia link de nova senha para o `email` cadastrado em `usuarios_admin`. Só para usuários do admin — o cliente final não tem senha. |
+| `POST /api/admin/:slug/profissionais` e `PUT/DELETE .../:id` | CRUD de profissionais (nome, foto, especialidade, ativo). Criar profissional ≠ criar usuário de login (ver § 3). |
+| `POST /api/admin/:slug/usuarios-profissionais` | O master cria usuário profissional (nome + senha + e-mail) e define `pode_ver_outros_profissionais` e `pode_ver_financeiro`. |
+| `GET/POST/PUT/DELETE /api/admin/:slug/servicos...` | CRUD de serviços: nome, descrição, foto, preço, duração e quais profissionais fazem cada um (`profissional_servicos`). |
+| `GET/POST/PUT/DELETE /api/admin/:slug/horarios...` | Horários de trabalho por profissional e dia da semana (`horarios_trabalho`). |
+| `GET/POST/PUT/DELETE /api/admin/:slug/produtos...` | Produtos e custo, e o vínculo serviço ↔ produto (`servico_produtos`). |
+| `GET /api/admin/:slug/agenda?data=&profissional_id=` | Agenda do dia. Master vê todos (com seletor de profissional); profissional sem a permissão vê só os dele. |
+| `GET /api/admin/:slug/financeiro?de=&ate=&profissional_id=` | Por dia/semana/mês: serviços concluídos, quanto entrou (`preco_cobrado`), custo de produtos, comissão e lucro. **Só conta `status = 'concluido'`.** |
+| `GET/POST /api/admin/:slug/empresa` | Perfil/personalização: nome de exibição, imagem/logo, cores, Pix (QR + copia e cola). |
+| `GET/POST /api/admin/:slug/suporte` | Mensagens de suporte (`historico_chat`); a resposta da IA e o escalonamento para o WhatsApp do Christopher são da aplicação. |
+
+## 3. Permissões (3 níveis)
+
+- **Christopher (master geral):** área própria (`/master` ou
+  `/controle-geral`), usuário + senha. Atenção: ainda **não há tabela**
+  para o login do próprio Christopher no script 01 — decidir se fica
+  numa tabela própria (`plataforma_admins`) ou no auth do Supabase
+  antes de construir o master.
+- **Master da empresa:** `papel = 'master'`, um só por empresa (trava
+  já no banco). Cria profissionais e usuários profissionais, troca a
+  própria senha, **não** cria outro master. Vê todos os profissionais
+  na Agenda e no Financeiro.
+- **Profissional:** `papel = 'profissional'`. Por padrão só a Agenda
+  dele. Se `pode_ver_outros_profissionais = true`, pode trocar de
+  profissional; se `pode_ver_financeiro = true`, vê o Financeiro
+  (dele, ou de todos se também puder ver os outros).
+
+Toda rota do admin e do master verifica: (1) sessão válida,
+(2) `empresa_id` da sessão = empresa da rota, (3) papel/permissão
+para aquela ação. Nunca confiar só no `:slug` da URL.
+
+## 4. Disponibilidade (o cálculo que mais precisa estar certo)
+
+Para `profissional_id`, `servico_id` e uma data:
+
+1. `duracao = servicos.duracao_minutos`.
+2. Horários de trabalho daquele profissional naquele `dia_semana`
+   (`horarios_trabalho`): gera janelas de início de `duracao` em
+   `duracao` minutos, de `hora_inicio` até `hora_fim - duracao`.
+3. Remove todo início cujo intervalo `[início, início + duracao)`
+   sobreponha um agendamento do mesmo profissional com
+   `status IN ('agendado', 'concluido')`. `cancelado` e `faltou`
+   **não** bloqueiam.
+4. Remove horários no passado.
+5. O banco ainda trava a sobreposição (`agendamentos_sem_sobreposicao`
+   no script 01), então mesmo com duas requisições ao mesmo tempo só
+   uma consegue gravar — a outra recebe `409`.
+
+## 5. WhatsApp (gatilhos, mecanismo em aberto)
+
+A API só precisa disparar os eventos; **como** enviar ainda não foi
+decidido (ex.: WhatsApp Business API, Evolution API ou outro):
+
+- `agendamento.criado` → confirmação no WhatsApp da empresa
+  (todos os planos).
+- `agendamento.lembrete_1_dia` e `agendamento.lembrete_manha` →
+  lembretes 1 dia antes e na manhã do dia (plano Intermediário em
+  diante, conforme a decisão final de planos).
+- `suporte.escalado` → mensagem para o WhatsApp do Christopher com
+  empresa + resumo, quando a IA não resolver.
+
+Enquanto o mecanismo não for escolhido, estes ficam como
+"jobs"/filas a implementar, sem tabela própria no banco.
+
+## 6. Decisões em aberto (antes ou durante a construção da API)
+
+1. Nome do site / repositório e conexão do GitHub (travam o início).
+2. Linguagem/framework da API e onde ela vai rodar (o Supabase resolve
+   o banco e o upload de imagens; a API precisa de hospedagem à parte).
+3. Como a sessão do cliente persiste (sem senha): o front guarda o
+   `cliente_id`/telefone localmente, ou a API emite um token curto?
+4. Login do Christopher no master: tabela própria ou auth do Supabase?
+5. Mecanismo de WhatsApp (ver § 5).
+6. Planos finais (2 ou 3; financeiro em qual plano) — vira só
+   configuração por plano (§ 0), não muda os endpoints.
+7. Row Level Security (RLS) do Supabase: o script 01 deixou desligado
+   de propósito para os primeiros testes; ligar depois, quando a
+   API/auth estiver definida.
+
+## 7. Ordem sugerida depois do banco
+
+1. Rodar `01-banco-supabase.sql` no Supabase e confirmar as 11 tabelas (9 principais + 2 de ligação: `profissional_servicos` e `servico_produtos`).
+2. Criar o repositório no GitHub (nome a definir) e subir este desenho
+   + o SQL.
+3. API mínima, nesta ordem: `GET /empresas/:slug` → login por telefone
+   → profissionais/serviços → disponibilidade → criar agendamento.
+4. Só depois: admin (login, CRUD, agenda, financeiro), master e
+   WhatsApp.
