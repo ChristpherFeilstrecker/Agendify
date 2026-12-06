@@ -226,7 +226,11 @@ export default function Admin() {
       </div>
       {assinatura?.situacao === 'pendente' && (
         <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
-          <strong>Você tem pendências financeiras.</strong>{assinatura.vencimento ? ` Vencimento ${formatarDataCurta(assinatura.vencimento)}.` : ''}{' '}
+          {assinatura.vencimento && new Date().toISOString().slice(0, 10) > assinatura.vencimento ? (
+            <><strong>Mensalidade vencida.</strong> Pague para não bloquear o seu serviço.{' '}</>
+          ) : (
+            <><strong>Você tem pendências financeiras.</strong>{assinatura.vencimento ? ` Vencimento ${formatarDataCurta(assinatura.vencimento)}.` : ''}{' '}</>
+          )}
           <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
         </div>
       )}
