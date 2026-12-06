@@ -27,9 +27,9 @@ services:
       - key: WHATSAPP_WEBHOOK_VERIFY_TOKEN
         generateValue: true
       - key: CORS_ORIGIN
-        sync: false # depois do 1º deploy: URL do site (agendify-web)
+        value: https://agendify-web-1fsi.onrender.com
       - key: PUBLIC_WEB_URL
-        sync: false # depois do 1º deploy: URL do site (agendify-web)
+        value: https://agendify-web-1fsi.onrender.com
 
   # Front (React + Vite) — site estático gratuito.
   - type: web
@@ -40,7 +40,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        sync: false # depois do 1º deploy: URL da API (agendify-api)
+        value: https://agendify-api-vp5c.onrender.com
     routes:
       # React Router: qualquer rota serve o index.html
       - type: rewrite
