@@ -742,9 +742,8 @@ export default function Master() {
                   <strong>{e.nome_exibicao}</strong>
                   <div className="muted">
                     <span className={`selo-status ${e.bloqueada || e.bloqueio_manual ? 'selo-bloqueada' : e.situacao === 'teste' ? 'selo-teste' : e.situacao === 'em_dia' ? 'selo-ok' : 'selo-pendente'}`}>
-                      {e.bloqueio_manual ? 'Bloqueada manualmente' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
+                      {e.bloqueio_manual ? 'Bloqueada manualmente' : e.situacao === 'teste' ? `Em teste${e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}` : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
                     </span>
-                    {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
                     {e.situacao !== 'teste' ? ` · ${formatarPreco(e.pagamento_mes.valor)}` : ''}
                     {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
                   </div>
