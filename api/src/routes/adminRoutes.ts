@@ -85,12 +85,16 @@ router.post(
       .eq('email', body.email)
       .maybeSingle();
     if (usuario) {
-      const token = await criarTokenRedefinicao({ usuarioAdminId: usuario.id });
-      await enviarLinkRedefinicao(
-        usuario.email,
-        linkRedefinicao(token, { tipo: 'empresa', slug: empresa.slug }),
-        `do admin da empresa ${empresa.nome_exibicao}`,
-      );
+      try {
+        const token = await criarTokenRedefinicao({ usuarioAdminId: usuario.id });
+        await enviarLinkRedefinicao(
+          usuario.email,
+          linkRedefinicao(token, { tipo: 'empresa', slug: empresa.slug }),
+          `do admin da empresa ${empresa.nome_exibicao}`,
+        );
+      } catch (e) {
+        console.error('[esqueci-senha empresa] falha ao enviar link:', e);
+      }
     }
     res.json({ ok: true, mensagem: 'Se este e-mail estiver cadastrado, você recebe um link para redefinir a senha.' });
   }),
