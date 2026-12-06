@@ -623,20 +623,22 @@ export default function Master() {
               .map((e) => (
               <div className="linha" key={e.id}>
                 <div>
-                  <strong>{e.nome_exibicao}</strong>
-                  {e.situacao === 'teste' && (
-                    <span className="selo-status selo-teste" style={{ marginLeft: 8 }}>
-                      Em teste{e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <span>
+                      <strong>{e.nome_exibicao}</strong>
+                      {e.situacao === 'teste' && (
+                        <span className="selo-status selo-teste" style={{ marginLeft: 8 }}>
+                          Em teste{e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}
+                        </span>
+                      )}
                     </span>
-                  )}
-                  <div className="muted">
-                    <div>WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}</div>
-                    {e.master && <div>E-mail: {e.master.email}</div>}
-                  </div>
-                  <div className="acoes" style={{ margin: '6px 0' }}>
                     <button className="btn btn-secundario btn-copiar" onClick={() => setEmpresaLinks(e)}>
                       Links de acesso
                     </button>
+                  </div>
+                  <div className="muted">
+                    <div>WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}</div>
+                    {e.master && <div>E-mail: {e.master.email}</div>}
                   </div>
                   {e.situacao !== 'teste' && (
                     <div className={e.bloqueada ? 'erro' : 'muted'}>
