@@ -415,7 +415,7 @@ export default function Admin() {
           <>
             <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
             <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
-            <label>Profissional que faz este serviço</label>
+            <label>Profissional</label>
             <select
               value=""
               onChange={(e) => {
@@ -425,7 +425,7 @@ export default function Admin() {
                 setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: referencia ? { ...referencia } : { preco: '', duracao_minutos: '30' } } });
               }}
             >
-              <option value="">Selecione para adicionar</option>
+              <option value="">Selecione a profissional</option>
               {profissionais.filter((p) => !formServ.profissionais[p.id]).map((p) => (
                 <option key={p.id} value={p.id}>{p.nome}</option>
               ))}
