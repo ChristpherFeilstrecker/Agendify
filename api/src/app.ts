@@ -32,6 +32,35 @@ if (require.main === module) {
   app.listen(env.port, () => {
     console.log(`Agendify API ouvindo em http://localhost:${env.port}`);
   });
+
+  // Agendador interno da fila do WhatsApp: a cada minuto processa
+  // confirmações e lembretes vencidos de todas as empresas. Com a
+  // API sempre ligada, nenhum cron externo é necessário. No plano
+  // gratuito (que dorme), ele roda enquanto o serviço estiver
+  // acordado. Desligue com FILA_WHATSAPP_ATIVA=false.
+  if (supabaseConfigurado() && process.env.FILA_WHATSAPP_ATIVA !== 'false') {
+    const intervaloMs = Math.max(15, Number(process.env.FILA_WHATSAPP_INTERVALO_SEGUNDOS ?? 60)) * 1000;
+    let processando = false;
+    const ciclo = async () => {
+      if (processando) return;
+      processando = true;
+      try {
+        const { processarFilaTodasEmpresas } = await import('./services/whatsappService');
+        const resultado = await processarFilaTodasEmpresas();
+        if (resultado.enviadas > 0 || resultado.falhas > 0) {
+          console.log(
+            `Fila WhatsApp: ${resultado.enviadas} enviadas, ${resultado.falhas} falhas (${resultado.empresas} empresas)`,
+          );
+        }
+      } catch (err) {
+        console.error('Fila WhatsApp: erro no ciclo', err instanceof Error ? err.message : err);
+      } finally {
+        processando = false;
+      }
+    };
+    setInterval(ciclo, intervaloMs);
+    void ciclo();
+  }
 }
 
 export default app;

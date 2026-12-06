@@ -485,6 +485,36 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
 }
 
 /**
+ * Processa a fila de todas as empresas com mensagens vencidas.
+ * Usado pelo agendador interno da API (ver app.ts): com a API
+ * sempre ligada (plano pago), confirmações e lembretes saem
+ * sozinhos, sem serviço de cron separado. Empresa sem WhatsApp
+ * conectado é pulada em silêncio — a mensagem continua pendente.
+ */
+export async function processarFilaTodasEmpresas(): Promise<{ empresas: number; enviadas: number; falhas: number }> {
+  const { data, error } = await db()
+    .from('whatsapp_mensagens')
+    .select('empresa_id')
+    .eq('status', 'pendente')
+    .lte('agendado_para', new Date().toISOString())
+    .limit(500);
+  if (error) throw error;
+  const empresaIds = [...new Set((data ?? []).map((m) => String(m.empresa_id)))];
+  let enviadas = 0;
+  let falhas = 0;
+  for (const empresaId of empresaIds) {
+    try {
+      const resultado = await processarFilaEmpresa(empresaId);
+      enviadas += resultado.enviadas;
+      falhas += resultado.falhas;
+    } catch {
+      // Sem conexão Meta ativa: pula a empresa neste ciclo.
+    }
+  }
+  return { empresas: empresaIds.length, enviadas, falhas };
+}
+
+/**
  * Trata o clique num botão de confirmação/lembrete.
  *
  * Segurança: o telefone de quem clicou precisa ser o telefone
