@@ -249,7 +249,7 @@ export default function Admin() {
       ) : null}
       {assinatura?.situacao === 'teste' && (
         <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
-          Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}. A primeira mensalidade vence no dia 10 do mês seguinte ao fim do teste, com tolerância até o dia 17.
+          Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
         </div>
       )}
       <div className="abas">
@@ -539,7 +539,7 @@ export default function Admin() {
             {pagamento.situacao === 'teste' && (
               <>
                 <p>Plano: <strong>{pagamento.plano_nome}</strong> (grátis na cortesia)</p>
-                <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}. A primeira mensalidade do plano vence em 10/{pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}.</p>
+                <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}.</p>
                 <p className="muted">Durante o teste, o plano é grátis, mas o uso de WhatsApp é cobrado todo mês pelo custo real (sem margem). Uso de até {formatarPreco(pagamento.limite_absorcao_whatsapp_teste ?? 5)} no mês é por nossa conta. A fatura abre no dia 1º com o uso do mês anterior e vence no dia 10, como as demais.</p>
               </>
             )}
