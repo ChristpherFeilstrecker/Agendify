@@ -9,7 +9,7 @@ import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../u
 import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConexao, custoWhatsappPeriodo, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { planoDe } from '../config/planos';
-import { buscarConfigPlataforma, competenciaDe, listarMesesAssinatura } from '../services/pagamentoService';
+import { buscarConfigPlataforma, competenciaDe, limiteAbsorcaoWhatsappTeste, listarMesesAssinatura } from '../services/pagamentoService';
 import { situacaoAssinatura } from '../services/assinaturaService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
@@ -816,6 +816,7 @@ router.get(
       whatsapp_detalhes: pagamento?.whatsapp_detalhes ?? {},
       pagamento,
       meses,
+      limite_absorcao_whatsapp_teste: await limiteAbsorcaoWhatsappTeste(),
       recebedor: {
         nome_recebedor: config.nome_recebedor,
         pix_qr_code_url: pixGerado?.qr_code_url ?? config.pix_qr_code_url,

@@ -102,6 +102,7 @@ export interface PagamentoInfo {
   } | null;
   mes_escolhido?: string;
   meses?: MesAssinatura[];
+  limite_absorcao_whatsapp_teste?: number;
   recebedor: {
     nome_recebedor: string | null;
     pix_qr_code_url: string | null;

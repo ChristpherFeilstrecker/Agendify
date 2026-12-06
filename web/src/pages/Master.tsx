@@ -87,6 +87,7 @@ interface ConfigPlataforma {
   pix_chave?: string | null;
   pix_nome_recebedor?: string | null;
   pix_cidade?: string | null;
+  limite_absorcao_whatsapp_teste?: number | string | null;
 }
 interface RelatorioWhatsapp {
   mes: string;
@@ -171,6 +172,7 @@ export default function Master() {
       pix_chave: cfg.pix_chave ?? '',
       pix_nome_recebedor: cfg.pix_nome_recebedor ?? '',
       pix_cidade: cfg.pix_cidade ?? '',
+      limite_absorcao_whatsapp_teste: cfg.limite_absorcao_whatsapp_teste ?? 5,
     });
   }, [token, filtroStatus, mesRelatorio]);
 
@@ -444,7 +446,7 @@ export default function Master() {
                   const primeiro = `${venc.getFullYear()}-${String(venc.getMonth() + 1).padStart(2, '0')}`;
                   return meses === 0
                     ? `Sem cortesia: a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')}, como todas as empresas.`
-                    : `Teste até ${formatarDataCurta(fimTeste.toISOString())} e a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')} (${formatarMesAno(primeiro)}), alinhada no calendário único. No teste o plano é grátis, mas o WhatsApp é cobrado todo mês (até R$ 5,00/mês é por sua conta).`;
+                    : `Teste até ${formatarDataCurta(fimTeste.toISOString())} e a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')} (${formatarMesAno(primeiro)}), alinhada no calendário único. No teste o plano é grátis, mas o WhatsApp é cobrado todo mês (até ${formatarPreco(Number(config.limite_absorcao_whatsapp_teste ?? 5))}/mês é por sua conta, ajustável em Configuração).`;
                 })()}
               </p>
               <label>Usuário master da empresa</label>
@@ -750,6 +752,7 @@ export default function Master() {
                     pix_chave: config.pix_chave || null,
                     pix_nome_recebedor: config.pix_nome_recebedor || null,
                     pix_cidade: config.pix_cidade || null,
+                    limite_absorcao_whatsapp_teste: Number(config.limite_absorcao_whatsapp_teste ?? 5),
                   }),
                 }, token);
               }, 'Configuração salva.');
@@ -769,6 +772,16 @@ export default function Master() {
             <input value={config.pix_nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, pix_nome_recebedor: e.target.value })} placeholder="Ex.: CHRISTOPHER FEILSTRECKER" />
             <label>Cidade do recebedor</label>
             <input value={config.pix_cidade ?? ''} onChange={(e) => setConfig({ ...config, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
+            <h3 style={{ marginTop: 24 }}>Cortesia (período de teste)</h3>
+            <label>WhatsApp absorvido por você no teste (R$/mês)</label>
+            <input
+              type="number"
+              min={0}
+              step="0.50"
+              value={config.limite_absorcao_whatsapp_teste ?? 5}
+              onChange={(e) => setConfig({ ...config, limite_absorcao_whatsapp_teste: e.target.value })}
+            />
+            <p className="muted">Durante a cortesia, o uso de WhatsApp até esse valor no mês é por sua conta. Passou disso, a empresa paga o uso integral do mês, na fatura do dia 1º com vencimento dia 10. Coloque 0 para cobrar qualquer uso desde o primeiro centavo.</p>
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem
               rotulo="Meu QR Code Pix geral"

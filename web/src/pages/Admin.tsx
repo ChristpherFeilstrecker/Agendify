@@ -540,7 +540,7 @@ export default function Admin() {
               <>
                 <p>Plano: <strong>{pagamento.plano_nome}</strong> (grátis na cortesia)</p>
                 <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}. A primeira mensalidade do plano vence em 10/{pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}.</p>
-                <p className="muted">Durante o teste, o plano é grátis, mas o uso de WhatsApp é cobrado todo mês pelo custo real (sem margem). Uso de até R$ 5,00 no mês é por nossa conta. A fatura abre no dia 1º com o uso do mês anterior e vence no dia 10, como as demais.</p>
+                <p className="muted">Durante o teste, o plano é grátis, mas o uso de WhatsApp é cobrado todo mês pelo custo real (sem margem). Uso de até {formatarPreco(pagamento.limite_absorcao_whatsapp_teste ?? 5)} no mês é por nossa conta. A fatura abre no dia 1º com o uso do mês anterior e vence no dia 10, como as demais.</p>
               </>
             )}
             {pagamento.pagamento && (pagamento.valor_total > 0 || pagamento.pagamento.status === 'confirmado' || pagamento.pagamento.status === 'aguardando_confirmacao') ? (

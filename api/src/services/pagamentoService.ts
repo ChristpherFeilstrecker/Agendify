@@ -12,6 +12,7 @@ export interface PlataformaConfig {
   pix_chave: string | null;
   pix_nome_recebedor: string | null;
   pix_cidade: string | null;
+  limite_absorcao_whatsapp_teste: number | null;
   atualizado_em: string;
 }
 
@@ -151,6 +152,17 @@ async function fechamentosPendentes(
  */
 export const LIMITE_ABSORCAO_WHATSAPP_TESTE = 5;
 
+/** Limite vigente: o que o dono configurou no master (padrão R$ 5). */
+export async function limiteAbsorcaoWhatsappTeste(): Promise<number> {
+  try {
+    const config = await buscarConfigPlataforma();
+    const valor = Number(config.limite_absorcao_whatsapp_teste);
+    return Number.isFinite(valor) && valor >= 0 ? valor : LIMITE_ABSORCAO_WHATSAPP_TESTE;
+  } catch {
+    return LIMITE_ABSORCAO_WHATSAPP_TESTE;
+  }
+}
+
 async function montarValores(
   empresa: Empresa,
   competencia: string,
@@ -165,7 +177,8 @@ async function montarValores(
   const valorPlano = emTeste ? 0 : planoDe(empresa.plano).precoMensal;
   const cobrados = await mesesWhatsappJaCobrados(empresa.id, competencia);
   const pendentes = await fechamentosPendentes(empresa, competencia, cobrados);
-  const absorvido = emTeste && pendentes.total <= LIMITE_ABSORCAO_WHATSAPP_TESTE;
+  const limiteAbsorcao = emTeste ? await limiteAbsorcaoWhatsappTeste() : 0;
+  const absorvido = emTeste && pendentes.total <= limiteAbsorcao;
   const valorWhatsapp = absorvido ? 0 : pendentes.total;
   return {
     valor_plano: valorPlano,
@@ -256,6 +269,7 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
   for (const p of (data ?? []) as PagamentoAssinatura[]) porCompetencia.set(p.competencia, p);
   const cobrados = await mesesWhatsappJaCobrados(empresa.id);
   const valorPlano = planoDe(empresa.plano).precoMensal;
+  const limiteAbsorcao = await limiteAbsorcaoWhatsappTeste();
   const meses: MesAssinatura[] = [];
   for (let mes = inicio; mes <= fim; mes = somarMesesStr(mes, 1)) {
     const competencia = `${mes}-01`;
@@ -278,7 +292,7 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
     for (const m of pendentes.meses) cobrados.add(m);
     const emTeste = mes < primeiroMesPagoLocal(empresa);
     const planoMes = emTeste ? 0 : valorPlano;
-    const whatsappMes = emTeste && pendentes.total <= LIMITE_ABSORCAO_WHATSAPP_TESTE ? 0 : pendentes.total;
+    const whatsappMes = emTeste && pendentes.total <= limiteAbsorcao ? 0 : pendentes.total;
     meses.push({
       competencia,
       mes,

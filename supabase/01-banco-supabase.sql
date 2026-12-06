@@ -430,3 +430,7 @@ alter table empresas
 -- 22) Bloqueio manual pelo master.
 alter table empresas
   add column if not exists bloqueio_manual boolean not null default false;
+
+-- 23) Limite de absorção de WhatsApp na cortesia (editável no master).
+alter table plataforma_config
+  add column if not exists limite_absorcao_whatsapp_teste numeric(10,2) not null default 5;

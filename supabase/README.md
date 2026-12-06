@@ -29,3 +29,5 @@ A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem d
 `10-cortesia-bloqueio.sql` adiciona os meses de cortesia e o primeiro mês pago de cada empresa. A mensalidade vence 7 dias após o início do mês cobrado; sem pagamento ou comprovante, o sistema bloqueia agenda e agendamentos (Pagamento e Suporte continuam acessíveis). Rode depois do 09.
 
 `11-bloqueio-manual.sql` adiciona o bloqueio manual de empresa pelo master. Rode depois do 10.
+
+`12-limite-whatsapp-teste.sql` adiciona o limite de absorção de WhatsApp na cortesia, editável no master. Rode depois do 11.
