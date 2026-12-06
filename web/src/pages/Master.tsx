@@ -22,6 +22,7 @@ interface EmpresaMaster {
   primeiro_mes_pago?: string;
   teste_ate?: string | null;
   vencimento?: string | null;
+  tolerancia_ate?: string | null;
   situacao?: string;
   bloqueada?: boolean;
   pagamento_id?: string | null;
@@ -420,12 +421,14 @@ export default function Master() {
               <p className="muted">
                 {(() => {
                   const meses = Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0));
-                  const d = new Date();
-                  d.setMonth(d.getMonth() + meses);
-                  const primeiro = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                  const fimTeste = new Date();
+                  fimTeste.setMonth(fimTeste.getMonth() + meses);
+                  const venc = new Date(fimTeste.getFullYear(), fimTeste.getMonth(), 10, 23, 59, 59);
+                  if (venc.getTime() <= fimTeste.getTime()) venc.setMonth(venc.getMonth() + 1);
+                  const primeiro = `${venc.getFullYear()}-${String(venc.getMonth() + 1).padStart(2, '0')}`;
                   return meses === 0
-                    ? 'Sem cortesia: a primeira mensalidade já é a deste mês, com 7 dias para pagar.'
-                    : `A empresa usa grátis até o fim do mês anterior e a primeira mensalidade é a de ${formatarMesAno(primeiro)}, com vencimento no dia 7.`;
+                    ? `Sem cortesia: a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')}, como todas as empresas.`
+                    : `Teste até ${formatarDataCurta(fimTeste.toISOString())} e a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')} (${formatarMesAno(primeiro)}), alinhada no calendário único.`;
                 })()}
               </p>
               <label>Usuário master da empresa</label>
@@ -495,7 +498,7 @@ export default function Master() {
                   <div className={e.bloqueada ? 'erro' : 'muted'}>
                     {ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao}
                     {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
-                    {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · venceu/vence em ${formatarDataCurta(e.vencimento)}` : ''}
+                    {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · venceu/vence em ${formatarDataCurta(e.vencimento)} · tolerância até ${e.tolerancia_ate ? formatarDataCurta(e.tolerancia_ate) : ''}` : ''}
                     {` · cortesia: ${e.teste_meses ?? 0} mês(es)`}
                   </div>
                   <div className="acoes" style={{ marginTop: 6 }}>
@@ -596,9 +599,11 @@ export default function Master() {
                         onClick={() =>
                           acao(async () => {
                             const agora = new Date();
-                            const mesAtual = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
+                            const venc = new Date(agora.getFullYear(), agora.getMonth(), 10, 23, 59, 59);
+                            if (venc.getTime() <= agora.getTime()) venc.setMonth(venc.getMonth() + 1);
+                            const mesAtual = `${venc.getFullYear()}-${String(venc.getMonth() + 1).padStart(2, '0')}`;
                             await api(`/api/master/empresas/${e.id}/cortesia`, { method: 'PUT', body: JSON.stringify({ primeiro_mes_pago: mesAtual }) }, token);
-                          }, `Cortesia de ${e.nome_exibicao} encerrada. A mensalidade deste mês já pode ser confirmada aqui.`)
+                          }, `Cortesia de ${e.nome_exibicao} encerrada. A mensalidade já pode ser confirmada aqui.`)
                         }
                       >
                         Encerrar cortesia

@@ -4,15 +4,51 @@ import { competenciaDe, obterOuCriarPagamento, type PagamentoAssinatura } from '
 /**
  * Cortesia (período de teste), vencimento e bloqueio.
  *
+ * Calendário único para todas as empresas: a mensalidade vence
+ * sempre no dia 10, com tolerância até o dia 17 e bloqueio a
+ * partir do dia 18. Assim o dono confere todos os pagamentos
+ * numa visita só por mês (perto do dia 10, e os atrasados
+ * perto do dia 17).
+ *
+ * A cortesia conta meses corridos do cadastro (ex.: fechou dia
+ * 20/12 com 1 mês -> teste até 20/01), e a primeira mensalidade
+ * é a do primeiro dia 10 depois do fim do teste (10/02 no
+ * exemplo: a empresa ganha os dias extras para alinhar no
+ * calendário). Sem cortesia, vale o mesmo: primeiro vencimento
+ * é o próximo dia 10 após o cadastro.
+ *
  * - teste: competência atual anterior ao primeiro mês pago;
  * - em_dia: mensalidade do mês confirmada;
  * - aguardando_confirmacao: comprovante enviado (não bloqueia);
- * - pendente: dentro do prazo (vencimento = 7 dias do início da
- *   cobrança; no primeiro mês sem cortesia, 7 dias do cadastro);
- * - bloqueada: passou do vencimento sem pagamento/comprovante.
+ * - pendente: mensalidade em aberto, dentro da tolerância;
+ * - bloqueada: passou do dia 17 sem pagamento/comprovante.
  *   Empresa bloqueada perde agenda e agendamentos novos, mas
  *   continua acessando Pagamento e Suporte para regularizar.
  */
+
+export const DIA_VENCIMENTO = 10;
+export const DIA_BLOQUEIO = 18; // bloqueia a partir do dia 18 (tolerância até o 17)
+
+/** Soma meses corridos a uma data (aniversário do dia). */
+export function somarMesesData(data: Date, meses: number): Date {
+  const d = new Date(data);
+  d.setMonth(d.getMonth() + meses);
+  return d;
+}
+
+/** Primeiro vencimento (dia 10) depois de uma data de referência. */
+export function primeiroVencimentoApos(referencia: Date): Date {
+  const candidato = new Date(referencia.getFullYear(), referencia.getMonth(), DIA_VENCIMENTO, 23, 59, 59);
+  if (candidato.getTime() > referencia.getTime()) return candidato;
+  return new Date(referencia.getFullYear(), referencia.getMonth() + 1, DIA_VENCIMENTO, 23, 59, 59);
+}
+
+/** Primeiro mês cobrado (YYYY-MM) a partir do cadastro + cortesia. */
+export function primeiroMesPagoCalculado(criadoEm: string | Date, testeMeses: number): string {
+  const fimTeste = somarMesesData(new Date(criadoEm), testeMeses);
+  const vencimento = primeiroVencimentoApos(fimTeste);
+  return `${vencimento.getFullYear()}-${String(vencimento.getMonth() + 1).padStart(2, '0')}`;
+}
 
 /** Soma meses a um YYYY-MM. */
 export function somarMeses(anoMes: string, meses: number): string {
@@ -21,10 +57,10 @@ export function somarMeses(anoMes: string, meses: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-/** Primeiro mês cobrado (YYYY-MM): o do cadastro + meses de cortesia. */
+/** Primeiro mês cobrado (YYYY-MM): gravado no cadastro ou calculado. */
 export function primeiroMesPagoDe(empresa: Empresa): string {
   if (empresa.primeiro_mes_pago) return empresa.primeiro_mes_pago;
-  return somarMeses(competenciaDe(new Date(empresa.criado_em)).slice(0, 7), empresa.teste_meses ?? 0);
+  return primeiroMesPagoCalculado(empresa.criado_em, empresa.teste_meses ?? 0);
 }
 
 export type SituacaoAssinatura = 'teste' | 'em_dia' | 'pendente' | 'aguardando_confirmacao' | 'bloqueada';
@@ -37,8 +73,10 @@ export interface AssinaturaInfo {
   /** Último dia da cortesia (YYYY-MM-DD), quando em teste. */
   teste_ate: string | null;
   competencia_atual: string;
-  /** Pague até esta data (YYYY-MM-DD) para não bloquear. */
+  /** Pague até esta data (YYYY-MM-DD): sempre o dia 10. */
   vencimento: string | null;
+  /** Último dia da tolerância (dia 17); bloqueia no dia 18. */
+  tolerancia_ate: string | null;
   pagamento: PagamentoAssinatura | null;
 }
 
@@ -52,30 +90,26 @@ export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): 
     competencia_atual: competencia,
   };
   if (mesAtual < primeiroMesPago) {
-    const [ano, mes] = primeiroMesPago.split('-').map(Number);
-    const ultimoDiaTeste = new Date(Date.UTC(ano, mes - 1, 0));
     return {
       ...base,
       situacao: 'teste',
       bloqueada: false,
-      teste_ate: ultimoDiaTeste.toISOString().slice(0, 10),
-      vencimento: null,
+      teste_ate: `${primeiroMesPago}-09`,
+      vencimento: `${primeiroMesPago}-${String(DIA_VENCIMENTO).padStart(2, '0')}`,
+      tolerancia_ate: null,
       pagamento: null,
     };
   }
   const pagamento = await obterOuCriarPagamento(empresa, competencia);
-  const inicioCobranca =
-    mesAtual === primeiroMesPago && (empresa.teste_meses ?? 0) === 0
-      ? new Date(empresa.criado_em)
-      : new Date(`${competencia}T00:00:00`);
-  const limite = new Date(inicioCobranca.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const vencimento = new Date(limite.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const vencimento = `${mesAtual}-${String(DIA_VENCIMENTO).padStart(2, '0')}`;
+  const toleranciaAte = `${mesAtual}-17`;
+  const limiteBloqueio = new Date(agora.getFullYear(), agora.getMonth(), DIA_BLOQUEIO, 0, 0, 0);
   if (pagamento.status === 'confirmado') {
-    return { ...base, situacao: 'em_dia', bloqueada: false, teste_ate: null, vencimento, pagamento };
+    return { ...base, situacao: 'em_dia', bloqueada: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
   }
   if (pagamento.status === 'aguardando_confirmacao') {
-    return { ...base, situacao: 'aguardando_confirmacao', bloqueada: false, teste_ate: null, vencimento, pagamento };
+    return { ...base, situacao: 'aguardando_confirmacao', bloqueada: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
   }
-  const bloqueada = agora.getTime() >= limite.getTime();
-  return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, teste_ate: null, vencimento, pagamento };
+  const bloqueada = agora.getTime() >= limiteBloqueio.getTime();
+  return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
 }

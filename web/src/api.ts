@@ -59,6 +59,7 @@ export interface PagamentoInfo {
   teste_ate?: string | null;
   primeiro_mes_pago?: string;
   vencimento?: string | null;
+  tolerancia_ate?: string | null;
   plano: string;
   plano_nome: string;
   valor_mensal: number;

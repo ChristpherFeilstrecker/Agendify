@@ -8,7 +8,7 @@ import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, notFound, unauthorized, unavailable } from '../utils/errors';
 import { normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConfigPlataforma, competenciaDe, criarNotificacao } from '../services/pagamentoService';
-import { primeiroMesPagoDe, situacaoAssinatura, somarMeses } from '../services/assinaturaService';
+import { primeiroMesPagoCalculado, primeiroMesPagoDe, situacaoAssinatura, somarMeses } from '../services/assinaturaService';
 import { fecharUsoWhatsapp } from '../services/whatsappService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
@@ -212,6 +212,7 @@ router.get(
         primeiro_mes_pago: assinatura.primeiro_mes_pago,
         teste_ate: assinatura.teste_ate,
         vencimento: assinatura.vencimento,
+        tolerancia_ate: assinatura.tolerancia_ate,
         situacao: assinatura.situacao,
         bloqueada: assinatura.bloqueada,
         pagamento_mes: assinatura.pagamento
@@ -262,7 +263,7 @@ router.post(
       whatsapp = normalizarWhatsapp(body.whatsapp_telefone);
       if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
     }
-    const primeiroMesPago = somarMeses(competenciaDe().slice(0, 7), body.teste_meses);
+    const primeiroMesPago = primeiroMesPagoCalculado(new Date(), body.teste_meses);
     const { data: empresa, error } = await db()
       .from('empresas')
       .insert({
@@ -332,11 +333,18 @@ router.put(
     if (error) throw error;
     if (!empresa) throw notFound('Empresa não encontrada');
     const emp = empresa as Empresa;
-    const novoPrimeiroMes = body.primeiro_mes_pago ?? somarMeses(primeiroMesPagoDe(emp), body.meses_adicionais ?? 0);
-    const mesCadastro = competenciaDe(new Date(emp.criado_em)).slice(0, 7);
-    const [anoNovo, mesNovo] = novoPrimeiroMes.split('-').map(Number);
-    const [anoCad, mesCad] = mesCadastro.split('-').map(Number);
-    const novoTesteMeses = Math.max(0, (anoNovo - anoCad) * 12 + (mesNovo - mesCad));
+    let novoPrimeiroMes: string;
+    let novoTesteMeses: number;
+    if (body.primeiro_mes_pago) {
+      novoPrimeiroMes = body.primeiro_mes_pago;
+      const mesCadastro = competenciaDe(new Date(emp.criado_em)).slice(0, 7);
+      const [anoNovo, mesNovo] = novoPrimeiroMes.split('-').map(Number);
+      const [anoCad, mesCad] = mesCadastro.split('-').map(Number);
+      novoTesteMeses = Math.max(0, (anoNovo - anoCad) * 12 + (mesNovo - mesCad));
+    } else {
+      novoTesteMeses = Math.max(0, (emp.teste_meses ?? 0) + (body.meses_adicionais ?? 0));
+      novoPrimeiroMes = primeiroMesPagoCalculado(emp.criado_em, novoTesteMeses);
+    }
     const { data, error: updateError } = await db()
       .from('empresas')
       .update({ teste_meses: novoTesteMeses, primeiro_mes_pago: novoPrimeiroMes })

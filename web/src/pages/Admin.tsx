@@ -8,7 +8,7 @@ import CampoImagem from '../components/CampoImagem';
 interface Sessao {
   token: string;
   usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
-  assinatura?: { situacao: string; bloqueada: boolean; vencimento: string | null; teste_ate: string | null; primeiro_mes_pago: string };
+  assinatura?: { situacao: string; bloqueada: boolean; vencimento: string | null; tolerancia_ate?: string | null; teste_ate: string | null; primeiro_mes_pago: string };
 }
 interface AgendaItem {
   id: string;
@@ -79,7 +79,7 @@ export default function Admin() {
   const token = sessao?.token;
   const master = sessao?.usuario.papel === 'master';
   const assinatura = pagamento
-    ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), vencimento: pagamento.vencimento ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
+    ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), vencimento: pagamento.vencimento ?? null, tolerancia_ate: pagamento.tolerancia_ate ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
     : sessao?.assinatura;
   const bloqueada = Boolean(assinatura?.bloqueada);
   const formatarDataCurta = (iso: string) => {
@@ -220,7 +220,7 @@ export default function Admin() {
       </div>
       {assinatura?.situacao === 'pendente' && (
         <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
-          <strong>Você tem pendências financeiras.</strong> Pague a fatura{assinatura.vencimento ? ` até ${formatarDataCurta(assinatura.vencimento)}` : ''} para não travar o seu serviço.{' '}
+          <strong>Você tem pendências financeiras.</strong> A mensalidade vence{assinatura.vencimento ? ` em ${formatarDataCurta(assinatura.vencimento)}` : ' no dia 10'}{assinatura.tolerancia_ate ? `, com tolerância até ${formatarDataCurta(assinatura.tolerancia_ate)}` : ''}. Pague para não travar o seu serviço.{' '}
           <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
         </div>
       )}
@@ -231,7 +231,7 @@ export default function Admin() {
       )}
       {assinatura?.situacao === 'teste' && (
         <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
-          Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}. A primeira mensalidade vence no início do mês seguinte, com 7 dias para pagar.
+          Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}. A primeira mensalidade vence no dia 10 do mês seguinte ao fim do teste, com tolerância até o dia 17.
         </div>
       )}
       <div className="abas">
@@ -521,7 +521,7 @@ export default function Admin() {
               <>
                 <p>Plano: <strong>{pagamento.plano_nome}</strong></p>
                 <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}. Não há nada para pagar agora.</p>
-                <p>A primeira mensalidade é a de {pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}, com vencimento no dia 7 daquele mês. Se o pagamento não for feito em 7 dias, o serviço é bloqueado até regularizar.</p>
+                <p>A primeira mensalidade vence em 10/{pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}, com tolerância até o dia 17. Sem pagamento ou comprovante até lá, o serviço é bloqueado no dia 18.</p>
                 <p className="muted">O valor será o plano ({formatarPreco(pagamento.valor_mensal)}) mais o uso de WhatsApp do mês anterior, sem margem.</p>
               </>
             ) : (
