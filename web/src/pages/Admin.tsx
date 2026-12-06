@@ -254,14 +254,42 @@ export default function Admin() {
     );
   }
 
+  const abasVisiveis = (bloqueada
+    ? (['pagamento', 'perfil', 'suporte'] as Aba[])
+    : master
+      ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
+      : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[]));
+  const ICONES_ABA: Record<Aba, React.ReactNode> = {
+    agenda: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>),
+    profissionais: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>),
+    servicos: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" /></svg>),
+    financeiro: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18" /><path d="M7 15l4-6 4 3 5-7" /></svg>),
+    whatsapp: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>),
+    site: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>),
+    pagamento: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>),
+    perfil: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>),
+    suporte: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>),
+  };
+
   return (
-    <div className="container">
-      <div className="linha" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
-        <div>
-          <h1 style={{ margin: 0 }}>Admin</h1>
-          <p className="muted">{sessao.usuario.nome_usuario} ({sessao.usuario.papel})</p>
+    <div className="container admin-container">
+      <header className="master-topo" style={{ background: `linear-gradient(135deg, ${perfil.cor_primaria || '#7C3AED'}, ${perfil.cor_secundaria || '#6D28D9'})` }}>
+        <div className="master-topo-info">
+          {perfil.imagem_url ? (
+            <img className="admin-logo" src={perfil.imagem_url} alt="" />
+          ) : (
+            <span className="master-logo" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+            </span>
+          )}
+          <div>
+            <h1>Admin</h1>
+            <p>{sessao.usuario.nome_usuario} ({sessao.usuario.papel})</p>
+          </div>
         </div>
-        <div style={{ flex: '1 1 260px', display: 'flex', justifyContent: 'center' }}>
+        <button className="master-sair" onClick={sair}>Sair</button>
+      </header>
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', maxWidth: 560 }}>
           {assinaturaPronta && assinatura?.situacao === 'pendente' && (
             <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
@@ -296,21 +324,25 @@ export default function Admin() {
             </div>
           )}
         </div>
-        </div>
-        <button className="btn btn-secundario" onClick={sair}>Sair</button>
       </div>
-      <div className="abas">
-        {(bloqueada
-          ? (['pagamento', 'perfil', 'suporte'] as Aba[])
-          : master
-            ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
-            : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[])
-        ).map((a) => (
+      <div className="abas abas-principal">
+        {abasVisiveis.map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
+      <nav className="master-nav-inferior admin-nav-inferior" aria-label="Navegação do admin">
+        {abasVisiveis.map((a) => (
+          <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
+            <span className="master-nav-icone">
+              {ICONES_ABA[a]}
+              {a === 'pagamento' && assinatura?.situacao === 'pendente' && <span className="master-nav-badge">!</span>}
+            </span>
+            <span>{{ agenda: 'Agenda', profissionais: 'Equipe', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+          </button>
+        ))}
+      </nav>
       {notificacoes.filter((n) => !n.lida).slice(0, 1).map((n) => (
         <div className="modal-fundo" key={n.id}>
           <div className="modal">

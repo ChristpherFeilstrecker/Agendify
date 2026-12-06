@@ -168,3 +168,24 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .master-nav-badge { position: absolute; top: -6px; right: -10px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 6px; }
   .master-topo h1 { font-size: 21px; }
 }
+
+/* Modelo A no admin e no agendamento */
+.card { border-radius: 20px; box-shadow: 0 4px 18px rgba(31, 41, 55, .07); border-color: #f0edf7; }
+.btn { border-radius: 999px; }
+.opcao { border-radius: 16px; }
+.horario { padding: 12px 18px; font-size: 15px; }
+.topo { background: linear-gradient(135deg, var(--cor-primaria), var(--cor-secundaria, #6D28D9)); color: #fff; border-radius: 20px; padding: 20px; box-shadow: 0 8px 24px rgba(31, 41, 55, .18); }
+.topo .muted { color: rgba(255,255,255,.88); }
+.topo img { border: 2px solid rgba(255,255,255,.5); }
+.topo h1 { font-size: 26px; }
+.admin-logo { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; border: 2px solid rgba(255,255,255,.5); flex-shrink: 0; }
+.admin-container .abas { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.admin-container .abas::-webkit-scrollbar { display: none; }
+.admin-container .abas button { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 768px) {
+  .admin-container { padding-bottom: 110px; }
+  .admin-container .abas-principal { display: none; }
+  .admin-nav-inferior { overflow-x: auto; scrollbar-width: none; }
+  .admin-nav-inferior::-webkit-scrollbar { display: none; }
+  .admin-nav-inferior button { flex: 0 0 auto; min-width: 68px; }
+}

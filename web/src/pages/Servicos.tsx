@@ -49,7 +49,7 @@ export default function Servicos() {
   }
 
   return (
-    <div className="container">
+    <div className="container" style={{ '--cor-primaria': empresa?.cor_primaria || '#7C3AED', '--cor-secundaria': empresa?.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
       <div className="topo">
         {empresa?.imagem_url && <img src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
         <div>
