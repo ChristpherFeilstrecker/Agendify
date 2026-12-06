@@ -145,6 +145,7 @@ export default function Master() {
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
   const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
   const [linksCopiados, setLinksCopiados] = useState('');
+  const [empresaLinks, setEmpresaLinks] = useState<Empresa | null>(null);
   const [buscaEmpresa, setBuscaEmpresa] = useState('');
   const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
   const [emailEsqueci, setEmailEsqueci] = useState('');
@@ -343,7 +344,65 @@ export default function Master() {
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
             <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
-            {erro && <p className="erro">{erro}</p>}
+            {empresaLinks && (
+        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
+          <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+            <h2>Links de acesso</h2>
+            <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
+            <div className="links-empresa">
+              {([
+                ['agendamento', 'Agendamento (para as clientes)', `${window.location.origin}/${empresaLinks.slug}`],
+                ['admin', 'Admin (painel da empresa)', `${window.location.origin}/admin/${empresaLinks.slug}`],
+                ...(empresaLinks.site_adicional_ativo ? [['site', 'Site do salão', `${window.location.origin}/${empresaLinks.slug}/site`] as const] : []),
+              ] as const).map(([chave, rotulo, url]) => (
+                <div key={chave}>
+                  <strong>{rotulo}</strong>
+                  <div className="link-linha">
+                    <span><a href={url} target="_blank" rel="noreferrer">{url}</a></span>
+                    <button
+                      className="btn btn-secundario btn-copiar"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(url).then(() => {
+                          const id = `${empresaLinks.id}:${chave}`;
+                          setLinksCopiados(id);
+                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                        });
+                      }}
+                    >
+                      {linksCopiados === `${empresaLinks.id}:${chave}` ? 'Copiado!' : 'Copiar'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="acoes" style={{ marginTop: 14 }}>
+              <button
+                className="btn"
+                onClick={() => {
+                  const texto = [
+                    `Olá! Seu PlinWeb está pronto.`,
+                    ``,
+                    `Link de agendamento (para suas clientes):`,
+                    `${window.location.origin}/${empresaLinks.slug}`,
+                    ``,
+                    `Link do painel (admin):`,
+                    `${window.location.origin}/admin/${empresaLinks.slug}`,
+                  ].join('\n');
+                  void navigator.clipboard.writeText(texto).then(() => {
+                    const id = `${empresaLinks.id}:mensagem`;
+                    setLinksCopiados(id);
+                    setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                  });
+                }}
+              >
+                {linksCopiados === `${empresaLinks.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
+              </button>
+              <button className="btn btn-secundario" onClick={() => setEmpresaLinks(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {erro && <p className="erro">{erro}</p>}
             <button className="btn" type="submit">Entrar</button>
           </form>
           {!mostrarEsqueci ? (
@@ -408,6 +467,64 @@ export default function Master() {
           </button>
         ))}
       </nav>
+      {empresaLinks && (
+        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
+          <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+            <h2>Links de acesso</h2>
+            <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
+            <div className="links-empresa">
+              {([
+                ['agendamento', 'Agendamento (para as clientes)', `${window.location.origin}/${empresaLinks.slug}`],
+                ['admin', 'Admin (painel da empresa)', `${window.location.origin}/admin/${empresaLinks.slug}`],
+                ...(empresaLinks.site_adicional_ativo ? [['site', 'Site do salão', `${window.location.origin}/${empresaLinks.slug}/site`] as const] : []),
+              ] as const).map(([chave, rotulo, url]) => (
+                <div key={chave}>
+                  <strong>{rotulo}</strong>
+                  <div className="link-linha">
+                    <span><a href={url} target="_blank" rel="noreferrer">{url}</a></span>
+                    <button
+                      className="btn btn-secundario btn-copiar"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(url).then(() => {
+                          const id = `${empresaLinks.id}:${chave}`;
+                          setLinksCopiados(id);
+                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                        });
+                      }}
+                    >
+                      {linksCopiados === `${empresaLinks.id}:${chave}` ? 'Copiado!' : 'Copiar'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="acoes" style={{ marginTop: 14 }}>
+              <button
+                className="btn"
+                onClick={() => {
+                  const texto = [
+                    `Olá! Seu PlinWeb está pronto.`,
+                    ``,
+                    `Link de agendamento (para suas clientes):`,
+                    `${window.location.origin}/${empresaLinks.slug}`,
+                    ``,
+                    `Link do painel (admin):`,
+                    `${window.location.origin}/admin/${empresaLinks.slug}`,
+                  ].join('\n');
+                  void navigator.clipboard.writeText(texto).then(() => {
+                    const id = `${empresaLinks.id}:mensagem`;
+                    setLinksCopiados(id);
+                    setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                  });
+                }}
+              >
+                {linksCopiados === `${empresaLinks.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
+              </button>
+              <button className="btn btn-secundario" onClick={() => setEmpresaLinks(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
+      )}
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
 
@@ -511,48 +628,9 @@ export default function Master() {
                     Plano {e.plano_nome} ({formatarPreco(e.plano_preco)}/mês) · WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
                     {e.master ? ` · Master: ${e.master.nome_usuario} (${e.master.email})` : ''}
                   </div>
-                  <div className="muted links-empresa">
-                    {([
-                      ['agendamento', 'Agendamento', `${window.location.origin}/${e.slug}`],
-                      ['admin', 'Admin', `${window.location.origin}/admin/${e.slug}`],
-                      ...(e.site_adicional_ativo ? [['site', 'Site', `${window.location.origin}/${e.slug}/site`] as const] : []),
-                    ] as const).map(([chave, rotulo, url]) => (
-                      <div className="link-linha" key={chave}>
-                        <span>{rotulo}: <a href={url} target="_blank" rel="noreferrer">{url}</a></span>
-                        <button
-                          className="btn btn-secundario btn-copiar"
-                          onClick={() => {
-                            void navigator.clipboard.writeText(url).then(() => {
-                              const id = `${e.id}:${chave}`;
-                              setLinksCopiados(id);
-                              setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
-                            });
-                          }}
-                        >
-                          {linksCopiados === `${e.id}:${chave}` ? 'Copiado!' : 'Copiar'}
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      className="btn btn-secundario btn-copiar"
-                      onClick={() => {
-                        const texto = [
-                          `Olá! Seu PlinWeb está pronto.`,
-                          ``,
-                          `Link de agendamento (para suas clientes):`,
-                          `${window.location.origin}/${e.slug}`,
-                          ``,
-                          `Link do painel (admin):`,
-                          `${window.location.origin}/admin/${e.slug}`,
-                        ].join('\n');
-                        void navigator.clipboard.writeText(texto).then(() => {
-                          const id = `${e.id}:mensagem`;
-                          setLinksCopiados(id);
-                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
-                        });
-                      }}
-                    >
-                      {linksCopiados === `${e.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
+                  <div className="acoes" style={{ margin: '6px 0' }}>
+                    <button className="btn btn-secundario btn-copiar" onClick={() => setEmpresaLinks(e)}>
+                      Links de acesso
                     </button>
                   </div>
                   <div className={e.bloqueada ? 'erro' : 'muted'}>
