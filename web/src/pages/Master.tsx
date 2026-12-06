@@ -633,7 +633,7 @@ export default function Master() {
                       )}
                     </span>
                     <button className="btn btn-secundario btn-copiar" onClick={() => setEmpresaLinks(e)}>
-                      Links de acesso
+                      Links
                     </button>
                   </div>
                   <div className="muted">
