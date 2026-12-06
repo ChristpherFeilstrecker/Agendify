@@ -658,6 +658,7 @@ export default function Master() {
                     >
                       {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
                     </button>
+                    <span style={{ alignSelf: 'center', fontWeight: 600 }}>Mês cortesia:</span>
                     <button
                       className="btn btn-secundario"
                       onClick={() =>
@@ -667,7 +668,7 @@ export default function Master() {
                         )
                       }
                     >
-                      +1 mês de cortesia
+                      +1
                     </button>
                     <button
                       className="btn btn-secundario"
@@ -678,7 +679,7 @@ export default function Master() {
                         )
                       }
                     >
-                      −1 mês
+                      -1
                     </button>
                   </div>
                 </div>
