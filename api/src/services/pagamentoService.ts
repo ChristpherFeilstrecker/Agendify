@@ -1,6 +1,6 @@
 import { planoDe } from '../config/planos';
 import { db, type Empresa } from './empresaService';
-import { fecharUsoWhatsapp, type FechamentoWhatsapp } from './whatsappService';
+import { fecharUsoWhatsapp } from './whatsappService';
 
 export interface PlataformaConfig {
   id: number;
@@ -67,14 +67,90 @@ function arredondarCentavos(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
 
+/** Soma meses a um YYYY-MM. */
+export function somarMesesStr(mes: string, quantidade: number): string {
+  const [ano, m] = mes.split('-').map(Number);
+  const d = new Date(Date.UTC(ano, m - 1 + quantidade, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Primeiro mês cobrado (YYYY-MM) a partir dos campos da empresa. */
+function primeiroMesPagoLocal(empresa: Empresa): string {
+  if (empresa.primeiro_mes_pago) return empresa.primeiro_mes_pago;
+  return somarMesesStr(competenciaDe(new Date(empresa.criado_em)).slice(0, 7), empresa.teste_meses ?? 0);
+}
+
+/** Meses de fechamento de WhatsApp já cobrados em pagamentos travados. */
+async function mesesWhatsappJaCobrados(empresaId: string, excetoCompetencia?: string): Promise<Set<string>> {
+  const { data, error } = await db()
+    .from('pagamentos_assinatura')
+    .select('competencia, whatsapp_detalhes')
+    .eq('empresa_id', empresaId)
+    .in('status', ['aguardando_confirmacao', 'confirmado']);
+  if (error) throw error;
+  const cobrados = new Set<string>();
+  for (const p of (data ?? []) as Array<{ competencia: string; whatsapp_detalhes: Record<string, unknown> }>) {
+    if (excetoCompetencia && p.competencia === excetoCompetencia) continue;
+    const meses = p.whatsapp_detalhes?.meses_cobrados;
+    if (Array.isArray(meses)) for (const m of meses) if (typeof m === 'string') cobrados.add(m);
+    const legado = p.whatsapp_detalhes?.mes_referencia;
+    if (typeof legado === 'string') cobrados.add(legado);
+  }
+  return cobrados;
+}
+
+/**
+ * Fechamentos de WhatsApp ainda não cobrados que entram na
+ * mensalidade da competência: meses já encerrados, anteriores
+ * à competência, que nenhum pagamento confirmado/aguardando
+ * incluiu. É o que permite pagar adiantado: o mês futuro entra
+ * só com o plano e o WhatsApp dos meses seguintes é cobrado na
+ * primeira mensalidade em aberto depois que eles fecham.
+ */
+async function fechamentosPendentes(
+  empresa: Empresa,
+  competencia: string,
+  cobrados: Set<string>,
+): Promise<{ meses: string[]; total: number; mensagensPagas: number; detalhes: Record<string, number> }> {
+  const mesCompetencia = competencia.slice(0, 7);
+  const inicio = competenciaDe(new Date(empresa.criado_em)).slice(0, 7);
+  const ultimoFechado = mesAnteriorDe(competenciaDe());
+  const fim = mesAnteriorDe(competencia) < ultimoFechado ? mesAnteriorDe(competencia) : ultimoFechado;
+  const meses: string[] = [];
+  const detalhes: Record<string, number> = {};
+  let total = 0;
+  let mensagensPagas = 0;
+  if (fim >= inicio && mesCompetencia > inicio) {
+    for (let mes = inicio; mes <= fim; mes = somarMesesStr(mes, 1)) {
+      if (cobrados.has(mes)) continue;
+      try {
+        const fechamento = await fecharUsoWhatsapp(empresa.id, mes);
+        meses.push(mes);
+        detalhes[mes] = arredondarCentavos(fechamento.custo_total);
+        total += fechamento.custo_total;
+        mensagensPagas += fechamento.total_pagas;
+      } catch {
+        // Fechamento indisponível: entra no próximo mês em aberto.
+      }
+    }
+  }
+  return { meses, total: arredondarCentavos(total), mensagensPagas, detalhes };
+}
+
 /**
  * Monta os valores da mensalidade: plano + repasse do WhatsApp
- * do mês anterior. Quem paga a Meta é a plataforma; a empresa
- * reembolsa o custo real (só mensagens entregues), sem margem.
- * Se o fechamento ainda não estiver disponível (script 05 não
- * rodado), o repasse entra como 0 e fica marcado como pendente
- * nos detalhes, sem travar a cobrança do plano.
+ * dos fechamentos ainda não cobrados (normalmente só o mês
+ * anterior). A fatura do mês só existe a partir do dia 1º,
+ * quando o fechamento do mês anterior está completo — não há
+ * pagamento adiantado.
+ *
+ * Na cortesia o plano é R$ 0, mas o WhatsApp é cobrado todo
+ * mês (quem paga a Meta é a plataforma). Uso de até R$ 5 no
+ * mês é absorvido pela plataforma durante o teste; acima
+ * disso, cobra o uso integral do mês.
  */
+export const LIMITE_ABSORCAO_WHATSAPP_TESTE = 5;
+
 async function montarValores(
   empresa: Empresa,
   competencia: string,
@@ -85,23 +161,24 @@ async function montarValores(
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string;
 }> {
-  const valorPlano = planoDe(empresa.plano).precoMensal;
-  const mesReferencia = mesAnteriorDe(competencia);
-  let fechamento: FechamentoWhatsapp | null = null;
-  try {
-    fechamento = await fecharUsoWhatsapp(empresa.id, mesReferencia);
-  } catch {
-    fechamento = null;
-  }
-  const valorWhatsapp = fechamento ? arredondarCentavos(fechamento.custo_total) : 0;
-  const { itens: _itens, ...resumo } = fechamento ?? {};
+  const emTeste = competencia.slice(0, 7) < primeiroMesPagoLocal(empresa);
+  const valorPlano = emTeste ? 0 : planoDe(empresa.plano).precoMensal;
+  const cobrados = await mesesWhatsappJaCobrados(empresa.id, competencia);
+  const pendentes = await fechamentosPendentes(empresa, competencia, cobrados);
+  const absorvido = emTeste && pendentes.total <= LIMITE_ABSORCAO_WHATSAPP_TESTE;
+  const valorWhatsapp = absorvido ? 0 : pendentes.total;
   return {
     valor_plano: valorPlano,
     valor_whatsapp: valorWhatsapp,
     valor: arredondarCentavos(valorPlano + valorWhatsapp),
-    whatsapp_detalhes: fechamento
-      ? { ...resumo, mes_referencia: mesReferencia, mensagens_pagas: fechamento.total_pagas }
-      : { mes_referencia: mesReferencia, fechamento_pendente: true },
+    whatsapp_detalhes: {
+      meses_cobrados: pendentes.meses,
+      fechamentos: pendentes.detalhes,
+      mes_referencia: pendentes.meses[pendentes.meses.length - 1] ?? null,
+      mensagens_pagas: pendentes.mensagensPagas,
+      ...(absorvido && pendentes.total > 0 ? { absorvido_teste: pendentes.total } : {}),
+      ...(emTeste ? { cortesia: true } : {}),
+    },
     fechado_em: new Date().toISOString(),
   };
 }
@@ -147,5 +224,73 @@ export async function obterOuCriarPagamento(empresa: Empresa, competencia = comp
 export async function criarNotificacao(empresaId: string, tipo: string, titulo: string, mensagem: string): Promise<void> {
   const { error } = await db().from('notificacoes').insert({ empresa_id: empresaId, tipo, titulo, mensagem });
   if (error) throw error;
+}
+
+export interface MesAssinatura {
+  competencia: string;
+  mes: string;
+  status: 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado' | 'a_vencer';
+  valor: number;
+  valor_plano: number;
+  valor_whatsapp: number;
+  pago_em: string | null;
+  observacao: string | null;
+  adiantado: boolean;
+}
+
+/**
+ * Histórico de meses da assinatura (para a empresa ver o que
+ * já pagou e o que está em aberto, incluindo os meses de
+ * cortesia com cobrança de WhatsApp). Sem meses futuros:
+ * não há pagamento adiantado, a fatura abre no dia 1º.
+ */
+export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssinatura[]> {
+  const mesAtual = competenciaDe().slice(0, 7);
+  const mesCadastro = competenciaDe(new Date(empresa.criado_em)).slice(0, 7);
+  const inicioHistorico = somarMesesStr(mesAtual, -11);
+  const inicio = mesCadastro > inicioHistorico ? mesCadastro : inicioHistorico;
+  const fim = mesAtual;
+  const { data, error } = await db().from('pagamentos_assinatura').select('*').eq('empresa_id', empresa.id);
+  if (error) throw error;
+  const porCompetencia = new Map<string, PagamentoAssinatura>();
+  for (const p of (data ?? []) as PagamentoAssinatura[]) porCompetencia.set(p.competencia, p);
+  const cobrados = await mesesWhatsappJaCobrados(empresa.id);
+  const valorPlano = planoDe(empresa.plano).precoMensal;
+  const meses: MesAssinatura[] = [];
+  for (let mes = inicio; mes <= fim; mes = somarMesesStr(mes, 1)) {
+    const competencia = `${mes}-01`;
+    const existente = porCompetencia.get(competencia);
+    if (existente && (existente.status === 'confirmado' || existente.status === 'aguardando_confirmacao')) {
+      meses.push({
+        competencia,
+        mes,
+        status: existente.status,
+        valor: Number(existente.valor),
+        valor_plano: Number(existente.valor_plano ?? valorPlano),
+        valor_whatsapp: Number(existente.valor_whatsapp ?? 0),
+        pago_em: existente.pago_em,
+        observacao: existente.observacao,
+        adiantado: mes > mesAtual,
+      });
+      continue;
+    }
+    const pendentes = await fechamentosPendentes(empresa, competencia, cobrados);
+    for (const m of pendentes.meses) cobrados.add(m);
+    const emTeste = mes < primeiroMesPagoLocal(empresa);
+    const planoMes = emTeste ? 0 : valorPlano;
+    const whatsappMes = emTeste && pendentes.total <= LIMITE_ABSORCAO_WHATSAPP_TESTE ? 0 : pendentes.total;
+    meses.push({
+      competencia,
+      mes,
+      status: existente?.status === 'recusado' ? 'recusado' : 'aguardando_pagamento',
+      valor: arredondarCentavos(planoMes + whatsappMes),
+      valor_plano: planoMes,
+      valor_whatsapp: whatsappMes,
+      pago_em: existente?.pago_em ?? null,
+      observacao: existente?.observacao ?? null,
+      adiantado: false,
+    });
+  }
+  return meses;
 }
 

@@ -17,7 +17,7 @@ interface EmpresaMaster {
   plano_preco: number;
   whatsapp_telefone: string | null;
   master?: { nome_usuario: string; email: string } | null;
-  pagamento_mes: { status: string; valor: number; competencia: string };
+  pagamento_mes: { id: string; status: string; valor: number; competencia: string };
   teste_meses?: number;
   primeiro_mes_pago?: string;
   teste_ate?: string | null;
@@ -444,7 +444,7 @@ export default function Master() {
                   const primeiro = `${venc.getFullYear()}-${String(venc.getMonth() + 1).padStart(2, '0')}`;
                   return meses === 0
                     ? `Sem cortesia: a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')}, como todas as empresas.`
-                    : `Teste até ${formatarDataCurta(fimTeste.toISOString())} e a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')} (${formatarMesAno(primeiro)}), alinhada no calendário único.`;
+                    : `Teste até ${formatarDataCurta(fimTeste.toISOString())} e a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')} (${formatarMesAno(primeiro)}), alinhada no calendário único. No teste o plano é grátis, mas o WhatsApp é cobrado todo mês (até R$ 5,00/mês é por sua conta).`;
                 })()}
               </p>
               <label>Usuário master da empresa</label>
@@ -609,7 +609,23 @@ export default function Master() {
                   {e.situacao === 'em_dia' && <span className="ok">✓ Pago</span>}
                   {e.situacao === 'teste' && (
                     <>
-                      <span className="muted">Em cortesia, nada a confirmar</span>
+                      {e.pagamento_mes && Number(e.pagamento_mes.valor) > 0 && e.pagamento_mes.status !== 'confirmado' ? (
+                        <>
+                          <span className="muted">WhatsApp do teste: {formatarPreco(Number(e.pagamento_mes.valor))}</span>
+                          <button
+                            className="btn"
+                            onClick={() =>
+                              acao(async () => {
+                                await api(`/api/master/pagamentos/${e.pagamento_mes!.id}/confirmar`, { method: 'POST' }, token);
+                              }, `WhatsApp de ${e.nome_exibicao} confirmado.`)
+                            }
+                          >
+                            Confirmar pagamento
+                          </button>
+                        </>
+                      ) : (
+                        <span className="muted">Em cortesia, nada a confirmar</span>
+                      )}
                       <button
                         className="btn btn-secundario"
                         onClick={() =>

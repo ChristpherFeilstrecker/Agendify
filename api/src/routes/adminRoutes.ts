@@ -9,7 +9,7 @@ import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../u
 import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConexao, custoWhatsappPeriodo, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { planoDe } from '../config/planos';
-import { buscarConfigPlataforma, competenciaDe } from '../services/pagamentoService';
+import { buscarConfigPlataforma, competenciaDe, listarMesesAssinatura } from '../services/pagamentoService';
 import { situacaoAssinatura } from '../services/assinaturaService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
@@ -780,12 +780,16 @@ router.get(
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const assinatura = await situacaoAssinatura(empresa);
+    // Sem pagamento adiantado: a fatura é sempre a do mês
+    // atual, que abre no dia 1º com o fechamento do mês
+    // anterior. O histórico mostra os meses já pagos.
     const pagamento = assinatura.pagamento;
+    const meses = await listarMesesAssinatura(empresa);
     const config = await buscarConfigPlataforma();
     const plano = planoDe(empresa.plano);
     // Com a chave Pix do recebedor cadastrada, o QR da mensalidade
     // já sai com o valor exato do mês (plano + WhatsApp).
-    const pixGerado = config.pix_chave && pagamento
+    const pixGerado = config.pix_chave && pagamento && Number(pagamento.valor) > 0
       ? await gerarPixComValor({
           chave: config.pix_chave,
           nomeRecebedor: config.pix_nome_recebedor || config.nome_recebedor || 'AGENDIFY',
@@ -811,6 +815,7 @@ router.get(
       valor_total: pagamento?.valor ?? plano.precoMensal,
       whatsapp_detalhes: pagamento?.whatsapp_detalhes ?? {},
       pagamento,
+      meses,
       recebedor: {
         nome_recebedor: config.nome_recebedor,
         pix_qr_code_url: pixGerado?.qr_code_url ?? config.pix_qr_code_url,
@@ -880,14 +885,16 @@ router.post(
     if (!req.file) throw badRequest('Envie o arquivo do comprovante no campo "comprovante"');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const assinatura = await situacaoAssinatura(empresa);
-    if (!assinatura.pagamento) throw badRequest('Empresa em período de teste: ainda não há mensalidade para pagar');
-    if (assinatura.pagamento.status === 'aguardando_confirmacao') {
+    const pagamento = assinatura.pagamento;
+    if (!pagamento || Number(pagamento.valor) <= 0) {
+      throw badRequest('Não há fatura em aberto neste mês.');
+    }
+    if (pagamento.status === 'aguardando_confirmacao') {
       throw badRequest('Você já enviou um comprovante e ele está aguardando conferência. Aguarde a análise; se houver algum problema, a gente te avisa por aqui.');
     }
-    if (assinatura.pagamento.status === 'confirmado') {
+    if (pagamento.status === 'confirmado') {
       throw badRequest('A mensalidade deste mês já está confirmada. Não é necessário enviar outro comprovante.');
     }
-    const pagamento = assinatura.pagamento;
     const ext = (req.file.originalname.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
     const caminho = `${empresa.id}/${pagamento.competencia}/${Date.now()}.${ext}`;
     const { error: upError } = await db().storage.from('comprovantes').upload(caminho, req.file.buffer, {

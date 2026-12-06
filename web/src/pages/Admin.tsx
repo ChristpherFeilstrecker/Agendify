@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
+
+function formatarMesAno(anoMes: string): string {
+  const [ano, mes] = anoMes.split('-');
+  const nomes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  return `${nomes[Number(mes) - 1] ?? mes}/${ano}`;
+}
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
 import CampoImagem from '../components/CampoImagem';
@@ -529,16 +535,17 @@ export default function Admin() {
         <div className="card">
           <h2>Pagamento da mensalidade</h2>
           {pagamento ? (
-            pagamento.situacao === 'teste' ? (
-              <>
-                <p>Plano: <strong>{pagamento.plano_nome}</strong></p>
-                <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}. Não há nada para pagar agora.</p>
-                <p>A primeira mensalidade vence em 10/{pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}, com tolerância até o dia 17. Sem pagamento ou comprovante até lá, o serviço é bloqueado no dia 18.</p>
-                <p className="muted">O valor será o plano ({formatarPreco(pagamento.valor_mensal)}) mais o uso de WhatsApp do mês anterior, sem margem.</p>
-              </>
-            ) : (
             <>
-              <p>Plano: <strong>{pagamento.plano_nome}</strong>{pagamento.vencimento ? ` · pague até ${formatarDataCurta(pagamento.vencimento)}` : ''}</p>
+            {pagamento.situacao === 'teste' && (
+              <>
+                <p>Plano: <strong>{pagamento.plano_nome}</strong> (grátis na cortesia)</p>
+                <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}. A primeira mensalidade do plano vence em 10/{pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}.</p>
+                <p className="muted">Durante o teste, o plano é grátis, mas o uso de WhatsApp é cobrado todo mês pelo custo real (sem margem). Uso de até R$ 5,00 no mês é por nossa conta. A fatura abre no dia 1º com o uso do mês anterior e vence no dia 10, como as demais.</p>
+              </>
+            )}
+            {pagamento.pagamento && (pagamento.valor_total > 0 || pagamento.pagamento.status === 'confirmado' || pagamento.pagamento.status === 'aguardando_confirmacao') ? (
+            <>
+              <p>Plano: <strong>{pagamento.plano_nome}</strong>{pagamento.situacao !== 'teste' && pagamento.vencimento ? ` · pague até ${formatarDataCurta(pagamento.vencimento)}` : ''}{pagamento.situacao === 'teste' ? ' · fatura de WhatsApp do teste' : ''}</p>
               <table>
                 <tbody>
                   <tr><td>Plano {pagamento.plano_nome}</td><td><strong>{formatarPreco(pagamento.valor_plano ?? pagamento.pagamento?.valor_plano ?? pagamento.valor_mensal)}</strong></td></tr>
@@ -601,7 +608,29 @@ export default function Admin() {
               </>
               )}
             </>
-            )
+            ) : pagamento.situacao !== 'teste' ? (
+              <p className="muted">Carregando fatura…</p>
+            ) : (
+              <p className="ok">Nenhuma fatura de WhatsApp em aberto neste mês.</p>
+            )}
+            {(pagamento.meses?.length ?? 0) > 0 && (
+              <>
+                <h3 style={{ marginTop: 24 }}>Histórico de mensalidades</h3>
+                {pagamento.meses!.map((m) => (
+                  <div key={m.competencia} className="linha">
+                    <div>
+                      <strong>{formatarMesAno(m.mes)}</strong>
+                      <div className="muted">
+                        {m.status === 'confirmado' ? '✓ Pago' : m.status === 'aguardando_confirmacao' ? 'Aguardando conferência' : m.status === 'recusado' ? `Recusado${m.observacao ? `: ${m.observacao}` : ''}` : m.valor > 0 ? 'Em aberto' : 'Sem cobrança'}
+                        {m.pago_em ? ` · comprovante em ${formatarDataHora(m.pago_em)}` : ''}
+                      </div>
+                    </div>
+                    <div>{formatarPreco(m.valor)}</div>
+                  </div>
+                ))}
+              </>
+            )}
+            </>
           ) : (
             <p className="muted">Carregando pagamento…</p>
           )}

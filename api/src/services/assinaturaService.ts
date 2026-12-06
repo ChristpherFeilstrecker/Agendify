@@ -98,15 +98,34 @@ async function calcularSituacao(empresa: Empresa, agora: Date): Promise<Assinatu
     competencia_atual: competencia,
   };
   if (mesAtual < primeiroMesPago) {
+    // Na cortesia o plano é grátis, mas o WhatsApp é cobrado
+    // todo mês (acima de R$ 5; até isso a plataforma absorve).
+    // Fatura de WhatsApp do teste em aberto segue o mesmo
+    // calendário: vence dia 10, tolerância até 17, bloqueia 18.
+    const pagamento = await obterOuCriarPagamento(empresa, competencia);
+    const vencimento = `${mesAtual}-${String(DIA_VENCIMENTO).padStart(2, '0')}`;
+    const limiteBloqueio = new Date(agora.getFullYear(), agora.getMonth(), DIA_BLOQUEIO, 0, 0, 0);
+    let bloqueada = false;
+    let toleranciaAte = `${mesAtual}-17`;
+    if (Number(pagamento.valor) > 0 && pagamento.status !== 'confirmado') {
+      if (pagamento.status === 'aguardando_confirmacao') {
+        const enviadoEm = pagamento.pago_em ? new Date(pagamento.pago_em).getTime() : agora.getTime();
+        const limiteConfirmacao = Math.max(limiteBloqueio.getTime(), enviadoEm + 7 * 24 * 60 * 60 * 1000);
+        bloqueada = agora.getTime() >= limiteConfirmacao;
+        toleranciaAte = new Date(limiteConfirmacao - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      } else {
+        bloqueada = agora.getTime() >= limiteBloqueio.getTime();
+      }
+    }
     return {
       ...base,
       situacao: 'teste',
-      bloqueada: false,
+      bloqueada,
       bloqueio_manual: false,
       teste_ate: `${primeiroMesPago}-09`,
       vencimento: `${primeiroMesPago}-${String(DIA_VENCIMENTO).padStart(2, '0')}`,
-      tolerancia_ate: null,
-      pagamento: null,
+      tolerancia_ate: toleranciaAte,
+      pagamento,
     };
   }
   const pagamento = await obterOuCriarPagamento(empresa, competencia);

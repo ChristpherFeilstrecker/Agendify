@@ -52,6 +52,18 @@ export interface WhatsappInfo {
 
 export type StatusPagamento = 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado';
 
+export interface MesAssinatura {
+  competencia: string;
+  mes: string;
+  status: 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado' | 'a_vencer';
+  valor: number;
+  valor_plano: number;
+  valor_whatsapp: number;
+  pago_em: string | null;
+  observacao: string | null;
+  adiantado: boolean;
+}
+
 export interface PagamentoInfo {
   situacao?: 'teste' | 'em_dia' | 'pendente' | 'aguardando_confirmacao' | 'bloqueada';
   bloqueada?: boolean;
@@ -88,6 +100,8 @@ export interface PagamentoInfo {
     confirmado_em: string | null;
     observacao: string | null;
   } | null;
+  mes_escolhido?: string;
+  meses?: MesAssinatura[];
   recebedor: {
     nome_recebedor: string | null;
     pix_qr_code_url: string | null;
