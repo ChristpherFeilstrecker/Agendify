@@ -53,6 +53,21 @@ export default function LoginEmpresa() {
         </div>
       </div>
       <div className="card">
+        {empresa.bloqueada ? (
+          <>
+            <h2>Agendamento temporariamente indisponível</h2>
+            <p>O agendamento online do {empresa.nome_exibicao} está pausado no momento. Fale com o salão pelo WhatsApp para marcar seu horário.</p>
+            {empresa.whatsapp_telefone && (
+              <p>
+                <a className="btn" href={`https://wa.me/${empresa.whatsapp_telefone}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+              </p>
+            )}
+            <p className="muted" style={{ marginTop: 16 }}>
+              Já agendou antes? <Link to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
+            </p>
+          </>
+        ) : (
+          <>
         <h2>Entrar</h2>
         <p className="muted">Só nome e telefone, sem senha. Na primeira vez a gente cria seu cadastro automaticamente.</p>
         <form onSubmit={entrar}>
@@ -66,6 +81,8 @@ export default function LoginEmpresa() {
         <p className="muted" style={{ marginTop: 16 }}>
           Já agendou antes? <Link to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
         </p>
+          </>
+        )}
       </div>
     </div>
   );

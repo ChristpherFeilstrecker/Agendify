@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { env } from '../config/env';
 import { WHATSAPP_CUSTOS } from '../config/planos';
-import { db } from '../services/empresaService';
+import { db, type Empresa } from '../services/empresaService';
 import { processarCliqueBotao, registrarMensagemCliente } from '../services/whatsappService';
 
 const router = Router();
@@ -138,12 +138,18 @@ router.post('/webhook', async (req, res) => {
             ? new Date(conversa.ultima_resposta_automatica_em).getTime()
             : 0;
           if (Date.now() - ultima < 60 * 60_000) continue;
+          // Empresa bloqueada: responde que o agendamento está
+          // temporariamente indisponível, sem enviar o link.
+          const { situacaoAssinatura } = await import('../services/assinaturaService');
+          const assinatura = await situacaoAssinatura(empresa as Empresa);
           await db().from('whatsapp_mensagens').insert({
             empresa_id: empresa.id,
             telefone_destino: telefone,
             tipo: 'link_agendamento',
             template_nome: null,
-            parametros: { link: `${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`, empresa: empresa.nome_exibicao },
+            parametros: assinatura.bloqueada
+              ? { texto: `Olá! O agendamento online do ${empresa.nome_exibicao} está temporariamente indisponível. Chame a gente por aqui que te atendemos.`, empresa: empresa.nome_exibicao }
+              : { link: `${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`, empresa: empresa.nome_exibicao },
             categoria: 'servico',
             custo_estimado: 0,
             agendado_para: new Date().toISOString(),

@@ -9,6 +9,7 @@ export interface Empresa {
   cor_secundaria: string | null;
   plano: string;
   whatsapp_telefone?: string | null;
+  bloqueada?: boolean;
   lembrete_1_dia_ativo?: boolean;
   lembrete_manha_ativo?: boolean;
 }
@@ -52,6 +53,12 @@ export interface WhatsappInfo {
 export type StatusPagamento = 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado';
 
 export interface PagamentoInfo {
+  situacao?: 'teste' | 'em_dia' | 'pendente' | 'aguardando_confirmacao' | 'bloqueada';
+  bloqueada?: boolean;
+  teste_meses?: number;
+  teste_ate?: string | null;
+  primeiro_mes_pago?: string;
+  vencimento?: string | null;
   plano: string;
   plano_nome: string;
   valor_mensal: number;
@@ -78,7 +85,7 @@ export interface PagamentoInfo {
     pago_em: string | null;
     confirmado_em: string | null;
     observacao: string | null;
-  };
+  } | null;
   recebedor: {
     nome_recebedor: string | null;
     pix_qr_code_url: string | null;

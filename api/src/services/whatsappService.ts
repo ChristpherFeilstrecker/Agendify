@@ -83,6 +83,7 @@ function montarTextoServico(tipo: string, p: Record<string, string>): string {
     return p.texto ?? 'Obrigado!';
   }
   if (tipo === 'link_agendamento') {
+    if (p.texto) return p.texto;
     return `Oi! Para agendar seu horário, é só acessar: ${p.link ?? ''}`;
   }
   if (tipo === 'confirmacao') {
@@ -414,6 +415,15 @@ export async function enviarTemplateMetaCloud(
  * marca enviada/falhou. Chamado pelo admin (ou por um cron depois).
  */
 export async function processarFilaEmpresa(empresaId: string): Promise<{ enviadas: number; falhas: number }> {
+  // Empresa bloqueada por pendência: cancela confirmações e
+  // lembretes pendentes; só sai o aviso de indisponibilidade.
+  let bloqueada = false;
+  const { data: empresaRow } = await db().from('empresas').select('*').eq('id', empresaId).maybeSingle();
+  if (empresaRow) {
+    const { situacaoAssinatura } = await import('./assinaturaService');
+    const assinatura = await situacaoAssinatura(empresaRow as Empresa);
+    bloqueada = assinatura.bloqueada;
+  }
   const conexao = await buscarConexao(empresaId);
   if (!conexao || conexao.provedor !== 'meta_cloud' || conexao.status !== 'conectado') {
     throw unavailable('WhatsApp da empresa não está conectado na API oficial');
@@ -434,6 +444,10 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
       const destino = String(msg.telefone_destino);
       const parametros = (msg.parametros ?? {}) as Record<string, string>;
       const tipo = String(msg.tipo);
+      if (bloqueada && !(tipo === 'link_agendamento' && parametros.texto)) {
+        await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('id', msg.id);
+        continue;
+      }
       const botoes = botoesParaMensagem(tipo, msg.agendamento_id ? String(msg.agendamento_id) : null);
       // Dentro da janela de 24h: texto livre/interativo (serviço,
       // grátis até 1.000/mês). Fora dela: template de utilidade

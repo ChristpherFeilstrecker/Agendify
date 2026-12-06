@@ -9,7 +9,8 @@ import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../u
 import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConexao, custoWhatsappPeriodo, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { planoDe } from '../config/planos';
-import { buscarConfigPlataforma, competenciaDe, obterOuCriarPagamento } from '../services/pagamentoService';
+import { buscarConfigPlataforma, competenciaDe } from '../services/pagamentoService';
+import { situacaoAssinatura } from '../services/assinaturaService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
 import { uploadImagemPublica } from '../services/storageService';
@@ -42,6 +43,7 @@ router.post(
       pode_ver_outros_profissionais: usuario.pode_ver_outros_profissionais,
       pode_ver_financeiro: usuario.pode_ver_financeiro,
     });
+    const assinatura = await situacaoAssinatura(empresa);
     res.json({
       token,
       usuario: {
@@ -53,6 +55,13 @@ router.post(
         pode_ver_financeiro: usuario.pode_ver_financeiro,
       },
       empresa: { id: empresa.id, slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, plano: empresa.plano },
+      assinatura: {
+        situacao: assinatura.situacao,
+        bloqueada: assinatura.bloqueada,
+        vencimento: assinatura.vencimento,
+        teste_ate: assinatura.teste_ate,
+        primeiro_mes_pago: assinatura.primeiro_mes_pago,
+      },
     });
   }),
 );
@@ -768,12 +777,13 @@ router.get(
   requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const pagamento = await obterOuCriarPagamento(empresa);
+    const assinatura = await situacaoAssinatura(empresa);
+    const pagamento = assinatura.pagamento;
     const config = await buscarConfigPlataforma();
     const plano = planoDe(empresa.plano);
     // Com a chave Pix do recebedor cadastrada, o QR da mensalidade
     // já sai com o valor exato do mês (plano + WhatsApp).
-    const pixGerado = config.pix_chave
+    const pixGerado = config.pix_chave && pagamento
       ? await gerarPixComValor({
           chave: config.pix_chave,
           nomeRecebedor: config.pix_nome_recebedor || config.nome_recebedor || 'AGENDIFY',
@@ -783,13 +793,19 @@ router.get(
         })
       : null;
     res.json({
+      situacao: assinatura.situacao,
+      bloqueada: assinatura.bloqueada,
+      teste_meses: assinatura.teste_meses,
+      teste_ate: assinatura.teste_ate,
+      primeiro_mes_pago: assinatura.primeiro_mes_pago,
+      vencimento: assinatura.vencimento,
       plano: empresa.plano,
       plano_nome: plano.nome,
       valor_mensal: plano.precoMensal,
-      valor_plano: pagamento.valor_plano ?? plano.precoMensal,
-      valor_whatsapp: pagamento.valor_whatsapp ?? 0,
-      valor_total: pagamento.valor,
-      whatsapp_detalhes: pagamento.whatsapp_detalhes ?? {},
+      valor_plano: pagamento?.valor_plano ?? plano.precoMensal,
+      valor_whatsapp: pagamento?.valor_whatsapp ?? 0,
+      valor_total: pagamento?.valor ?? plano.precoMensal,
+      whatsapp_detalhes: pagamento?.whatsapp_detalhes ?? {},
       pagamento,
       recebedor: {
         nome_recebedor: config.nome_recebedor,
@@ -859,7 +875,9 @@ router.post(
   asyncHandler(async (req, res) => {
     if (!req.file) throw badRequest('Envie o arquivo do comprovante no campo "comprovante"');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const pagamento = await obterOuCriarPagamento(empresa);
+    const assinatura = await situacaoAssinatura(empresa);
+    if (!assinatura.pagamento) throw badRequest('Empresa em período de teste: ainda não há mensalidade para pagar');
+    const pagamento = assinatura.pagamento;
     const ext = (req.file.originalname.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
     const caminho = `${empresa.id}/${pagamento.competencia}/${Date.now()}.${ext}`;
     const { error: upError } = await db().storage.from('comprovantes').upload(caminho, req.file.buffer, {

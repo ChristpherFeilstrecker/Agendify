@@ -2,12 +2,13 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
-import { db } from '../services/empresaService';
+import { db, type Empresa } from '../services/empresaService';
 import { assinarTokenPlataforma, authPlataforma } from '../middleware/authPlataforma';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, notFound, unauthorized, unavailable } from '../utils/errors';
 import { normalizarWhatsapp } from '../utils/phoneDates';
 import { buscarConfigPlataforma, competenciaDe, criarNotificacao } from '../services/pagamentoService';
+import { primeiroMesPagoDe, situacaoAssinatura, somarMeses } from '../services/assinaturaService';
 import { fecharUsoWhatsapp } from '../services/whatsappService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
@@ -186,29 +187,39 @@ router.get(
     const competencia = competenciaDe();
     const { data: empresas, error } = await db()
       .from('empresas')
-      .select('id, slug, nome_exibicao, plano, whatsapp_telefone, criado_em')
+      .select('*')
       .order('nome_exibicao');
     if (error) throw error;
-    const { data: pagamentos, error: pError } = await db()
-      .from('pagamentos_assinatura')
-      .select('empresa_id, status, valor, competencia')
-      .eq('competencia', competencia);
-    if (pError) throw pError;
-    const porEmpresa = new Map((pagamentos ?? []).map((p) => [p.empresa_id, p]));
     const { data: masters } = await db()
       .from('usuarios_admin')
       .select('empresa_id, nome_usuario, email')
       .eq('papel', 'master');
     const masterPorEmpresa = new Map((masters ?? []).map((m) => [m.empresa_id, m]));
-    res.json(
-      (empresas ?? []).map((e) => ({
-        ...e,
+    const lista = [];
+    for (const e of empresas ?? []) {
+      const assinatura = await situacaoAssinatura(e as Empresa);
+      lista.push({
+        id: e.id,
+        slug: e.slug,
+        nome_exibicao: e.nome_exibicao,
+        plano: e.plano,
+        whatsapp_telefone: e.whatsapp_telefone,
+        criado_em: e.criado_em,
         plano_nome: planoDe(e.plano).nome,
         plano_preco: planoDe(e.plano).precoMensal,
         master: masterPorEmpresa.get(e.id) ?? null,
-        pagamento_mes: porEmpresa.get(e.id) ?? { status: 'aguardando_pagamento', valor: planoDe(e.plano).precoMensal, competencia },
-      })),
-    );
+        teste_meses: assinatura.teste_meses,
+        primeiro_mes_pago: assinatura.primeiro_mes_pago,
+        teste_ate: assinatura.teste_ate,
+        vencimento: assinatura.vencimento,
+        situacao: assinatura.situacao,
+        bloqueada: assinatura.bloqueada,
+        pagamento_mes: assinatura.pagamento
+          ? { status: assinatura.pagamento.status, valor: assinatura.pagamento.valor, competencia }
+          : { status: 'teste', valor: 0, competencia },
+      });
+    }
+    res.json(lista);
   }),
 );
 
@@ -234,6 +245,7 @@ router.post(
         slug: z.string().trim().optional(),
         plano: z.enum(['basico', 'intermediario', 'completo']),
         whatsapp_telefone: z.string().trim().nullable().optional(),
+        teste_meses: z.number().int().min(0).max(12).default(1),
         master: z.object({
           nome_usuario: z.string().trim().min(2, 'Informe o usuário do master'),
           email: z.string().email('E-mail do master inválido'),
@@ -249,6 +261,7 @@ router.post(
       whatsapp = normalizarWhatsapp(body.whatsapp_telefone);
       if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
     }
+    const primeiroMesPago = somarMeses(competenciaDe().slice(0, 7), body.teste_meses);
     const { data: empresa, error } = await db()
       .from('empresas')
       .insert({
@@ -256,10 +269,12 @@ router.post(
         nome_exibicao: body.nome_exibicao,
         plano: body.plano,
         whatsapp_telefone: whatsapp,
+        teste_meses: body.teste_meses,
+        primeiro_mes_pago: primeiroMesPago,
         cor_primaria: '#7C3AED',
         cor_secundaria: '#EC4899',
       })
-      .select('id, slug, nome_exibicao, plano, whatsapp_telefone, criado_em')
+      .select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em')
       .single();
     if (error) throw error;
     const senha_hash = await bcrypt.hash(body.master.senha, 10);
@@ -298,6 +313,37 @@ router.put(
     if (error) throw error;
     if (!data) throw notFound('Empresa não encontrada');
     res.json({ ...data, plano_nome: planoDe(data.plano).nome, plano_preco: planoDe(data.plano).precoMensal });
+  }),
+);
+
+/* Ajustar a cortesia: soma (ou tira) meses do período de teste. */
+router.put(
+  '/empresas/:id/cortesia',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ meses_adicionais: z.number().int().min(-12).max(12) }).parse(req.body);
+    const { data: empresa, error } = await db().from('empresas').select('*').eq('id', String(req.params.id)).maybeSingle();
+    if (error) throw error;
+    if (!empresa) throw notFound('Empresa não encontrada');
+    const emp = empresa as Empresa;
+    const novoPrimeiroMes = somarMeses(primeiroMesPagoDe(emp), body.meses_adicionais);
+    const novoTesteMeses = Math.max(0, (emp.teste_meses ?? 0) + body.meses_adicionais);
+    const { data, error: updateError } = await db()
+      .from('empresas')
+      .update({ teste_meses: novoTesteMeses, primeiro_mes_pago: novoPrimeiroMes })
+      .eq('id', emp.id)
+      .select('*')
+      .single();
+    if (updateError) throw updateError;
+    const assinatura = await situacaoAssinatura(data as Empresa);
+    res.json({
+      id: emp.id,
+      teste_meses: assinatura.teste_meses,
+      primeiro_mes_pago: assinatura.primeiro_mes_pago,
+      teste_ate: assinatura.teste_ate,
+      situacao: assinatura.situacao,
+      bloqueada: assinatura.bloqueada,
+      vencimento: assinatura.vencimento,
+    });
   }),
 );
 

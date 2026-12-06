@@ -421,3 +421,8 @@ alter table plataforma_config
 alter table agendamentos
   add column if not exists pago boolean not null default false,
   add column if not exists pago_em timestamptz;
+
+-- 21) Cortesia (teste) e bloqueio por pendência.
+alter table empresas
+  add column if not exists teste_meses integer not null default 0,
+  add column if not exists primeiro_mes_pago text;

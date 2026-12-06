@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { buscarEmpresaPorSlug } from '../services/empresaService';
+import { situacaoAssinatura } from '../services/assinaturaService';
 import { forbidden, unauthorized } from '../utils/errors';
 
 export interface AdminToken {
@@ -42,6 +43,17 @@ export async function authAdmin(req: Request, _res: Response, next: NextFunction
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
     if (empresa.id !== payload.empresa_id) throw forbidden('Token não pertence a esta empresa');
     req.admin = payload;
+    // Empresa bloqueada por pendência: só pagamento, suporte,
+    // perfil e troca de senha funcionam, para ela regularizar.
+    const assinatura = await situacaoAssinatura(empresa);
+    if (assinatura.bloqueada) {
+      const liberado = /\/(pagamento|empresa|suporte|minha-senha|notificacoes)(\/|$)/.test(req.path);
+      if (!liberado) {
+        throw forbidden(
+          'Serviço bloqueado por pendência financeira. Acesse a aba Pagamento para regularizar e liberar o acesso.',
+        );
+      }
+    }
     next();
   } catch (err) {
     next(err);

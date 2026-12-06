@@ -25,3 +25,5 @@ A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem d
 `08-redefinir-senha.sql` cria a tabela dos pedidos de "esqueci minha senha" (master geral e admin da empresa). Rode depois do 07. O envio do e-mail usa o Resend: configure `RESEND_API_KEY` e `EMAIL_FROM` no servidor; sem a chave, o link aparece no log do servidor (modo de teste).
 
 `09-pix-valor-exato.sql` adiciona a chave Pix da empresa e da plataforma (o sistema gera o QR com o valor exato de cada agendamento ou da soma de vários) e a marcação de agendamento pago. Rode depois do 08.
+
+`10-cortesia-bloqueio.sql` adiciona os meses de cortesia e o primeiro mês pago de cada empresa. A mensalidade vence 7 dias após o início do mês cobrado; sem pagamento ou comprovante, o sistema bloqueia agenda e agendamentos (Pagamento e Suporte continuam acessíveis). Rode depois do 09.

@@ -7,6 +7,7 @@ import { badRequest, notFound } from '../utils/errors';
 import { adicionarMinutos, somenteDigitos, telefoneValido } from '../utils/phoneDates';
 import { enfileirarMensagensAgendamento } from '../services/whatsappService';
 import { gerarPixComValor } from '../services/pixService';
+import { situacaoAssinatura } from '../services/assinaturaService';
 
 const router = Router();
 
@@ -14,7 +15,8 @@ router.get(
   '/empresas/:slug',
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
-    res.json(empresaPublica(empresa));
+    const assinatura = await situacaoAssinatura(empresa);
+    res.json({ ...empresaPublica(empresa), bloqueada: assinatura.bloqueada });
   }),
 );
 
@@ -27,6 +29,10 @@ router.post(
     const digitos = somenteDigitos(telefone);
     if (!telefoneValido(digitos)) throw badRequest('Telefone inválido; use DDD + número');
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const assinatura = await situacaoAssinatura(empresa);
+    if (assinatura.bloqueada) {
+      throw badRequest('O agendamento online desta empresa está temporariamente indisponível. Fale com o salão pelo WhatsApp.');
+    }
     const supabase = db();
 
     const { data: existente, error } = await supabase
@@ -134,6 +140,10 @@ router.post(
     if (Number.isNaN(inicio.getTime())) throw badRequest('data_hora_inicio inválida');
     if (inicio <= new Date()) throw badRequest('Horário no passado');
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const assinatura = await situacaoAssinatura(empresa);
+    if (assinatura.bloqueada) {
+      throw badRequest('O agendamento online desta empresa está temporariamente indisponível. Fale com o salão pelo WhatsApp.');
+    }
     const supabase = db();
 
     const [{ data: cliente }, { data: profissional }, { data: servico }, { data: vinculo }] = await Promise.all([

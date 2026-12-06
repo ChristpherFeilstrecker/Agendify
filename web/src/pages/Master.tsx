@@ -18,6 +18,31 @@ interface EmpresaMaster {
   whatsapp_telefone: string | null;
   master?: { nome_usuario: string; email: string } | null;
   pagamento_mes: { status: string; valor: number; competencia: string };
+  teste_meses?: number;
+  primeiro_mes_pago?: string;
+  teste_ate?: string | null;
+  vencimento?: string | null;
+  situacao?: string;
+  bloqueada?: boolean;
+}
+
+const ROTULO_SITUACAO: Record<string, string> = {
+  teste: 'Em teste (cortesia)',
+  em_dia: 'Em dia',
+  pendente: 'Pendente',
+  aguardando_confirmacao: 'Aguardando confirmação',
+  bloqueada: 'Bloqueada',
+};
+
+function formatarMesAno(anoMes: string): string {
+  const [ano, mes] = anoMes.split('-').map(Number);
+  const nomes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  return `${nomes[mes - 1]}/${ano}`;
+}
+
+function formatarDataCurta(iso: string): string {
+  const [ano, mes, dia] = iso.slice(0, 10).split('-');
+  return `${dia}/${mes}/${ano}`;
 }
 
 const PLANOS_OPCOES = [
@@ -103,6 +128,7 @@ export default function Master() {
     slugEditado: false,
     plano: 'basico',
     whatsapp_telefone: '',
+    teste_meses: '1',
     master_usuario: '',
     master_email: '',
     master_senha: '',
@@ -186,6 +212,7 @@ export default function Master() {
             slug: novaEmpresa.slug || undefined,
             plano: novaEmpresa.plano,
             whatsapp_telefone: novaEmpresa.whatsapp_telefone || null,
+            teste_meses: Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0)),
             master: {
               nome_usuario: novaEmpresa.master_usuario,
               email: novaEmpresa.master_email,
@@ -197,7 +224,7 @@ export default function Master() {
       );
       setEmpresaCriada(r.empresa);
       setSubAbaEmpresas('consulta');
-      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', whatsapp_telefone: '', master_usuario: '', master_email: '', master_senha: '' });
+      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '' });
       await carregar();
     } catch (err) {
       setErro((err as Error).message);
@@ -302,6 +329,25 @@ export default function Master() {
               </select>
               <label>WhatsApp da empresa (opcional, DDD + número)</label>
               <input value={novaEmpresa.whatsapp_telefone} onChange={(e) => setNovaEmpresa((n) => ({ ...n, whatsapp_telefone: e.target.value }))} placeholder="(51) 99999-9999" />
+              <label>Meses de cortesia (período de teste grátis)</label>
+              <input
+                type="number"
+                min={0}
+                max={12}
+                value={novaEmpresa.teste_meses}
+                onChange={(e) => setNovaEmpresa((n) => ({ ...n, teste_meses: e.target.value }))}
+              />
+              <p className="muted">
+                {(() => {
+                  const meses = Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0));
+                  const d = new Date();
+                  d.setMonth(d.getMonth() + meses);
+                  const primeiro = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                  return meses === 0
+                    ? 'Sem cortesia: a primeira mensalidade já é a deste mês, com 7 dias para pagar.'
+                    : `A empresa usa grátis até o fim do mês anterior e a primeira mensalidade é a de ${formatarMesAno(primeiro)}, com vencimento no dia 7.`;
+                })()}
+              </p>
               <label>Usuário master da empresa</label>
               <input value={novaEmpresa.master_usuario} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_usuario: e.target.value }))} placeholder="Ex.: maria" required />
               <label>E-mail do master (pra recuperar a senha)</label>
@@ -342,6 +388,36 @@ export default function Master() {
                   </div>
                   <div className="muted">
                     Cliente: {window.location.origin}/{e.slug} · Admin: {window.location.origin}/admin/{e.slug}
+                  </div>
+                  <div className={e.bloqueada ? 'erro' : 'muted'}>
+                    {ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao}
+                    {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
+                    {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · venceu/vence em ${formatarDataCurta(e.vencimento)}` : ''}
+                    {` · cortesia: ${e.teste_meses ?? 0} mês(es)`}
+                  </div>
+                  <div className="acoes" style={{ marginTop: 6 }}>
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() =>
+                        void acao(
+                          () => api(`/api/master/empresas/${e.id}/cortesia`, { method: 'PUT', body: JSON.stringify({ meses_adicionais: 1 }) }, token).then(() => undefined),
+                          `Cortesia de ${e.nome_exibicao} estendida em 1 mês.`,
+                        )
+                      }
+                    >
+                      +1 mês de cortesia
+                    </button>
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() =>
+                        void acao(
+                          () => api(`/api/master/empresas/${e.id}/cortesia`, { method: 'PUT', body: JSON.stringify({ meses_adicionais: -1 }) }, token).then(() => undefined),
+                          `Cortesia de ${e.nome_exibicao} reduzida em 1 mês.`,
+                        )
+                      }
+                    >
+                      −1 mês
+                    </button>
                   </div>
                 </div>
                 <div>

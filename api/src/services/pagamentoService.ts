@@ -148,3 +148,4 @@ export async function criarNotificacao(empresaId: string, tipo: string, titulo: 
   const { error } = await db().from('notificacoes').insert({ empresa_id: empresaId, tipo, titulo, mensagem });
   if (error) throw error;
 }
+

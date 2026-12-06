@@ -8,6 +8,7 @@ import CampoImagem from '../components/CampoImagem';
 interface Sessao {
   token: string;
   usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
+  assinatura?: { situacao: string; bloqueada: boolean; vencimento: string | null; teste_ate: string | null; primeiro_mes_pago: string };
 }
 interface AgendaItem {
   id: string;
@@ -77,6 +78,14 @@ export default function Admin() {
 
   const token = sessao?.token;
   const master = sessao?.usuario.papel === 'master';
+  const assinatura = pagamento
+    ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), vencimento: pagamento.vencimento ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
+    : sessao?.assinatura;
+  const bloqueada = Boolean(assinatura?.bloqueada);
+  const formatarDataCurta = (iso: string) => {
+    const [ano, mes, dia] = iso.slice(0, 10).split('-');
+    return `${dia}/${mes}/${ano}`;
+  };
 
   const carregarBase = useCallback(async () => {
     if (!token) return;
@@ -113,6 +122,10 @@ export default function Admin() {
       setPagamento(pag);
     }
   }, [slug, token, sessao?.usuario.papel]);
+
+  useEffect(() => {
+    if (bloqueada && !['pagamento', 'perfil', 'suporte'].includes(aba)) setAba('pagamento');
+  }, [bloqueada, aba]);
 
   useEffect(() => {
     if (!token) return;
@@ -205,10 +218,28 @@ export default function Admin() {
         </div>
         <button className="btn btn-secundario" onClick={sair}>Sair</button>
       </div>
+      {assinatura?.situacao === 'pendente' && (
+        <div className="card" style={{ borderColor: '#F59E0B', background: '#FFFBEB' }}>
+          <strong>Você tem pendências financeiras.</strong> Pague a fatura{assinatura.vencimento ? ` até ${formatarDataCurta(assinatura.vencimento)}` : ''} para não travar o seu serviço.{' '}
+          <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
+        </div>
+      )}
+      {bloqueada && (
+        <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
+          <strong>Serviço bloqueado por pendência financeira.</strong> A agenda e os novos agendamentos estão travados. Pague a fatura na aba Pagamento e envie o comprovante para liberar o acesso.
+        </div>
+      )}
+      {assinatura?.situacao === 'teste' && (
+        <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
+          Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}. A primeira mensalidade vence no início do mês seguinte, com 7 dias para pagar.
+        </div>
+      )}
       <div className="abas">
-        {(master
-          ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'pagamento', 'perfil', 'suporte'] as Aba[])
-          : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[])
+        {(bloqueada
+          ? (['pagamento', 'perfil', 'suporte'] as Aba[])
+          : master
+            ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'pagamento', 'perfil', 'suporte'] as Aba[])
+            : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[])
         ).map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
             {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
@@ -486,23 +517,31 @@ export default function Admin() {
         <div className="card">
           <h2>Pagamento da mensalidade</h2>
           {pagamento ? (
+            pagamento.situacao === 'teste' ? (
+              <>
+                <p>Plano: <strong>{pagamento.plano_nome}</strong></p>
+                <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}. Não há nada para pagar agora.</p>
+                <p>A primeira mensalidade é a de {pagamento.primeiro_mes_pago ? pagamento.primeiro_mes_pago.split('-').reverse().join('/') : ''}, com vencimento no dia 7 daquele mês. Se o pagamento não for feito em 7 dias, o serviço é bloqueado até regularizar.</p>
+                <p className="muted">O valor será o plano ({formatarPreco(pagamento.valor_mensal)}) mais o uso de WhatsApp do mês anterior, sem margem.</p>
+              </>
+            ) : (
             <>
-              <p>Plano: <strong>{pagamento.plano_nome}</strong></p>
+              <p>Plano: <strong>{pagamento.plano_nome}</strong>{pagamento.vencimento ? ` · pague até ${formatarDataCurta(pagamento.vencimento)}` : ''}</p>
               <table>
                 <tbody>
-                  <tr><td>Plano {pagamento.plano_nome}</td><td><strong>{formatarPreco(pagamento.valor_plano ?? pagamento.pagamento.valor_plano ?? pagamento.valor_mensal)}</strong></td></tr>
+                  <tr><td>Plano {pagamento.plano_nome}</td><td><strong>{formatarPreco(pagamento.valor_plano ?? pagamento.pagamento?.valor_plano ?? pagamento.valor_mensal)}</strong></td></tr>
                   <tr>
                     <td>WhatsApp do mês anterior{pagamento.whatsapp_detalhes?.mes_referencia ? ` (${pagamento.whatsapp_detalhes.mes_referencia})` : ''} · {pagamento.whatsapp_detalhes?.mensagens_pagas ?? pagamento.whatsapp_detalhes?.total_pagas ?? 0} mensagens pagas</td>
-                    <td><strong>{formatarPreco(pagamento.valor_whatsapp ?? pagamento.pagamento.valor_whatsapp ?? 0)}</strong></td>
+                    <td><strong>{formatarPreco(pagamento.valor_whatsapp ?? pagamento.pagamento?.valor_whatsapp ?? 0)}</strong></td>
                   </tr>
-                  <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento.valor)}</strong></td></tr>
+                  <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
               </table>
               <p className="muted">O WhatsApp é pago pelo Agendify à Meta e repassado aqui, sem margem sobre a tarifa. O valor é o fechamento do mês anterior, contando só mensagens entregues.</p>
               <p>
-                Status: <strong>{ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status}</strong>
-                {pagamento.pagamento.status === 'aguardando_confirmacao' && ' — recebemos seu comprovante e estamos conferindo.'}
-                {pagamento.pagamento.status === 'recusado' && pagamento.pagamento.observacao ? ` Motivo: ${pagamento.pagamento.observacao}` : ''}
+                Status: <strong>{pagamento.pagamento ? (ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status) : ''}</strong>
+                {pagamento.pagamento?.status === 'aguardando_confirmacao' && ' — recebemos seu comprovante e estamos conferindo.'}
+                {pagamento.pagamento?.status === 'recusado' && pagamento.pagamento.observacao ? ` Motivo: ${pagamento.pagamento.observacao}` : ''}
               </p>
               {pagamento.recebedor.nome_recebedor && <p>Recebedor: {pagamento.recebedor.nome_recebedor}</p>}
               {pagamento.recebedor.valor_fixo && <p className="ok">Este QR Code já vem com o valor exato do mês preenchido.</p>}
@@ -542,6 +581,7 @@ export default function Admin() {
               </form>
               <p className="muted">Depois do envio, o status fica como “aguardando confirmação” até conferirmos o recebimento. Você verá um aviso aqui quando o pagamento for confirmado.</p>
             </>
+            )
           ) : (
             <p className="muted">Carregando pagamento…</p>
           )}

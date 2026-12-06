@@ -24,6 +24,8 @@ export interface Empresa {
   pix_chave: string | null;
   pix_nome_recebedor: string | null;
   pix_cidade: string | null;
+  teste_meses: number;
+  primeiro_mes_pago: string | null;
   criado_em: string;
 }
 
