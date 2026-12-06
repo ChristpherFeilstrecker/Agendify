@@ -145,7 +145,7 @@ export default function Master() {
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
   const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
   const [linksCopiados, setLinksCopiados] = useState('');
-  const [empresaLinks, setEmpresaLinks] = useState<Empresa | null>(null);
+  const [empresaLinks, setEmpresaLinks] = useState<EmpresaMaster | null>(null);
   const [buscaEmpresa, setBuscaEmpresa] = useState('');
   const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
   const [emailEsqueci, setEmailEsqueci] = useState('');
