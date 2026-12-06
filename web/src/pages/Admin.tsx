@@ -408,7 +408,7 @@ export default function Admin() {
               <div className="linha" key={s.id}>
                 <div>
                   <strong>{s.nome}</strong>
-                  <div className="muted">Preço base {formatarPreco(s.preco)} · {s.duracao_minutos} min {s.ativo === false ? '· inativo' : ''}</div>
+                  {s.ativo === false && <div className="muted">inativo</div>}
                   {(s.profissional_servicos ?? []).map((v) => {
                     const prof = profissionais.find((p) => p.id === v.profissional_id);
                     if (!prof) return null;
@@ -427,7 +427,7 @@ export default function Admin() {
                       onClick={() => {
                         const profs: Record<string, { preco: string; duracao_minutos: string }> = {};
                         for (const v of s.profissional_servicos ?? []) {
-                          profs[v.profissional_id] = { preco: v.preco != null ? String(v.preco) : '', duracao_minutos: v.duracao_minutos != null ? String(v.duracao_minutos) : '' };
+                          profs[v.profissional_id] = { preco: String(v.preco ?? s.preco), duracao_minutos: String(v.duracao_minutos ?? s.duracao_minutos) };
                         }
                         setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), profissionais: profs });
                         setEditandoServico(s.id);
@@ -444,10 +444,18 @@ export default function Admin() {
               <form onSubmit={(e) => { e.preventDefault(); void acao(async () => {
                 const profissionaisPayload = Object.entries(formServ.profissionais).map(([profissional_id, v]) => ({
                   profissional_id,
-                  preco: v.preco === '' ? null : Number(v.preco),
-                  duracao_minutos: v.duracao_minutos === '' ? null : Number(v.duracao_minutos),
+                  preco: Number(v.preco),
+                  duracao_minutos: Number(v.duracao_minutos),
                 }));
-                const corpo = { nome: formServ.nome, descricao: formServ.descricao || null, preco: Number(formServ.preco), duracao_minutos: Number(formServ.duracao_minutos), profissionais: profissionaisPayload };
+                if (profissionaisPayload.length === 0) throw new Error('Marque pelo menos uma profissional que faz este serviço.');
+                if (profissionaisPayload.some((p) => !(p.preco >= 0) || !(p.duracao_minutos > 0))) throw new Error('Preencha preço e duração de cada profissional marcada.');
+                const corpo = {
+                  nome: formServ.nome,
+                  descricao: formServ.descricao || null,
+                  preco: Math.min(...profissionaisPayload.map((p) => p.preco)),
+                  duracao_minutos: profissionaisPayload[0].duracao_minutos,
+                  profissionais: profissionaisPayload,
+                };
                 if (editandoServico) {
                   await api(`/api/admin/${slug}/servicos/${editandoServico}`, { method: 'PUT', body: JSON.stringify(corpo) }, token);
                 } else {
@@ -459,11 +467,7 @@ export default function Admin() {
                 <h3 style={{ marginTop: 16 }}>{editandoServico ? 'Editar serviço' : 'Novo serviço'}</h3>
                 <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
                 <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
-                <div className="grade-campos grade-2">
-                  <div><label>Preço base (R$)</label><input type="number" step="0.01" min="0" value={formServ.preco} onChange={(e) => setFormServ({ ...formServ, preco: e.target.value })} required /></div>
-                  <div><label>Duração base (minutos)</label><input type="number" min="1" value={formServ.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, duracao_minutos: e.target.value })} required /></div>
-                </div>
-                <label>Quem faz este serviço (preço/duração próprios são opcionais; em branco vale o base)</label>
+                <label>Quem faz este serviço, e por quanto</label>
                 {profissionais.map((p) => {
                   const v = formServ.profissionais[p.id];
                   return (
@@ -476,8 +480,10 @@ export default function Admin() {
                             checked={Boolean(v)}
                             onChange={(e) => {
                               const profs = { ...formServ.profissionais };
-                              if (e.target.checked) profs[p.id] = { preco: '', duracao_minutos: '' };
-                              else delete profs[p.id];
+                              if (e.target.checked) {
+                                const referencia = Object.values(profs)[0];
+                                profs[p.id] = referencia ? { ...referencia } : { preco: '', duracao_minutos: '30' };
+                              } else delete profs[p.id];
                               setFormServ({ ...formServ, profissionais: profs });
                             }}
                           /> {p.nome}
@@ -485,8 +491,8 @@ export default function Admin() {
                       </div>
                       {v && (
                         <>
-                          <div><label>Preço de {p.nome.split(' ')[0]} (R$)</label><input type="number" step="0.01" min="0" placeholder={formServ.preco || 'base'} value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, preco: e.target.value } } })} /></div>
-                          <div><label>Duração (min)</label><input type="number" min="1" placeholder={formServ.duracao_minutos || 'base'} value={v.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, duracao_minutos: e.target.value } } })} /></div>
+                          <div><label>Preço de {p.nome.split(' ')[0]} (R$)</label><input type="number" step="0.01" min="0" required value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, preco: e.target.value } } })} /></div>
+                          <div><label>Duração (min)</label><input type="number" min="1" required value={v.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, duracao_minutos: e.target.value } } })} /></div>
                         </>
                       )}
                     </div>
