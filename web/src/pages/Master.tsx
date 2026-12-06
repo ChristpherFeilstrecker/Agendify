@@ -334,7 +334,7 @@ export default function Master() {
     return (
       <div className="container">
         <div className="card">
-          <h1>Master — Agendify</h1>
+          <h1>Master — PlinWeb</h1>
           <p className="muted">Área do dono da plataforma. O login é criado com <span className="codigo">npm run criar-master</span> na pasta da API.</p>
           <form onSubmit={login}>
             <label>Usuário</label>
@@ -372,7 +372,7 @@ export default function Master() {
     <div className="container">
       <div className="linha">
         <div>
-          <h1 style={{ margin: 0 }}>Master — Agendify</h1>
+          <h1 style={{ margin: 0 }}>Master — PlinWeb</h1>
           <p className="muted">{sessao.usuario.nome_usuario} (plataforma)</p>
         </div>
         <button className="btn btn-secundario" onClick={sair}>Sair</button>
@@ -496,7 +496,7 @@ export default function Master() {
                       className="btn btn-secundario"
                       onClick={() => {
                         const texto = [
-                          `Olá! Seu Agendify está pronto.`,
+                          `Olá! Seu PlinWeb está pronto.`,
                           ``,
                           `Link de agendamento (para suas clientes):`,
                           `${window.location.origin}/${e.slug}`,

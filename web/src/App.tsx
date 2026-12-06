@@ -6,19 +6,7 @@ import MeusAgendamentos from './pages/MeusAgendamentos';
 import Admin from './pages/Admin';
 import Master from './pages/Master';
 import RedefinirSenha from './pages/RedefinirSenha';
-
-function Home() {
-  return (
-    <div className="container">
-      <div className="card">
-        <h1>Agendify</h1>
-        <p>Agendamento online para salões de beleza. Cada empresa tem seu link próprio:</p>
-        <p className="codigo">/nome-da-empresa</p>
-        <p className="muted">Use o link que a empresa te enviou no WhatsApp para agendar.</p>
-      </div>
-    </div>
-  );
-}
+import Landing from './pages/Landing';
 
 function NaoEncontrado() {
   return (
@@ -35,7 +23,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Landing />} />
         <Route path="/master" element={<Master />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="/admin/:empresa" element={<Admin />} />

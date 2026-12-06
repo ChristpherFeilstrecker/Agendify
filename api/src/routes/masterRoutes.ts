@@ -49,7 +49,7 @@ router.post(
       .maybeSingle();
     if (admin) {
       const token = await criarTokenRedefinicao({ plataformaAdminId: admin.id });
-      await enviarLinkRedefinicao(admin.email, linkRedefinicao(token, { tipo: 'master' }), 'do master geral do Agendify');
+      await enviarLinkRedefinicao(admin.email, linkRedefinicao(token, { tipo: 'master' }), 'do master geral do PlinWeb');
     }
     res.json({ ok: true, mensagem: 'Se este e-mail estiver cadastrado, você recebe um link para redefinir a senha.' });
   }),

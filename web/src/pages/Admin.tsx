@@ -729,7 +729,7 @@ export default function Admin() {
               ) : (
                 <p className="muted">Custo real: aguardando confirmações de entrega da Meta.</p>
               )}
-              <p className="muted">O fechamento do mês (só mensagens entregues) entra na mensalidade do mês seguinte, na aba Pagamento. O WhatsApp é pago pelo Agendify à Meta e repassado aqui a R$ 0,04 por mensagem paga.</p>
+              <p className="muted">O fechamento do mês (só mensagens entregues) entra na mensalidade do mês seguinte, na aba Pagamento, a R$ 0,04 por mensagem paga.</p>
               {uso.gratuitas_estimadas >= uso.limite_gratis
                 ? <p className="erro">A franquia grátis de mensagens de serviço deste mês acabou: as próximas respostas custam R$ 0,04 cada.</p>
                 : <p className="muted">Você ainda tem {uso.limite_gratis - uso.gratuitas_estimadas} mensagens de serviço grátis neste mês. Os lembretes (utilidade) custam R$ 0,04 desde a primeira.</p>}

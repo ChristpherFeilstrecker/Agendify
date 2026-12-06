@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /master
+Disallow: /admin/
+Sitemap: https://pw.tec.br/sitemap.xml

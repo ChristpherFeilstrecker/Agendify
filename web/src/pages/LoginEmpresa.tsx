@@ -41,7 +41,7 @@ export default function LoginEmpresa() {
   }
 
   if (carregando) return <div className="container"><p>Carregando…</p></div>;
-  if (!empresa) return <div className="container"><div className="card"><h1>Agendify</h1><p className="erro">{erro || 'Empresa não encontrada. Confira o link.'}</p></div></div>;
+  if (!empresa) return <div className="container"><div className="card"><h1>PlinWeb</h1><p className="erro">{erro || 'Empresa não encontrada. Confira o link.'}</p></div></div>;
 
   return (
     <div className="container">

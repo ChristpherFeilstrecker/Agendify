@@ -4,7 +4,7 @@
  * Provedor: Resend (https://resend.com), plano gratuito de
  * 3.000 e-mails/mês. Configure no servidor:
  *   RESEND_API_KEY  chave da API do Resend
- *   EMAIL_FROM      remetente, ex.: Agendify <nao-responda@seudominio.com>
+ *   EMAIL_FROM      remetente, ex.: PlinWeb <nao-responda@pw.tec.br>
  *                   (o domínio precisa estar verificado no Resend;
  *                   para teste, onboarding@resend.dev só entrega
  *                   para o e-mail dono da conta Resend)
@@ -17,7 +17,7 @@
 
 export async function enviarEmail(dados: { para: string; assunto: string; texto: string }): Promise<{ enviado: boolean }> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || 'Agendify <onboarding@resend.dev>';
+  const from = process.env.EMAIL_FROM || 'PlinWeb <onboarding@resend.dev>';
   if (!apiKey) {
     console.log(`[email:modo-teste] Para: ${dados.para} | Assunto: ${dados.assunto}\n${dados.texto}`);
     return { enviado: false };
@@ -37,7 +37,7 @@ export async function enviarEmail(dados: { para: string; assunto: string; texto:
 export async function enviarLinkRedefinicao(para: string, link: string, contexto: string): Promise<void> {
   await enviarEmail({
     para,
-    assunto: 'Redefinir sua senha do Agendify',
+    assunto: 'Redefinir sua senha do PlinWeb',
     texto: [
       `Olá! Recebemos um pedido para redefinir a senha ${contexto}.`,
       '',
