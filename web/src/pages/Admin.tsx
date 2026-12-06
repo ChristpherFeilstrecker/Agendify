@@ -467,8 +467,8 @@ export default function Admin() {
           </p>
           <h3>Como funcionam os custos</h3>
           <ul>
-            <li><strong>Confirmação após agendar:</strong> resposta dentro da janela de 24h aberta pelo cliente. Cada número tem <strong>1.000 mensagens de serviço grátis por mês</strong>; depois disso, R$ 0,035 por mensagem.</li>
-            <li><strong>Lembretes</strong> (1 dia antes e na manhã do dia): são enviados fora da janela, como template de utilidade aprovado pela Meta, e custam <strong>R$ 0,035 por mensagem entregue</strong>.</li>
+            <li><strong>Confirmação após agendar:</strong> resposta dentro da janela de 24h aberta pelo cliente. Cada número tem <strong>1.000 mensagens de serviço grátis por mês</strong>; depois disso, R$ 0,04 por mensagem.</li>
+            <li><strong>Lembretes</strong> (1 dia antes e na manhã do dia): são enviados fora da janela, como template de utilidade aprovado pela Meta, e custam <strong>R$ 0,04 por mensagem entregue</strong>.</li>
             <li>O contador abaixo mostra o uso do mês e a partir de quando começa a gastar.</li>
           </ul>
 
@@ -520,10 +520,10 @@ export default function Admin() {
               ) : (
                 <p className="muted">Custo real: aguardando confirmações de entrega da Meta.</p>
               )}
-              <p className="muted">O fechamento do mês (só mensagens entregues) entra na mensalidade do mês seguinte, na aba Pagamento. O WhatsApp é pago pelo Agendify à Meta e repassado aqui, sem margem sobre a tarifa.</p>
+              <p className="muted">O fechamento do mês (só mensagens entregues) entra na mensalidade do mês seguinte, na aba Pagamento. O WhatsApp é pago pelo Agendify à Meta e repassado aqui a R$ 0,04 por mensagem paga.</p>
               {uso.gratuitas_estimadas >= uso.limite_gratis
-                ? <p className="erro">A franquia grátis de mensagens de serviço deste mês acabou: as próximas respostas custam R$ 0,035 cada.</p>
-                : <p className="muted">Você ainda tem {uso.limite_gratis - uso.gratuitas_estimadas} mensagens de serviço grátis neste mês. Os lembretes (utilidade) custam R$ 0,035 desde a primeira.</p>}
+                ? <p className="erro">A franquia grátis de mensagens de serviço deste mês acabou: as próximas respostas custam R$ 0,04 cada.</p>
+                : <p className="muted">Você ainda tem {uso.limite_gratis - uso.gratuitas_estimadas} mensagens de serviço grátis neste mês. Os lembretes (utilidade) custam R$ 0,04 desde a primeira.</p>}
             </>
           ) : (
             <p className="muted">Carregando contador…</p>
@@ -540,7 +540,7 @@ export default function Admin() {
               <>
                 <p>Plano: <strong>{pagamento.plano_nome}</strong> (grátis na cortesia)</p>
                 <p className="ok">Você está no período de teste gratuito{pagamento.teste_ate ? `, que vai até ${formatarDataCurta(pagamento.teste_ate)}` : ''}.</p>
-                <p className="muted">Durante o teste, o plano é grátis, mas o uso de WhatsApp é cobrado todo mês pelo custo real (sem margem). Uso de até {formatarPreco(pagamento.limite_absorcao_whatsapp_teste ?? 5)} no mês é por nossa conta. A fatura abre no dia 1º com o uso do mês anterior e vence no dia 10, como as demais.</p>
+                <p className="muted">Durante o teste, o plano é grátis, mas o uso de WhatsApp é cobrado todo mês a R$ 0,04 por mensagem paga. Uso de até {formatarPreco(pagamento.limite_absorcao_whatsapp_teste ?? 5)} no mês é por nossa conta. A fatura abre no dia 1º com o uso do mês anterior e vence no dia 10, como as demais.</p>
               </>
             )}
             {pagamento.pagamento && (pagamento.valor_total > 0 || pagamento.pagamento.status === 'confirmado' || pagamento.pagamento.status === 'aguardando_confirmacao') ? (
@@ -556,7 +556,7 @@ export default function Admin() {
                   <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
               </table>
-              <p className="muted">O WhatsApp é pago pelo Agendify à Meta e repassado aqui, sem margem sobre a tarifa. O valor é o fechamento do mês anterior, contando só mensagens entregues.</p>
+              <p className="muted">O WhatsApp é pago pelo Agendify à Meta e repassado aqui a R$ 0,04 por mensagem paga. O valor é o fechamento do mês anterior, contando só mensagens entregues.</p>
               <p>
                 Status: <strong>{pagamento.pagamento ? (ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status) : ''}</strong>
                 {pagamento.pagamento?.status === 'aguardando_confirmacao' && ' — recebemos seu comprovante e estamos conferindo.'}

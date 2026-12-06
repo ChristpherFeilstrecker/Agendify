@@ -114,7 +114,7 @@ O telefone fica em `empresas.whatsapp_telefone`; a conexão, em
 
 Caminho recomendado e implementado: **API oficial da Meta (Cloud API)**,
 com templates de utilidade aprovados (`confirmacao_agendamento`,
-`lembrete_agendamento`). No Brasil, utilidade custa R$ 0,035 por
+`lembrete_agendamento`). No Brasil, utilidade custa R$ 0,04 por
 mensagem entregue e cada número tem 1.000 mensagens de serviço grátis
 por mês (tabela Meta de 01/10/2026). Evolution/Z-API (conexão não
 oficial via WhatsApp Web) ficam registrados como opção em
@@ -138,7 +138,7 @@ dele; a primeira mensagem dispara a resposta automática com o link
 de agendamento (no máximo 1x por hora por cliente). Ao enviar, a
 API decide: janela aberta → texto livre de serviço (grátis até
 1.000/mês por número); janela fechada → template de utilidade
-(R$ 0,035). Na prática, a confirmação tende a ser grátis e só o
+(R$ 0,04). Na prática, a confirmação tende a ser grátis e só o
 lembrete de outro dia custa.
 
 A API enfileira em `whatsapp_mensagens` ao criar o agendamento
@@ -147,7 +147,7 @@ com toggle ligado) e envia pela Cloud API com o
 `meta_phone_number_id` da empresa. Cada mensagem guarda `categoria`
 (`servico`/`utilidade`) e `custo_estimado`, que alimentam o contador
 da aba WhatsApp: serviço grátis até 1.000/mês por número; utilidade
-R$ 0,035 por mensagem entregue.
+R$ 0,04 por mensagem entregue.
 
 
 
@@ -191,8 +191,8 @@ uso junto com a mensalidade do mês seguinte, sem margem. O custo
 real vem do webhook: `statuses[]` atualiza `whatsapp_mensagens`
 (`entregue_em`, `meta_categoria`, `meta_billable`) e o fechamento
 (`fecharUsoWhatsapp`) conta só mensagens **entregues** no mês:
-serviço em ordem de entrega, 1.000 grátis e excedente a R$ 0,035;
-utilidade a R$ 0,035; `billable=false` custa 0. O resultado grava
+serviço em ordem de entrega, 1.000 grátis e excedente a R$ 0,04;
+utilidade a R$ 0,04; `billable=false` custa 0. O resultado grava
 `custo_real` por mensagem e entra em
 `pagamentos_assinatura.valor_whatsapp` da competência seguinte
 (arredondado para centavos), com o breakdown em

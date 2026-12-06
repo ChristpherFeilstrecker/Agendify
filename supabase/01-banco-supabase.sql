@@ -241,7 +241,7 @@ create table if not exists whatsapp_mensagens (
     check (tipo in ('confirmacao', 'lembrete_1_dia', 'lembrete_manha', 'link_agendamento', 'suporte_escalado', 'resposta')),
   template_nome text,
   categoria text
-    check (categoria in ('servico', 'utilidade')), -- servico: 1.000 grátis/mês; utilidade: R$ 0,035
+    check (categoria in ('servico', 'utilidade')), -- servico: 1.000 grátis/mês; utilidade: R$ 0,04
   custo_estimado numeric(10,4) not null default 0,
   entregue_em timestamptz,                -- entrega confirmada pelo webhook da Meta (só entregue conta no fechamento)
   meta_categoria text,                    -- status.pricing.category da Meta (service/utility/...)

@@ -6,7 +6,7 @@
 -- responder com texto livre (mensagem de serviço, grátis até
 -- 1.000/mês por número) dentro de 24h depois da última
 -- mensagem DO CLIENTE. Fora da janela, só template de
--- utilidade (R$ 0,035). Para a API saber em qual caso está,
+-- utilidade (R$ 0,04). Para a API saber em qual caso está,
 -- ela registra aqui a última mensagem de cada cliente,
 -- recebida pelo webhook da Meta.
 -- ============================================================

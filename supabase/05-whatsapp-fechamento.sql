@@ -11,7 +11,7 @@
 --    mensalidade do mês seguinte, sem margem sobre a tarifa.
 --  - O custo real vem dos status de entrega da Meta (webhook):
 --    só mensagem ENTREGUE conta. Serviço: 1.000 grátis/mês por
---    número, depois R$ 0,035. Utilidade: R$ 0,035 por entregue.
+--    número, depois R$ 0,04. Utilidade: R$ 0,04 por entregue.
 --
 -- O que entra:
 --  1. whatsapp_mensagens: entrega e precificação da Meta

@@ -29,8 +29,8 @@ alter table empresas
 
 -- 2. Categoria e custo estimado por mensagem.
 --    'servico'  = resposta dentro da janela de 24h (confirmacao):
---                 1.000 grátis/mês por número; depois R$ 0,035.
---    'utilidade'= template fora da janela (lembretes): R$ 0,035
+--                 1.000 grátis/mês por número; depois R$ 0,04.
+--    'utilidade'= template fora da janela (lembretes): R$ 0,04
 --                 por mensagem entregue (tabela Meta BR 01/10/2026).
 --    A API preenche os dois campos ao enfileirar/enviar; o
 --    contador do admin soma a partir daqui.

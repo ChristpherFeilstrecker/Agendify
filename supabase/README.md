@@ -18,7 +18,7 @@ Não envie a senha do banco nem chaves para ninguém; a API usa `SUPABASE_URL` +
 
 RLS está desligado por enquanto e deve ser ativado com políticas antes de produção pública.
 
-A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem de serviço (grátis até 1.000/mês por número); fora dela, sai como template de utilidade (R$ 0,035). O fechamento mensal conta só mensagens entregues e o valor entra na mensalidade do mês seguinte, sem margem sobre a tarifa da Meta.
+A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem de serviço (grátis até 1.000/mês por número); fora dela, sai como template de utilidade (R$ 0,04). O fechamento mensal conta só mensagens entregues e o valor entra na mensalidade do mês seguinte, a R$ 0,04 por mensagem paga (tarifa da Meta arredondada).
 
 `07-seed-teste.sql` cria a empresa de teste `salao-teste` (2 profissionais, 4 serviços, horários), o login master dela (`admin`) e o login do painel geral (`christopher`). Troque as senhas e o e-mail marcados no arquivo antes de rodar; as senhas são gravadas só como hash.
 

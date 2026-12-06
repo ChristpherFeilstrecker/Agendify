@@ -53,12 +53,14 @@ export function planoDe(plano: string): Plano {
   return PLANOS[plano as PlanoId] ?? PLANOS.basico;
 }
 
-/** Custos do WhatsApp oficial (Meta, Brasil, tabela de 01/10/2026). */
+/** Custos do WhatsApp oficial cobrados das empresas. A Meta
+ * cobra R$ 0,035 (Brasil, tabela de 01/10/2026); a plataforma
+ * arredonda para R$ 0,04 por mensagem paga. */
 export const WHATSAPP_CUSTOS = {
   /** Mensagens de serviço grátis por mês em cada número (janela de 24h). */
   limiteGratisServicoMes: 1000,
   /** R$ por mensagem de utilidade entregue (lembretes fora da janela). */
-  precoUtilidade: 0.035,
+  precoUtilidade: 0.04,
   /** R$ por mensagem de serviço após as 1.000 grátis do mês. */
-  precoServico: 0.035,
+  precoServico: 0.04,
 } as const;

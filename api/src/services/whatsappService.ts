@@ -279,7 +279,7 @@ interface DadosAgendamento {
  * Categoria/custo estimado (contador do admin):
  * - confirmação = 'servico', custo 0 (resposta dentro da janela
  *   de 24h; as 1.000 primeiras do mês são grátis por número);
- * - lembretes = 'utilidade', R$ 0,035 por mensagem entregue.
+ * - lembretes = 'utilidade', R$ 0,04 por mensagem entregue.
  *
  * Nunca derruba o agendamento: se a fila falhar, registra no log.
  */
@@ -451,7 +451,7 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
       const botoes = botoesParaMensagem(tipo, msg.agendamento_id ? String(msg.agendamento_id) : null);
       // Dentro da janela de 24h: texto livre/interativo (serviço,
       // grátis até 1.000/mês). Fora dela: template de utilidade
-      // (R$ 0,035) com os mesmos botões. É isso que faz, na
+      // (R$ 0,04) com os mesmos botões. É isso que faz, na
       // prática, só o lembrete custar.
       // 'resposta' e 'link_agendamento' nascem de uma mensagem do
       // cliente (janela aberta): sempre texto de serviço.
@@ -726,8 +726,8 @@ function categoriaEfetiva(m: MensagemEntregue): 'servico' | 'utilidade' {
  *
  * Recebe as mensagens ENTREGUES de um mês (qualquer ordem) e
  * aplica a regra da Meta: serviço ordenado por entregue_em, as
- * primeiras 1.000 grátis e o excedente a R$ 0,035; utilidade
- * sempre R$ 0,035. Mensagem que a Meta marcou billable=false
+ * primeiras 1.000 grátis e o excedente a R$ 0,04; utilidade
+ * sempre R$ 0,04. Mensagem que a Meta marcou billable=false
  * custa 0 (a plataforma não foi cobrada, então não repassa).
  * A categoria da Meta (meta_categoria) manda sobre a local.
  */
@@ -872,7 +872,7 @@ export async function custoWhatsappPeriodo(
  * Contador do mês para a aba WhatsApp do admin.
  * Conta só mensagens enviadas/entregues no mês (enviado_em).
  * Estimativa: serviço grátis até 1.000/mês por número; utilidade
- * sempre paga (R$ 0,035). Serviço acima de 1.000 também paga.
+ * sempre paga (R$ 0,04). Serviço acima de 1.000 também paga.
  */
 export async function usoWhatsappMes(empresaId: string, mes: string): Promise<UsoWhatsapp> {
   const [ano, mesNum] = mes.split('-').map(Number);
