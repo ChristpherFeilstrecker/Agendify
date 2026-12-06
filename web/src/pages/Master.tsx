@@ -109,6 +109,8 @@ export default function Master() {
   });
   const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
   const [modalSenha, setModalSenha] = useState(false);
+  const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
+  const [buscaEmpresa, setBuscaEmpresa] = useState('');
   const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
   const [emailEsqueci, setEmailEsqueci] = useState('');
   const [avisoEsqueci, setAvisoEsqueci] = useState('');
@@ -194,6 +196,7 @@ export default function Master() {
         token,
       );
       setEmpresaCriada(r.empresa);
+      setSubAbaEmpresas('consulta');
       setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', whatsapp_telefone: '', master_usuario: '', master_email: '', master_senha: '' });
       await carregar();
     } catch (err) {
@@ -260,6 +263,15 @@ export default function Master() {
 
       {aba === 'empresas' && (
         <>
+          <div className="abas">
+            <button className={subAbaEmpresas === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaEmpresas('consulta')}>
+              Consulta ({empresas.length})
+            </button>
+            <button className={subAbaEmpresas === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaEmpresas('cadastro')}>
+              Cadastro
+            </button>
+          </div>
+          {subAbaEmpresas === 'cadastro' && (
           <div className="card">
             <h2>Cadastrar empresa</h2>
             <p className="muted">Cria o salão já com o usuário master dele (o dono do salão). Você entrega pra empresa o link de agendamento, o link do admin e esse login master.</p>
@@ -298,16 +310,29 @@ export default function Master() {
               <CampoSenha value={novaEmpresa.master_senha} onChange={(v) => setNovaEmpresa((n) => ({ ...n, master_senha: v }))} required minLength={6} autoComplete="new-password" />
               <button className="btn" type="submit">Cadastrar empresa</button>
             </form>
+          </div>
+          )}
+          {subAbaEmpresas === 'consulta' && (
+          <div className="card">
+            <h2>Empresas cadastradas</h2>
             {empresaCriada && (
               <p className="ok">
                 Empresa {empresaCriada.nome_exibicao} cadastrada. Link do cliente: {window.location.origin}/{empresaCriada.slug} · Admin: {window.location.origin}/admin/{empresaCriada.slug}
               </p>
             )}
-          </div>
-          <div className="card">
-            <h2>Empresas cadastradas</h2>
-            {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada ainda.</p>}
-            {empresas.map((e) => (
+            <input
+              value={buscaEmpresa}
+              onChange={(e) => setBuscaEmpresa(e.target.value)}
+              placeholder="Buscar por nome ou endereço (slug)…"
+              aria-label="Buscar empresa"
+            />
+            {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada ainda. Use a subaba Cadastro.</p>}
+            {empresas.length > 0 && empresas.filter((e) => `${e.nome_exibicao} ${e.slug}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase())).length === 0 && (
+              <p className="muted">Nenhuma empresa encontrada para "{buscaEmpresa}".</p>
+            )}
+            {empresas
+              .filter((e) => `${e.nome_exibicao} ${e.slug}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase()))
+              .map((e) => (
               <div className="linha" key={e.id}>
                 <div>
                   <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
@@ -336,8 +361,9 @@ export default function Master() {
                   <div>{ROTULO_STATUS_PAGAMENTO[e.pagamento_mes.status] ?? e.pagamento_mes.status}</div>
                 </div>
               </div>
-            ))}
+              ))}
           </div>
+          )}
         </>
       )}
 
