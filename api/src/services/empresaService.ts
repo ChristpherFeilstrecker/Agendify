@@ -26,6 +26,7 @@ export interface Empresa {
   pix_cidade: string | null;
   teste_meses: number;
   primeiro_mes_pago: string | null;
+  bloqueio_manual?: boolean;
   criado_em: string;
 }
 

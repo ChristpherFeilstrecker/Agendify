@@ -25,6 +25,7 @@ interface EmpresaMaster {
   tolerancia_ate?: string | null;
   situacao?: string;
   bloqueada?: boolean;
+  bloqueio_manual?: boolean;
   pagamento_id?: string | null;
 }
 
@@ -265,16 +266,28 @@ export default function Master() {
             </button>
           )}
           {p.status === 'aguardando_confirmacao' && (
-            <button
-              className="btn btn-perigo"
-              onClick={() =>
-                acao(async () => {
-                  await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '' }) }, token);
-                }, 'Pagamento recusado. A empresa foi avisada.')
-              }
-            >
-              Recusar
-            </button>
+            <>
+              <button
+                className="btn btn-perigo"
+                onClick={() =>
+                  acao(async () => {
+                    await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '' }) }, token);
+                  }, 'Comprovante recusado. A empresa foi avisada e pode enviar um novo.')
+                }
+              >
+                Recusar e pedir novo comprovante
+              </button>
+              <button
+                className="btn btn-perigo"
+                onClick={() =>
+                  acao(async () => {
+                    await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '', bloquear: true }) }, token);
+                  }, 'Comprovante recusado e serviço bloqueado na hora.')
+                }
+              >
+                Recusar e bloquear serviço
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -499,7 +512,7 @@ export default function Master() {
                     </button>
                   </div>
                   <div className={e.bloqueada ? 'erro' : 'muted'}>
-                    {ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao}
+                    {e.bloqueio_manual ? 'Bloqueada manualmente por você' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
                     {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
                     {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · venceu/vence em ${formatarDataCurta(e.vencimento)} · tolerância até ${e.tolerancia_ate ? formatarDataCurta(e.tolerancia_ate) : ''}` : ''}
                     {` · cortesia: ${e.teste_meses ?? 0} mês(es)`}
@@ -586,7 +599,7 @@ export default function Master() {
                 <div>
                   <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
                   <div className={e.bloqueada ? 'erro' : 'muted'}>
-                    {ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao}
+                    {e.bloqueio_manual ? 'Bloqueada manualmente por você' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
                     {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
                     {e.situacao !== 'teste' ? ` · ${formatarPreco(e.pagamento_mes.valor)}` : ''}
                     {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
@@ -623,6 +636,29 @@ export default function Master() {
                       }
                     >
                       Confirmar pagamento
+                    </button>
+                  )}
+                  {e.bloqueio_manual ? (
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() =>
+                        acao(async () => {
+                          await api(`/api/master/empresas/${e.id}/bloqueio`, { method: 'PUT', body: JSON.stringify({ bloqueado: false }) }, token);
+                        }, `${e.nome_exibicao} desbloqueada.`)
+                      }
+                    >
+                      Desbloquear
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-perigo"
+                      onClick={() =>
+                        acao(async () => {
+                          await api(`/api/master/empresas/${e.id}/bloqueio`, { method: 'PUT', body: JSON.stringify({ bloqueado: true }) }, token);
+                        }, `${e.nome_exibicao} bloqueada na hora.`)
+                      }
+                    >
+                      Bloquear serviço
                     </button>
                   )}
                 </div>

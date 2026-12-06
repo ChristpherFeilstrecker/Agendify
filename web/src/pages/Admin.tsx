@@ -8,7 +8,7 @@ import CampoImagem from '../components/CampoImagem';
 interface Sessao {
   token: string;
   usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
-  assinatura?: { situacao: string; bloqueada: boolean; vencimento: string | null; tolerancia_ate?: string | null; teste_ate: string | null; primeiro_mes_pago: string };
+  assinatura?: { situacao: string; bloqueada: boolean; bloqueio_manual?: boolean; vencimento: string | null; tolerancia_ate?: string | null; teste_ate: string | null; primeiro_mes_pago: string };
 }
 interface AgendaItem {
   id: string;
@@ -79,7 +79,7 @@ export default function Admin() {
   const token = sessao?.token;
   const master = sessao?.usuario.papel === 'master';
   const assinatura = pagamento
-    ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), vencimento: pagamento.vencimento ?? null, tolerancia_ate: pagamento.tolerancia_ate ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
+    ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), bloqueio_manual: Boolean(pagamento.bloqueio_manual), vencimento: pagamento.vencimento ?? null, tolerancia_ate: pagamento.tolerancia_ate ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
     : sessao?.assinatura;
   const bloqueada = Boolean(assinatura?.bloqueada);
   const formatarDataCurta = (iso: string) => {
@@ -224,7 +224,11 @@ export default function Admin() {
           <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
         </div>
       )}
-      {bloqueada && assinatura?.situacao === 'aguardando_confirmacao' ? (
+      {bloqueada && assinatura?.bloqueio_manual ? (
+        <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
+          <strong>Serviço pausado pela plataforma.</strong> A agenda e os novos agendamentos estão travados. Fale com o suporte para regularizar.
+        </div>
+      ) : bloqueada && assinatura?.situacao === 'aguardando_confirmacao' ? (
         <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
           <strong>Comprovante em análise há mais de 7 dias.</strong> O serviço foi pausado até concluirmos a conferência. Se precisar de urgência, fale com o suporte.
         </div>
@@ -571,6 +575,12 @@ export default function Admin() {
               {!pagamento.recebedor.pix_qr_code_url && !pagamento.recebedor.pix_copia_cola && (
                 <p className="muted">Os dados de pagamento ainda não foram cadastrados pela plataforma. Fale com o suporte.</p>
               )}
+              {pagamento.pagamento?.status === 'aguardando_confirmacao' ? (
+                <p className="ok">Comprovante enviado{pagamento.pagamento.pago_em ? ` em ${formatarDataHora(pagamento.pagamento.pago_em)}` : ''} e aguardando conferência. Não é necessário enviar outro; se houver algum problema, a gente te avisa por aqui.</p>
+              ) : pagamento.pagamento?.status === 'confirmado' ? (
+                <p className="ok">✓ Mensalidade deste mês confirmada. Obrigado!</p>
+              ) : (
+              <>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -588,6 +598,8 @@ export default function Admin() {
                 <button className="btn" type="submit" disabled={!comprovante}>Enviar comprovante</button>
               </form>
               <p className="muted">Depois do envio, seu serviço fica liberado por 7 dias enquanto conferimos o recebimento. Você verá um aviso aqui quando o pagamento for confirmado.</p>
+              </>
+              )}
             </>
             )
           ) : (

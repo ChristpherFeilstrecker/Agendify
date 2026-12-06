@@ -55,6 +55,7 @@ export type StatusPagamento = 'aguardando_pagamento' | 'aguardando_confirmacao' 
 export interface PagamentoInfo {
   situacao?: 'teste' | 'em_dia' | 'pendente' | 'aguardando_confirmacao' | 'bloqueada';
   bloqueada?: boolean;
+  bloqueio_manual?: boolean;
   teste_meses?: number;
   teste_ate?: string | null;
   primeiro_mes_pago?: string;

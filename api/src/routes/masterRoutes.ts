@@ -215,6 +215,7 @@ router.get(
         tolerancia_ate: assinatura.tolerancia_ate,
         situacao: assinatura.situacao,
         bloqueada: assinatura.bloqueada,
+        bloqueio_manual: assinatura.bloqueio_manual,
         pagamento_mes: assinatura.pagamento
           ? { status: assinatura.pagamento.status, valor: assinatura.pagamento.valor, competencia }
           : { status: 'teste', valor: 0, competencia },
@@ -489,7 +490,12 @@ router.post(
 router.post(
   '/pagamentos/:id/recusar',
   asyncHandler(async (req, res) => {
-    const body = z.object({ observacao: z.string().trim().min(1, 'Informe o motivo da recusa') }).parse(req.body);
+    const body = z
+      .object({
+        observacao: z.string().trim().min(1, 'Informe o motivo da recusa'),
+        bloquear: z.boolean().optional(),
+      })
+      .parse(req.body);
     const { data: pagamento, error } = await db()
       .from('pagamentos_assinatura')
       .select('*')
@@ -509,11 +515,42 @@ router.post(
       .select('*')
       .single();
     if (uError) throw uError;
+    if (body.bloquear) {
+      const { error: bError } = await db().from('empresas').update({ bloqueio_manual: true }).eq('id', pagamento.empresa_id);
+      if (bError) throw bError;
+    }
     await criarNotificacao(
       pagamento.empresa_id,
       'pagamento_recusado',
       'Pagamento não confirmado',
-      `Não conseguimos confirmar seu pagamento: ${body.observacao}. Envie um novo comprovante na aba Pagamento.`,
+      body.bloquear
+        ? `Não conseguimos confirmar seu pagamento: ${body.observacao}. Seu serviço foi pausado; fale com o suporte para regularizar.`
+        : `Não conseguimos confirmar seu pagamento: ${body.observacao}. Envie um novo comprovante na aba Pagamento.`,
+    );
+    res.json(data);
+  }),
+);
+
+/* Bloquear/desbloquear o serviço de uma empresa na hora. */
+router.put(
+  '/empresas/:id/bloqueio',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ bloqueado: z.boolean() }).parse(req.body);
+    const { data, error } = await db()
+      .from('empresas')
+      .update({ bloqueio_manual: body.bloqueado })
+      .eq('id', String(req.params.id))
+      .select('id, slug, nome_exibicao, bloqueio_manual')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Empresa não encontrada');
+    await criarNotificacao(
+      data.id,
+      body.bloqueado ? 'servico_bloqueado' : 'servico_desbloqueado',
+      body.bloqueado ? 'Serviço pausado' : 'Serviço liberado',
+      body.bloqueado
+        ? 'Seu serviço foi pausado pela plataforma. Fale com o suporte para regularizar.'
+        : 'Seu serviço foi liberado. Bom trabalho!',
     );
     res.json(data);
   }),

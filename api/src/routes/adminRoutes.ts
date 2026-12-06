@@ -58,6 +58,7 @@ router.post(
       assinatura: {
         situacao: assinatura.situacao,
         bloqueada: assinatura.bloqueada,
+        bloqueio_manual: assinatura.bloqueio_manual,
         vencimento: assinatura.vencimento,
         tolerancia_ate: assinatura.tolerancia_ate,
         teste_ate: assinatura.teste_ate,
@@ -796,6 +797,7 @@ router.get(
     res.json({
       situacao: assinatura.situacao,
       bloqueada: assinatura.bloqueada,
+      bloqueio_manual: assinatura.bloqueio_manual,
       teste_meses: assinatura.teste_meses,
       teste_ate: assinatura.teste_ate,
       primeiro_mes_pago: assinatura.primeiro_mes_pago,
@@ -879,6 +881,12 @@ router.post(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const assinatura = await situacaoAssinatura(empresa);
     if (!assinatura.pagamento) throw badRequest('Empresa em período de teste: ainda não há mensalidade para pagar');
+    if (assinatura.pagamento.status === 'aguardando_confirmacao') {
+      throw badRequest('Você já enviou um comprovante e ele está aguardando conferência. Aguarde a análise; se houver algum problema, a gente te avisa por aqui.');
+    }
+    if (assinatura.pagamento.status === 'confirmado') {
+      throw badRequest('A mensalidade deste mês já está confirmada. Não é necessário enviar outro comprovante.');
+    }
     const pagamento = assinatura.pagamento;
     const ext = (req.file.originalname.split('.').pop() ?? 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
     const caminho = `${empresa.id}/${pagamento.competencia}/${Date.now()}.${ext}`;

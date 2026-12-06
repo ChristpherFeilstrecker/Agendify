@@ -68,6 +68,7 @@ export type SituacaoAssinatura = 'teste' | 'em_dia' | 'pendente' | 'aguardando_c
 export interface AssinaturaInfo {
   situacao: SituacaoAssinatura;
   bloqueada: boolean;
+  bloqueio_manual: boolean;
   teste_meses: number;
   primeiro_mes_pago: string;
   /** Último dia da cortesia (YYYY-MM-DD), quando em teste. */
@@ -81,6 +82,13 @@ export interface AssinaturaInfo {
 }
 
 export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): Promise<AssinaturaInfo> {
+  const info = await calcularSituacao(empresa, agora);
+  // Bloqueio manual do master vale por cima de qualquer situação.
+  if (empresa.bloqueio_manual) return { ...info, bloqueada: true, bloqueio_manual: true };
+  return info;
+}
+
+async function calcularSituacao(empresa: Empresa, agora: Date): Promise<AssinaturaInfo> {
   const competencia = competenciaDe(agora);
   const mesAtual = competencia.slice(0, 7);
   const primeiroMesPago = primeiroMesPagoDe(empresa);
@@ -94,6 +102,7 @@ export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): 
       ...base,
       situacao: 'teste',
       bloqueada: false,
+      bloqueio_manual: false,
       teste_ate: `${primeiroMesPago}-09`,
       vencimento: `${primeiroMesPago}-${String(DIA_VENCIMENTO).padStart(2, '0')}`,
       tolerancia_ate: null,
@@ -105,7 +114,7 @@ export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): 
   const toleranciaAte = `${mesAtual}-17`;
   const limiteBloqueio = new Date(agora.getFullYear(), agora.getMonth(), DIA_BLOQUEIO, 0, 0, 0);
   if (pagamento.status === 'confirmado') {
-    return { ...base, situacao: 'em_dia', bloqueada: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
+    return { ...base, situacao: 'em_dia', bloqueada: false, bloqueio_manual: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
   }
   if (pagamento.status === 'aguardando_confirmacao') {
     // Comprovante enviado libera o serviço por mais 7 dias a
@@ -119,6 +128,7 @@ export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): 
       ...base,
       situacao: 'aguardando_confirmacao',
       bloqueada,
+      bloqueio_manual: false,
       teste_ate: null,
       vencimento,
       tolerancia_ate: new Date(limiteConfirmacao - 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
@@ -126,5 +136,5 @@ export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): 
     };
   }
   const bloqueada = agora.getTime() >= limiteBloqueio.getTime();
-  return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
+  return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, bloqueio_manual: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
 }

@@ -426,3 +426,7 @@ alter table agendamentos
 alter table empresas
   add column if not exists teste_meses integer not null default 0,
   add column if not exists primeiro_mes_pago text;
+
+-- 22) Bloqueio manual pelo master.
+alter table empresas
+  add column if not exists bloqueio_manual boolean not null default false;
