@@ -55,6 +55,33 @@ router.post(
 
 router.use('/:slug', authAdmin);
 
+/* ---------- Trocar a própria senha ---------- */
+router.put(
+  '/:slug/minha-senha',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        senha_atual: z.string().min(1, 'Informe a senha atual'),
+        nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres'),
+      })
+      .parse(req.body);
+    const { data: usuario, error } = await db()
+      .from('usuarios_admin')
+      .select('id, senha_hash')
+      .eq('id', req.admin!.sub)
+      .eq('empresa_id', req.admin!.empresa_id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!usuario) throw unauthorized('Sessão inválida, entre de novo');
+    const ok = await bcrypt.compare(body.senha_atual, usuario.senha_hash);
+    if (!ok) throw unauthorized('Senha atual incorreta');
+    const senha_hash = await bcrypt.hash(body.nova_senha, 10);
+    const { error: updateError } = await db().from('usuarios_admin').update({ senha_hash }).eq('id', usuario.id);
+    if (updateError) throw updateError;
+    res.json({ ok: true });
+  }),
+);
+
 /* ---------- Profissionais ---------- */
 const profissionalSchema = z.object({
   nome: z.string().trim().min(1),

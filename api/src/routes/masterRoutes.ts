@@ -33,6 +33,36 @@ router.post(
 
 router.use(authPlataforma);
 
+/* ---------- Trocar a própria senha (e e-mail) do master ---------- */
+router.put(
+  '/senha',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        senha_atual: z.string().min(1, 'Informe a senha atual'),
+        nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres'),
+        email: z.string().email('E-mail inválido').optional(),
+      })
+      .parse(req.body);
+    const { data: admin, error } = await db()
+      .from('plataforma_admins')
+      .select('id, nome_usuario, email, senha_hash')
+      .eq('id', req.plataforma!.sub)
+      .maybeSingle();
+    if (error) throw error;
+    if (!admin) throw unauthorized('Sessão inválida, entre de novo');
+    const ok = await bcrypt.compare(body.senha_atual, admin.senha_hash);
+    if (!ok) throw unauthorized('Senha atual incorreta');
+    const senha_hash = await bcrypt.hash(body.nova_senha, 10);
+    const { error: updateError } = await db()
+      .from('plataforma_admins')
+      .update({ senha_hash, ...(body.email ? { email: body.email } : {}) })
+      .eq('id', admin.id);
+    if (updateError) throw updateError;
+    res.json({ ok: true });
+  }),
+);
+
 /* ---------- Configuração da plataforma (dados do Christopher) ---------- */
 router.get(
   '/config',

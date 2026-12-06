@@ -102,6 +102,7 @@ export default function Master() {
     master_senha: '',
   });
   const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
+  const [trocaSenha, setTrocaSenha] = useState({ senha_atual: '', nova_senha: '', confirmar: '', email: '' });
 
   const token = sessao?.token;
 
@@ -450,6 +451,37 @@ export default function Master() {
             <label>Meu Pix copia e cola</label>
             <textarea value={config.pix_copia_cola ?? ''} onChange={(e) => setConfig({ ...config, pix_copia_cola: e.target.value })} />
             <button className="btn" type="submit">Salvar</button>
+          </form>
+          <h2 style={{ marginTop: 32 }}>Trocar minha senha</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (trocaSenha.nova_senha !== trocaSenha.confirmar) {
+                setErro('A confirmação não bate com a nova senha.');
+                return;
+              }
+              void acao(async () => {
+                await api('/api/master/senha', {
+                  method: 'PUT',
+                  body: JSON.stringify({
+                    senha_atual: trocaSenha.senha_atual,
+                    nova_senha: trocaSenha.nova_senha,
+                    ...(trocaSenha.email ? { email: trocaSenha.email } : {}),
+                  }),
+                }, token);
+                setTrocaSenha({ senha_atual: '', nova_senha: '', confirmar: '', email: '' });
+              }, 'Senha trocada. Use a nova senha no próximo login.');
+            }}
+          >
+            <label>Senha atual</label>
+            <input type="password" value={trocaSenha.senha_atual} onChange={(e) => setTrocaSenha({ ...trocaSenha, senha_atual: e.target.value })} required />
+            <label>Nova senha</label>
+            <input type="password" value={trocaSenha.nova_senha} onChange={(e) => setTrocaSenha({ ...trocaSenha, nova_senha: e.target.value })} required minLength={6} />
+            <label>Confirmar nova senha</label>
+            <input type="password" value={trocaSenha.confirmar} onChange={(e) => setTrocaSenha({ ...trocaSenha, confirmar: e.target.value })} required minLength={6} />
+            <label>Meu e-mail de acesso (opcional, atualiza o cadastro)</label>
+            <input type="email" value={trocaSenha.email} onChange={(e) => setTrocaSenha({ ...trocaSenha, email: e.target.value })} placeholder={sessao.usuario.email} />
+            <button className="btn" type="submit">Trocar senha</button>
           </form>
         </div>
       )}

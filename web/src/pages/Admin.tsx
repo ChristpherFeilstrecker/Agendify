@@ -66,6 +66,7 @@ export default function Admin() {
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
   const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
+  const [trocaSenha, setTrocaSenha] = useState({ senha_atual: '', nova_senha: '', confirmar: '' });
 
   const token = sessao?.token;
   const master = sessao?.usuario.papel === 'master';
@@ -522,6 +523,13 @@ export default function Admin() {
             <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(11) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
             <p className="muted">Upload direto de imagem entra depois (Supabase Storage); por enquanto cole a URL da imagem.</p>
             <button className="btn" type="submit" disabled={!master}>Salvar perfil</button>
+          </form>
+          <h2 style={{ marginTop: 32 }}>Trocar minha senha</h2>
+          <form onSubmit={(e) => { e.preventDefault(); if (trocaSenha.nova_senha !== trocaSenha.confirmar) { setErro('A confirmação não bate com a nova senha.'); return; } void acao(async () => { await api(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify({ senha_atual: trocaSenha.senha_atual, nova_senha: trocaSenha.nova_senha }) }, token); setTrocaSenha({ senha_atual: '', nova_senha: '', confirmar: '' }); }, 'Senha trocada. Use a nova senha no próximo login.'); }}>
+            <label>Senha atual</label><input type="password" value={trocaSenha.senha_atual} onChange={(e) => setTrocaSenha({ ...trocaSenha, senha_atual: e.target.value })} required />
+            <label>Nova senha</label><input type="password" value={trocaSenha.nova_senha} onChange={(e) => setTrocaSenha({ ...trocaSenha, nova_senha: e.target.value })} required minLength={6} />
+            <label>Confirmar nova senha</label><input type="password" value={trocaSenha.confirmar} onChange={(e) => setTrocaSenha({ ...trocaSenha, confirmar: e.target.value })} required minLength={6} />
+            <button className="btn" type="submit">Trocar senha</button>
           </form>
         </div>
       )}
