@@ -624,6 +624,11 @@ export default function Master() {
               <div className="linha" key={e.id}>
                 <div>
                   <strong>{e.nome_exibicao}</strong>
+                  {e.situacao === 'teste' && (
+                    <span className="selo-status selo-teste" style={{ marginLeft: 8 }}>
+                      Em teste{e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}
+                    </span>
+                  )}
                   <div className="muted">
                     <div>WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}</div>
                     {e.master && <div>E-mail: {e.master.email}</div>}
@@ -633,12 +638,12 @@ export default function Master() {
                       Links de acesso
                     </button>
                   </div>
-                  <div className={e.bloqueada ? 'erro' : 'muted'}>
-                    {e.bloqueio_manual ? 'Bloqueada manualmente por você' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
-                    {e.situacao === 'teste' && e.primeiro_mes_pago ? ` · primeira mensalidade: ${formatarMesAno(e.primeiro_mes_pago)}` : ''}
-                    {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · venceu/vence em ${formatarDataCurta(e.vencimento)} · tolerância até ${e.tolerancia_ate ? formatarDataCurta(e.tolerancia_ate) : ''}` : ''}
-                    {` · cortesia: ${e.teste_meses ?? 0} mês(es)`}
-                  </div>
+                  {e.situacao !== 'teste' && (
+                    <div className={e.bloqueada ? 'erro' : 'muted'}>
+                      {e.bloqueio_manual ? 'Bloqueada manualmente por você' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
+                      {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · venceu/vence em ${formatarDataCurta(e.vencimento)} · tolerância até ${e.tolerancia_ate ? formatarDataCurta(e.tolerancia_ate) : ''}` : ''}
+                    </div>
+                  )}
                   <div className="acoes" style={{ marginTop: 6 }}>
                     <button
                       className="btn btn-secundario"
@@ -651,19 +656,6 @@ export default function Master() {
                     >
                       {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
                     </button>
-                    {e.site_adicional_ativo && e.situacao === 'teste' && (
-                      <button
-                        className="btn btn-secundario"
-                        onClick={() =>
-                          void acao(
-                            () => api(`/api/master/empresas/${e.id}/site`, { method: 'PUT', body: JSON.stringify({ cobrar_no_teste: !e.site_cobrar_no_teste }) }, token).then(() => undefined),
-                            e.site_cobrar_no_teste ? `Site de ${e.nome_exibicao} volta a ser grátis no teste.` : `Site de ${e.nome_exibicao} passa a ser cobrado no teste (R$ 9,90, vence dia 10).`,
-                          )
-                        }
-                      >
-                        {e.site_cobrar_no_teste ? 'Site no teste: cobrando' : 'Site no teste: grátis'}
-                      </button>
-                    )}
                     <button
                       className="btn btn-secundario"
                       onClick={() =>
@@ -788,6 +780,19 @@ export default function Master() {
                       >
                         Encerrar cortesia
                       </button>
+                      {e.site_adicional_ativo && (
+                        <button
+                          className="btn btn-secundario"
+                          onClick={() =>
+                            void acao(
+                              () => api(`/api/master/empresas/${e.id}/site`, { method: 'PUT', body: JSON.stringify({ cobrar_no_teste: !e.site_cobrar_no_teste }) }, token).then(() => undefined),
+                              e.site_cobrar_no_teste ? `Site de ${e.nome_exibicao} volta a ser grátis no teste.` : `Site de ${e.nome_exibicao} passa a ser cobrado no teste (R$ 9,90, vence dia 10).`,
+                            )
+                          }
+                        >
+                          {e.site_cobrar_no_teste ? 'Site no teste: cobrando' : 'Site no teste: grátis'}
+                        </button>
+                      )}
                     </>
                   )}
                   {e.situacao !== 'teste' && e.situacao !== 'em_dia' && e.pagamento_id && (
