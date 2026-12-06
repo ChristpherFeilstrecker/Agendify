@@ -416,30 +416,20 @@ export default function Admin() {
             <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
             <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
             <label>Profissional que faz este serviço</label>
-            <div className="grade-campos grade-2" style={{ alignItems: 'end' }}>
-              <div>
-                <select value={profissionalParaAdicionar} onChange={(e) => setProfissionalParaAdicionar(e.target.value)}>
-                  <option value="">Selecione a profissional</option>
-                  {profissionais.filter((p) => !formServ.profissionais[p.id]).map((p) => (
-                    <option key={p.id} value={p.id}>{p.nome}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <button
-                  className="btn btn-secundario"
-                  type="button"
-                  disabled={!profissionalParaAdicionar}
-                  onClick={() => {
-                    const referencia = Object.values(formServ.profissionais)[0];
-                    setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profissionalParaAdicionar]: referencia ? { ...referencia } : { preco: '', duracao_minutos: '30' } } });
-                    setProfissionalParaAdicionar('');
-                  }}
-                >
-                  Adicionar
-                </button>
-              </div>
-            </div>
+            <select
+              value=""
+              onChange={(e) => {
+                const profId = e.target.value;
+                if (!profId) return;
+                const referencia = Object.values(formServ.profissionais)[0];
+                setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: referencia ? { ...referencia } : { preco: '', duracao_minutos: '30' } } });
+              }}
+            >
+              <option value="">Selecione para adicionar</option>
+              {profissionais.filter((p) => !formServ.profissionais[p.id]).map((p) => (
+                <option key={p.id} value={p.id}>{p.nome}</option>
+              ))}
+            </select>
             {Object.entries(formServ.profissionais).map(([profId, v]) => {
               const prof = profissionais.find((p) => p.id === profId);
               if (!prof) return null;
@@ -452,7 +442,7 @@ export default function Admin() {
                 </div>
               );
             })}
-            {Object.keys(formServ.profissionais).length === 0 && <p className="muted">Selecione pelo menos uma profissional e clique em Adicionar.</p>}
+            {Object.keys(formServ.profissionais).length === 0 && <p className="muted">Selecione pelo menos uma profissional acima.</p>}
             <label>
               <input
                 type="checkbox"
@@ -463,55 +453,45 @@ export default function Admin() {
             </label>
             {formServ.adicionarProduto && (
               <>
-                <div className="grade-campos grade-2" style={{ alignItems: 'end' }}>
-                  <div>
-                    <select value={produtoParaAdicionar} onChange={(e) => setProdutoParaAdicionar(e.target.value)}>
-                      <option value="">Selecione o produto</option>
-                      {produtos.filter((x) => !formServ.produtos[x.id]).map((x) => (
-                        <option key={x.id} value={x.id}>{x.nome} · {formatarPreco(x.custo)}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <button
-                      className="btn btn-secundario"
-                      type="button"
-                      disabled={!produtoParaAdicionar}
-                      onClick={() => { setFormServ({ ...formServ, produtos: { ...formServ.produtos, [produtoParaAdicionar]: '1' } }); setProdutoParaAdicionar(''); }}
-                    >
-                      Adicionar produto
-                    </button>
-                  </div>
-                </div>
-                {Object.entries(formServ.produtos).map(([prodId, qtd]) => {
+                {Object.entries(formServ.produtos).map(([prodId]) => {
                   const prod = produtos.find((x) => x.id === prodId);
                   if (!prod) return null;
                   return (
-                    <div key={prodId} className="grade-campos" style={{ alignItems: 'end' }}>
-                      <div><strong>{prod.nome}</strong><div className="muted">{formatarPreco(prod.custo)} por uso</div></div>
-                      <div><label>Quantidade</label><input type="number" min="0.01" step="0.01" value={qtd} onChange={(e) => setFormServ({ ...formServ, produtos: { ...formServ.produtos, [prodId]: e.target.value } })} /></div>
-                      <div><button className="btn btn-perigo" type="button" onClick={() => { const prods = { ...formServ.produtos }; delete prods[prodId]; setFormServ({ ...formServ, produtos: prods }); }}>Remover</button></div>
+                    <div key={prodId} className="linha">
+                      <span><strong>{prod.nome}</strong> · {formatarPreco(prod.custo)}</span>
+                      <button className="btn btn-perigo" type="button" onClick={() => { const prods = { ...formServ.produtos }; delete prods[prodId]; setFormServ({ ...formServ, produtos: prods }); }}>Remover</button>
                     </div>
                   );
                 })}
                 <div className="grade-campos" style={{ alignItems: 'end' }}>
-                  <div><label>Produto novo: nome</label><input value={novoProduto.nome} onChange={(e) => setNovoProduto({ ...novoProduto, nome: e.target.value })} placeholder="Ex.: Tintura" /></div>
-                  <div><label>Custo por uso (R$)</label><input type="number" step="0.01" min="0" value={novoProduto.custo} onChange={(e) => setNovoProduto({ ...novoProduto, custo: e.target.value })} /></div>
+                  <div><label>Nome do produto</label><input value={novoProduto.nome} onChange={(e) => setNovoProduto({ ...novoProduto, nome: e.target.value })} placeholder="Ex.: Tintura" /></div>
+                  <div><label>Valor (R$)</label><input type="number" step="0.01" min="0" value={novoProduto.custo} onChange={(e) => setNovoProduto({ ...novoProduto, custo: e.target.value })} /></div>
                   <div>
                     <button
                       className="btn btn-secundario"
                       type="button"
                       disabled={!novoProduto.nome || !novoProduto.custo}
                       onClick={() => void acao(async () => {
-                        const criado = await api<{ id: string }>(`/api/admin/${slug}/produtos`, { method: 'POST', body: JSON.stringify({ nome: novoProduto.nome, custo: Number(novoProduto.custo) }) }, token);
-                        setFormServ({ ...formServ, produtos: { ...formServ.produtos, [criado.id]: '1' } });
+                        const existente = produtos.find((x) => x.nome.trim().toLowerCase() === novoProduto.nome.trim().toLowerCase());
+                        let produtoId: string;
+                        if (existente) {
+                          produtoId = existente.id;
+                          if (Number(existente.custo) !== Number(novoProduto.custo)) {
+                            await api(`/api/admin/${slug}/produtos/${existente.id}`, { method: 'PUT', body: JSON.stringify({ nome: existente.nome, custo: Number(novoProduto.custo) }) }, token);
+                          }
+                        } else {
+                          const criado = await api<{ id: string }>(`/api/admin/${slug}/produtos`, { method: 'POST', body: JSON.stringify({ nome: novoProduto.nome, custo: Number(novoProduto.custo) }) }, token);
+                          produtoId = criado.id;
+                        }
+                        setFormServ({ ...formServ, produtos: { ...formServ.produtos, [produtoId]: '1' } });
                         setNovoProduto({ nome: '', custo: '' });
-                      }, 'Produto cadastrado e adicionado ao serviço.')}
+                      }, 'Produto cadastrado no serviço.')}
                     >
-                      Cadastrar e adicionar
+                      Cadastrar
                     </button>
                   </div>
                 </div>
+                <p className="muted">É só o gasto do produto neste serviço, para descontar no financeiro. Não é controle de estoque.</p>
               </>
             )}
           </>
