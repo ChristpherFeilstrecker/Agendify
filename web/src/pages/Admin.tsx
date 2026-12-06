@@ -87,6 +87,7 @@ export default function Admin() {
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro'>('consulta');
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
+  const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
@@ -313,10 +314,23 @@ export default function Admin() {
 
       {aba === 'agenda' && (
         <div className="card">
-          <label>Dia</label>
-          <input type="date" value={dataAgenda} onChange={(e) => setDataAgenda(e.target.value)} />
-          {agenda.length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
-          {agenda.map((a) => (
+          <div className="grade-campos grade-2">
+            <div>
+              <label>Dia</label>
+              <input type="date" value={dataAgenda} onChange={(e) => setDataAgenda(e.target.value)} />
+            </div>
+            {profissionais.length > 1 && (
+              <div>
+                <label>Profissional</label>
+                <select value={filtroProfissionalAgenda} onChange={(e) => setFiltroProfissionalAgenda(e.target.value)}>
+                  <option value="">Todas as profissionais</option>
+                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+          {agenda.filter((a) => !filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
+          {agenda.filter((a) => !filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda).map((a) => (
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
