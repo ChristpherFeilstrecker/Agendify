@@ -223,6 +223,9 @@ export default function Master() {
           <div className="muted">
             {ROTULO_STATUS_PAGAMENTO[p.status] ?? p.status}
             {p.pago_em ? ` · comprovante enviado em ${formatarDataHora(p.pago_em)}` : ''}
+            {p.status === 'aguardando_confirmacao' && p.pago_em
+              ? ` · conferir até ${formatarDataCurta(new Date(new Date(p.pago_em).getTime() + 6 * 24 * 60 * 60 * 1000).toISOString())} (depois disso o serviço dela pausa até você confirmar)`
+              : ''}
             {p.observacao ? ` · ${p.observacao}` : ''}
           </div>
           {p.status === 'aguardando_confirmacao' && (

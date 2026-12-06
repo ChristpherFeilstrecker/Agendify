@@ -108,7 +108,22 @@ export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): 
     return { ...base, situacao: 'em_dia', bloqueada: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
   }
   if (pagamento.status === 'aguardando_confirmacao') {
-    return { ...base, situacao: 'aguardando_confirmacao', bloqueada: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
+    // Comprovante enviado libera o serviço por mais 7 dias a
+    // partir do envio, para o dono conferir sem travar quem já
+    // pagou. Passou disso sem confirmação, bloqueia até ele
+    // confirmar (ou recusar) no painel.
+    const enviadoEm = pagamento.pago_em ? new Date(pagamento.pago_em).getTime() : agora.getTime();
+    const limiteConfirmacao = Math.max(limiteBloqueio.getTime(), enviadoEm + 7 * 24 * 60 * 60 * 1000);
+    const bloqueada = agora.getTime() >= limiteConfirmacao;
+    return {
+      ...base,
+      situacao: 'aguardando_confirmacao',
+      bloqueada,
+      teste_ate: null,
+      vencimento,
+      tolerancia_ate: new Date(limiteConfirmacao - 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      pagamento,
+    };
   }
   const bloqueada = agora.getTime() >= limiteBloqueio.getTime();
   return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };

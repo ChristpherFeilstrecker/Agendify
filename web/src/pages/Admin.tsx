@@ -224,11 +224,19 @@ export default function Admin() {
           <button className="btn btn-secundario" onClick={() => setAba('pagamento')}>Ir para Pagamento</button>
         </div>
       )}
-      {bloqueada && (
+      {bloqueada && assinatura?.situacao === 'aguardando_confirmacao' ? (
+        <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
+          <strong>Comprovante em análise há mais de 7 dias.</strong> O serviço foi pausado até concluirmos a conferência. Se precisar de urgência, fale com o suporte.
+        </div>
+      ) : bloqueada ? (
         <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
           <strong>Serviço bloqueado por pendência financeira.</strong> A agenda e os novos agendamentos estão travados. Pague a fatura na aba Pagamento e envie o comprovante para liberar o acesso.
         </div>
-      )}
+      ) : assinatura?.situacao === 'aguardando_confirmacao' ? (
+        <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
+          <strong>Comprovante recebido.</strong> Seu serviço segue liberado enquanto conferimos o pagamento{assinatura.tolerancia_ate ? ` (prazo de conferência até ${formatarDataCurta(assinatura.tolerancia_ate)})` : ''}. Você verá um aviso aqui quando for confirmado.
+        </div>
+      ) : null}
       {assinatura?.situacao === 'teste' && (
         <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF' }}>
           Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}. A primeira mensalidade vence no dia 10 do mês seguinte ao fim do teste, com tolerância até o dia 17.
@@ -579,7 +587,7 @@ export default function Admin() {
                 <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setComprovante(e.target.files?.[0] ?? null)} required />
                 <button className="btn" type="submit" disabled={!comprovante}>Enviar comprovante</button>
               </form>
-              <p className="muted">Depois do envio, o status fica como “aguardando confirmação” até conferirmos o recebimento. Você verá um aviso aqui quando o pagamento for confirmado.</p>
+              <p className="muted">Depois do envio, seu serviço fica liberado por 7 dias enquanto conferimos o recebimento. Você verá um aviso aqui quando o pagamento for confirmado.</p>
             </>
             )
           ) : (
