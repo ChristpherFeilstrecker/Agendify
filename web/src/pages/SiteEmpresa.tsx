@@ -45,8 +45,9 @@ export default function SiteEmpresa() {
     return (
       <div className="container">
         <div className="card">
-          <h1>Página não encontrada</h1>
+          <h1>{erro.includes('indisponível') ? 'Site temporariamente indisponível' : 'Página não encontrada'}</h1>
           <p className="erro">{erro}</p>
+          {erro.includes('indisponível') && <p>Você ainda pode agendar seu horário normalmente:</p>}
           <p><Link to={`/${slug}`}>Ir para o agendamento</Link></p>
         </div>
       </div>

@@ -16,6 +16,7 @@ interface EmpresaMaster {
   plano_nome: string;
   plano_preco: number;
   site_adicional_ativo?: boolean;
+  site_cobrar_no_teste?: boolean;
   whatsapp_telefone: string | null;
   master?: { nome_usuario: string; email: string } | null;
   pagamento_mes: { id: string; status: string; valor: number; competencia: string };
@@ -533,6 +534,19 @@ export default function Master() {
                     >
                       {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
                     </button>
+                    {e.site_adicional_ativo && (
+                      <button
+                        className="btn btn-secundario"
+                        onClick={() =>
+                          void acao(
+                            () => api(`/api/master/empresas/${e.id}/site`, { method: 'PUT', body: JSON.stringify({ cobrar_no_teste: !e.site_cobrar_no_teste }) }, token).then(() => undefined),
+                            e.site_cobrar_no_teste ? `Site de ${e.nome_exibicao} volta a ser grátis no teste.` : `Site de ${e.nome_exibicao} passa a ser cobrado no teste (R$ 9,90, vence dia 10).`,
+                          )
+                        }
+                      >
+                        {e.site_cobrar_no_teste ? 'Site no teste: cobrando' : 'Site no teste: grátis'}
+                      </button>
+                    )}
                     <button
                       className="btn btn-secundario"
                       onClick={() =>

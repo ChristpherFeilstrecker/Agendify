@@ -68,6 +68,8 @@ export type SituacaoAssinatura = 'teste' | 'em_dia' | 'pendente' | 'aguardando_c
 export interface AssinaturaInfo {
   situacao: SituacaoAssinatura;
   bloqueada: boolean;
+  /** Só o site bloqueado (teste com site cobrado e não pago). */
+  site_bloqueada?: boolean;
   bloqueio_manual: boolean;
   teste_meses: number;
   primeiro_mes_pago: string;
@@ -84,7 +86,7 @@ export interface AssinaturaInfo {
 export async function situacaoAssinatura(empresa: Empresa, agora = new Date()): Promise<AssinaturaInfo> {
   const info = await calcularSituacao(empresa, agora);
   // Bloqueio manual do master vale por cima de qualquer situação.
-  if (empresa.bloqueio_manual) return { ...info, bloqueada: true, bloqueio_manual: true };
+  if (empresa.bloqueio_manual) return { ...info, bloqueada: true, site_bloqueada: true, bloqueio_manual: true };
   return info;
 }
 
@@ -106,21 +108,26 @@ async function calcularSituacao(empresa: Empresa, agora: Date): Promise<Assinatu
     const vencimento = `${mesAtual}-${String(DIA_VENCIMENTO).padStart(2, '0')}`;
     const limiteBloqueio = new Date(agora.getFullYear(), agora.getMonth(), DIA_BLOQUEIO, 0, 0, 0);
     let bloqueada = false;
+    let siteBloqueada = false;
     let toleranciaAte = `${mesAtual}-17`;
     if (Number(pagamento.valor) > 0 && pagamento.status !== 'confirmado') {
+      let limite = limiteBloqueio.getTime();
       if (pagamento.status === 'aguardando_confirmacao') {
         const enviadoEm = pagamento.pago_em ? new Date(pagamento.pago_em).getTime() : agora.getTime();
-        const limiteConfirmacao = Math.max(limiteBloqueio.getTime(), enviadoEm + 7 * 24 * 60 * 60 * 1000);
-        bloqueada = agora.getTime() >= limiteConfirmacao;
-        toleranciaAte = new Date(limiteConfirmacao - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-      } else {
-        bloqueada = agora.getTime() >= limiteBloqueio.getTime();
+        limite = Math.max(limiteBloqueio.getTime(), enviadoEm + 7 * 24 * 60 * 60 * 1000);
+        toleranciaAte = new Date(limite - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       }
+      const passouDoPrazo = agora.getTime() >= limite;
+      // No teste: WhatsApp não pago trava tudo; site não pago
+      // (cliente com domínio próprio) trava só o site.
+      bloqueada = passouDoPrazo && Number(pagamento.valor_whatsapp ?? 0) > 0;
+      siteBloqueada = passouDoPrazo && Number(pagamento.valor_site ?? 0) > 0;
     }
     return {
       ...base,
       situacao: 'teste',
       bloqueada,
+      site_bloqueada: siteBloqueada,
       bloqueio_manual: false,
       teste_ate: `${primeiroMesPago}-09`,
       vencimento: `${primeiroMesPago}-${String(DIA_VENCIMENTO).padStart(2, '0')}`,
@@ -147,6 +154,7 @@ async function calcularSituacao(empresa: Empresa, agora: Date): Promise<Assinatu
       ...base,
       situacao: 'aguardando_confirmacao',
       bloqueada,
+      site_bloqueada: bloqueada,
       bloqueio_manual: false,
       teste_ate: null,
       vencimento,
@@ -155,5 +163,5 @@ async function calcularSituacao(empresa: Empresa, agora: Date): Promise<Assinatu
     };
   }
   const bloqueada = agora.getTime() >= limiteBloqueio.getTime();
-  return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, bloqueio_manual: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
+  return { ...base, situacao: bloqueada ? 'bloqueada' : 'pendente', bloqueada, site_bloqueada: bloqueada, bloqueio_manual: false, teste_ate: null, vencimento, tolerancia_ate: toleranciaAte, pagamento };
 }

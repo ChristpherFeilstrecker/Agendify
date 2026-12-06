@@ -1,5 +1,5 @@
 import { planoDe, SITE_ADICIONAL_PRECO } from '../config/planos';
-import { db, siteAdicionalAtivo, type Empresa } from './empresaService';
+import { db, siteInfo, type Empresa } from './empresaService';
 import { fecharUsoWhatsapp } from './whatsappService';
 
 export interface PlataformaConfig {
@@ -164,6 +164,28 @@ export async function limiteAbsorcaoWhatsappTeste(): Promise<number> {
   }
 }
 
+
+/**
+ * O site é cobrável na competência? Regras:
+ * - fora do teste: cobra se o adicional está ligado;
+ * - no teste: só cobra se o master marcou "cobrar site no teste"
+ *   (cliente com domínio próprio apontando para o site);
+ * - a primeira cobrança cai no primeiro dia 10 a partir da
+ *   ativação: contratou dia 15, só paga no dia 10 do mês seguinte;
+ *   contratou entre dia 1 e 10, já paga nesse dia 10.
+ */
+async function valorSiteDaCompetencia(empresa: Empresa, competencia: string, emTeste: boolean): Promise<number> {
+  const info = await siteInfo(empresa.id);
+  if (!info.ativo) return 0;
+  if (emTeste && !info.cobrarNoTeste) return 0;
+  if (info.ativadoEm) {
+    const [ano, mes] = competencia.split('-').map(Number);
+    const dia10 = new Date(Date.UTC(ano, mes - 1, 10, 23, 59, 59));
+    if (info.ativadoEm.getTime() > dia10.getTime()) return 0;
+  }
+  return SITE_ADICIONAL_PRECO;
+}
+
 async function montarValores(
   empresa: Empresa,
   competencia: string,
@@ -182,7 +204,7 @@ async function montarValores(
   const limiteAbsorcao = emTeste ? await limiteAbsorcaoWhatsappTeste() : 0;
   const absorvido = emTeste && pendentes.total <= limiteAbsorcao;
   const valorWhatsapp = absorvido ? 0 : pendentes.total;
-  const valorSite = !emTeste && (await siteAdicionalAtivo(empresa.id)) ? SITE_ADICIONAL_PRECO : 0;
+  const valorSite = await valorSiteDaCompetencia(empresa, competencia, emTeste);
   return {
     valor_plano: valorPlano,
     valor_whatsapp: valorWhatsapp,
@@ -299,7 +321,7 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
     const emTeste = mes < primeiroMesPagoLocal(empresa);
     const planoMes = emTeste ? 0 : valorPlano;
     const whatsappMes = emTeste && pendentes.total <= limiteAbsorcao ? 0 : pendentes.total;
-    const siteMes = !emTeste && (await siteAdicionalAtivo(empresa.id)) ? SITE_ADICIONAL_PRECO : 0;
+    const siteMes = await valorSiteDaCompetencia(empresa, competencia, emTeste);
     meses.push({
       competencia,
       mes,

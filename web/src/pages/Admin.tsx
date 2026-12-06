@@ -89,6 +89,7 @@ export default function Admin() {
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [siteAtivo, setSiteAtivo] = useState(false);
+  const [siteBloqueado, setSiteBloqueado] = useState(false);
   const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
@@ -153,9 +154,10 @@ export default function Admin() {
 
   useEffect(() => {
     if (aba === 'site' && sessao && !siteCarregado) {
-      api<{ site_ativo: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
+      api<{ site_ativo: boolean; site_bloqueado?: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
         .then((r) => {
           setSiteAtivo(r.site_ativo);
+          setSiteBloqueado(Boolean(r.site_bloqueado));
           if (r.conteudo) setFormSite({
             titulo: r.conteudo.titulo ?? '', sobre: r.conteudo.sobre ?? '', foto_capa_url: r.conteudo.foto_capa_url ?? '',
             fotos: r.conteudo.fotos ?? [], instagram: r.conteudo.instagram ?? '', endereco: r.conteudo.endereco ?? '',
@@ -772,7 +774,7 @@ export default function Admin() {
             )}
             {pagamento.pagamento && (pagamento.valor_total > 0 || pagamento.pagamento.status === 'confirmado' || pagamento.pagamento.status === 'aguardando_confirmacao') ? (
             <>
-              <p>Plano: <strong>{pagamento.plano_nome}</strong>{pagamento.situacao !== 'teste' && pagamento.vencimento ? ` · pague até ${formatarDataCurta(pagamento.vencimento)}` : ''}{pagamento.situacao === 'teste' ? ' · fatura de WhatsApp do teste' : ''}</p>
+              <p>Plano: <strong>{pagamento.plano_nome}</strong>{pagamento.situacao !== 'teste' && pagamento.vencimento ? ` · pague até ${formatarDataCurta(pagamento.vencimento)}` : ''}{pagamento.situacao === 'teste' ? ' · fatura do teste' : ''}</p>
               <table>
                 <tbody>
                   <tr><td>Plano {pagamento.plano_nome}</td><td><strong>{formatarPreco(pagamento.valor_plano ?? pagamento.pagamento?.valor_plano ?? pagamento.valor_mensal)}</strong></td></tr>
@@ -921,6 +923,12 @@ export default function Admin() {
               <p className="muted">Para ativar, fale com o suporte na aba Suporte. O valor entra na sua mensalidade.</p>
             </>
           ) : (
+            <>
+            {siteBloqueado && (
+              <div className="card" style={{ borderColor: '#DC2626', background: '#FEF2F2' }}>
+                <strong>Site bloqueado por pendência de pagamento.</strong> Regularize na aba Pagamento para o site voltar ao ar. O agendamento das suas clientes segue funcionando normalmente.
+              </div>
+            )}
             <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify(formSite) }, token); }, 'Site salvo.'); }}>
               <p className="muted">Endereço do seu site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver como ficou</a></p>
               <label>Título (se vazio, usa o nome do salão)</label>
@@ -947,6 +955,7 @@ export default function Admin() {
               <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin.</p>
               <button className="btn" type="submit">Salvar site</button>
             </form>
+            </>
           )}
         </div>
       )}

@@ -64,3 +64,30 @@ export async function siteAdicionalAtivo(empresaId: string): Promise<boolean> {
     return false;
   }
 }
+
+
+export interface SiteInfo {
+  ativo: boolean;
+  cobrarNoTeste: boolean;
+  ativadoEm: Date | null;
+}
+
+/** Dados do adicional de site (tolerante se os scripts 14/15 ainda não rodaram). */
+export async function siteInfo(empresaId: string): Promise<SiteInfo> {
+  try {
+    const { data, error } = await db()
+      .from('empresas')
+      .select('site_adicional_ativo, site_cobrar_no_teste, site_ativado_em')
+      .eq('id', empresaId)
+      .maybeSingle();
+    if (error || !data) return { ativo: false, cobrarNoTeste: false, ativadoEm: null };
+    const row = data as { site_adicional_ativo?: boolean; site_cobrar_no_teste?: boolean; site_ativado_em?: string | null };
+    return {
+      ativo: Boolean(row.site_adicional_ativo),
+      cobrarNoTeste: Boolean(row.site_cobrar_no_teste),
+      ativadoEm: row.site_ativado_em ? new Date(row.site_ativado_em) : null,
+    };
+  } catch {
+    return { ativo: false, cobrarNoTeste: false, ativadoEm: null };
+  }
+}

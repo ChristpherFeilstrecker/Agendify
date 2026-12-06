@@ -2,7 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
-import { buscarEmpresaPorSlug, db, siteAdicionalAtivo } from '../services/empresaService';
+import { buscarEmpresaPorSlug, db, siteAdicionalAtivo, siteInfo } from '../services/empresaService';
 import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
@@ -1020,7 +1020,9 @@ router.get(
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
-    res.json({ site_ativo: await siteAdicionalAtivo(empresa.id), conteudo: data ?? null });
+    const info = await siteInfo(empresa.id);
+    const assinatura = await situacaoAssinatura(empresa);
+    res.json({ site_ativo: info.ativo, cobrar_no_teste: info.cobrarNoTeste, site_bloqueado: Boolean(assinatura.bloqueada || assinatura.site_bloqueada), conteudo: data ?? null });
   }),
 );
 

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { buscarEmpresaPorSlug, db, empresaPublica, siteAdicionalAtivo } from '../services/empresaService';
 import { calcularDisponibilidade, garantirSemColisao } from '../services/disponibilidadeService';
 import { asyncHandler } from '../middleware/errorHandler';
-import { badRequest, notFound } from '../utils/errors';
+import { badRequest, forbidden, notFound } from '../utils/errors';
 import { adicionarMinutos, somenteDigitos, telefoneValido } from '../utils/phoneDates';
 import { enfileirarMensagensAgendamento } from '../services/whatsappService';
 import { gerarPixComValor } from '../services/pixService';
@@ -309,6 +309,8 @@ router.get(
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
     if (!(await siteAdicionalAtivo(empresa.id))) throw notFound('Este salão ainda não tem site.');
+    const assinatura = await situacaoAssinatura(empresa);
+    if (assinatura.bloqueada || assinatura.site_bloqueada) throw forbidden('Site temporariamente indisponível.');
     const { data: conteudo } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
     const { data: profissionais } = await db().from('profissionais').select('id, nome, especialidade, foto_url').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
     const { data: servicos } = await db().from('servicos').select('id, nome, descricao, preco, duracao_minutos').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');

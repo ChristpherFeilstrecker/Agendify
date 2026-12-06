@@ -209,6 +209,7 @@ router.get(
         plano_nome: planoDe(e.plano).nome,
         plano_preco: planoDe(e.plano).precoMensal,
         site_adicional_ativo: Boolean((e as { site_adicional_ativo?: boolean }).site_adicional_ativo),
+        site_cobrar_no_teste: Boolean((e as { site_cobrar_no_teste?: boolean }).site_cobrar_no_teste),
         master: masterPorEmpresa.get(e.id) ?? null,
         teste_meses: assinatura.teste_meses,
         primeiro_mes_pago: assinatura.primeiro_mes_pago,
@@ -563,12 +564,18 @@ export default router;
 router.put(
   '/empresas/:id/site',
   asyncHandler(async (req, res) => {
-    const body = z.object({ ativo: z.boolean() }).parse(req.body);
+    const body = z.object({ ativo: z.boolean().optional(), cobrar_no_teste: z.boolean().optional() }).parse(req.body);
+    const atualizacao: Record<string, unknown> = {};
+    if (body.ativo !== undefined) atualizacao.site_adicional_ativo = body.ativo;
+    if (body.cobrar_no_teste !== undefined) atualizacao.site_cobrar_no_teste = body.cobrar_no_teste;
+    // Ligar o site ou passar a cobrar no teste marca o início:
+    // a primeira cobrança cai no primeiro dia 10 a partir daqui.
+    if (body.ativo === true || body.cobrar_no_teste === true) atualizacao.site_ativado_em = new Date().toISOString();
     const { data, error } = await db()
       .from('empresas')
-      .update({ site_adicional_ativo: body.ativo })
+      .update(atualizacao)
       .eq('id', String(req.params.id))
-      .select('id, slug, site_adicional_ativo')
+      .select('id, slug, site_adicional_ativo, site_cobrar_no_teste')
       .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Empresa não encontrada');
