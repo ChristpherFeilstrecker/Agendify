@@ -122,6 +122,7 @@ export default function Master() {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [empresas, setEmpresas] = useState<EmpresaMaster[]>([]);
+  const [carregandoEmpresas, setCarregandoEmpresas] = useState(true);
   const [pagamentos, setPagamentos] = useState<PagamentoMaster[]>([]);
   const [pendentes, setPendentes] = useState<PagamentoMaster[]>([]);
   const [filtroStatus, setFiltroStatus] = useState('aguardando_confirmacao');
@@ -163,6 +164,7 @@ export default function Master() {
       api<RelatorioWhatsapp>(`/api/master/relatorio-whatsapp?mes=${mesRelatorio}`, {}, token),
     ]);
     setEmpresas(emps);
+    setCarregandoEmpresas(false);
     setPagamentos(pags);
     setPendentes(pends);
     setRelatorio(rel);
@@ -615,7 +617,10 @@ export default function Master() {
               placeholder="Buscar por nome ou endereço (slug)…"
               aria-label="Buscar empresa"
             />
-            {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada ainda. Use a subaba Cadastro.</p>}
+            {carregandoEmpresas && empresas.length === 0 && (
+              <p className="carregando"><span className="spinner" aria-hidden="true" /> Carregando empresas…</p>
+            )}
+            {!carregandoEmpresas && empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada ainda. Use a subaba Cadastro.</p>}
             {empresas.length > 0 && empresas.filter((e) => `${e.nome_exibicao} ${e.slug}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase())).length === 0 && (
               <p className="muted">Nenhuma empresa encontrada para "{buscaEmpresa}".</p>
             )}
