@@ -543,7 +543,6 @@ export default function Master() {
           {subAbaEmpresas === 'cadastro' && (
           <div className="card">
             <h2>Cadastrar empresa</h2>
-            <p className="muted">Cria o salão já com o usuário master dele (o dono do salão). Você entrega pra empresa o link de agendamento, o link do admin e esse login master.</p>
             <form onSubmit={cadastrarEmpresa}>
               <label>Nome da empresa (como aparece pro cliente)</label>
               <input
@@ -562,7 +561,6 @@ export default function Master() {
                 placeholder="salao-da-maria"
                 required
               />
-              <p className="muted">Link de agendamento: {window.location.origin}/{novaEmpresa.slug || '...'} · Link do admin: {window.location.origin}/admin/{novaEmpresa.slug || '...'}</p>
               <label>Plano</label>
               <select value={novaEmpresa.plano} onChange={(e) => setNovaEmpresa((n) => ({ ...n, plano: e.target.value }))}>
                 {PLANOS_OPCOES.map((p) => (
@@ -579,19 +577,7 @@ export default function Master() {
                 value={novaEmpresa.teste_meses}
                 onChange={(e) => setNovaEmpresa((n) => ({ ...n, teste_meses: e.target.value }))}
               />
-              <p className="muted">
-                {(() => {
-                  const meses = Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0));
-                  const fimTeste = new Date();
-                  fimTeste.setMonth(fimTeste.getMonth() + meses);
-                  const venc = new Date(fimTeste.getFullYear(), fimTeste.getMonth(), 10, 23, 59, 59);
-                  if (venc.getTime() <= fimTeste.getTime()) venc.setMonth(venc.getMonth() + 1);
-                  const primeiro = `${venc.getFullYear()}-${String(venc.getMonth() + 1).padStart(2, '0')}`;
-                  return meses === 0
-                    ? `Sem cortesia: a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')}, como todas as empresas.`
-                    : `Teste até ${formatarDataCurta(fimTeste.toISOString())} e a primeira mensalidade vence em 10/${primeiro.split('-').reverse().join('/')} (${formatarMesAno(primeiro)}), alinhada no calendário único. No teste o plano é grátis, mas o WhatsApp é cobrado todo mês (até ${formatarPreco(Number(config.limite_absorcao_whatsapp_teste ?? 5))}/mês é por sua conta, ajustável em Configuração).`;
-                })()}
-              </p>
+
               <label>Usuário master da empresa</label>
               <input value={novaEmpresa.master_usuario} onChange={(e) => setNovaEmpresa((n) => ({ ...n, master_usuario: e.target.value }))} placeholder="Ex.: maria" required />
               <label>E-mail do master (pra recuperar a senha)</label>
