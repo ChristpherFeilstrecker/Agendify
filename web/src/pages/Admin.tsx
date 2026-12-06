@@ -413,8 +413,9 @@ export default function Admin() {
           : servicos;
         const camposServico = (
           <>
-            <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
-            <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
+            <div className="grade-campos grade-2">
+              <div><label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required /></div>
+              <div>
             <label>Profissional</label>
             <select
               value=""
@@ -430,6 +431,9 @@ export default function Admin() {
                 <option key={p.id} value={p.id}>{p.nome}</option>
               ))}
             </select>
+              </div>
+            </div>
+            <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
             {Object.entries(formServ.profissionais).map(([profId, v]) => {
               const prof = profissionais.find((p) => p.id === profId);
               if (!prof) return null;
