@@ -726,12 +726,18 @@ export default function Master() {
           </div>
           )}
           {subAbaPagamentos === 'mensalidades' && (
+          <>
           <div className="card">
             <h2>Mensalidades do mês</h2>
             <p className="muted">Situação de cada empresa neste mês. Se o pagamento caiu direto na sua conta (sem comprovante no sistema), confirme aqui mesmo.</p>
-            {empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada.</p>}
+            {carregandoEmpresas && empresas.length === 0 && (
+              <p className="carregando"><span className="spinner" aria-hidden="true" /> Carregando empresas…</p>
+            )}
+            {!carregandoEmpresas && empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada.</p>}
+          </div>
             {empresas.map((e) => (
-              <div className="linha" key={e.id}>
+              <div className="card" key={e.id}>
+              <div className="linha" style={{ borderBottom: 'none', padding: 0 }}>
                 <div>
                   <strong>{e.nome_exibicao}</strong>
                   <div className="muted">
@@ -830,8 +836,9 @@ export default function Master() {
                   )}
                 </div>
               </div>
+              </div>
             ))}
-          </div>
+          </>
           )}
           {subAbaPagamentos === 'historico' && (
           <div className="card">
