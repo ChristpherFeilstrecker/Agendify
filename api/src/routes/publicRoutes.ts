@@ -81,12 +81,21 @@ router.get(
     if (profissionalId) {
       const { data, error } = await supabase
         .from('profissional_servicos')
-        .select('servicos(id, nome, descricao, foto_url, preco, duracao_minutos, ativo)')
+        .select('preco, duracao_minutos, servicos(id, nome, descricao, foto_url, preco, duracao_minutos, ativo)')
         .eq('profissional_id', profissionalId);
       if (error) throw error;
-      const servicos = (data ?? [])
-        .map((row: { servicos: unknown }) => row.servicos)
-        .filter((s): s is { ativo: boolean } => Boolean(s && typeof s === 'object' && (s as { ativo: boolean }).ativo));
+      type Linha = {
+        preco: number | null;
+        duracao_minutos: number | null;
+        servicos: { id: string; nome: string; descricao: string | null; foto_url: string | null; preco: number; duracao_minutos: number; ativo: boolean } | null;
+      };
+      const servicos = ((data ?? []) as unknown as Linha[])
+        .filter((row) => row.servicos?.ativo)
+        .map((row) => ({
+          ...row.servicos!,
+          preco: row.preco ?? row.servicos!.preco,
+          duracao_minutos: row.duracao_minutos ?? row.servicos!.duracao_minutos,
+        }));
       res.json(servicos);
       return;
     }
@@ -150,14 +159,17 @@ router.post(
       supabase.from('clientes').select('id, nome, telefone').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle(),
       supabase.from('profissionais').select('id, nome').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
       supabase.from('servicos').select('id, nome, preco, duracao_minutos').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
-      supabase.from('profissional_servicos').select('profissional_id').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
+      supabase.from('profissional_servicos').select('profissional_id, preco, duracao_minutos').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
     ]);
     if (!cliente) throw notFound('Cliente não encontrado');
     if (!profissional) throw notFound('Profissional não encontrado');
     if (!servico) throw notFound('Serviço não encontrado');
     if (!vinculo) throw badRequest('Este profissional não realiza este serviço');
 
-    const fim = adicionarMinutos(inicio, servico.duracao_minutos);
+    // Preço/duração do vínculo (profissional pode cobrar diferente).
+    const precoCobrado = vinculo.preco ?? servico.preco;
+    const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
+    const fim = adicionarMinutos(inicio, duracao);
     await garantirSemColisao(body.profissional_id, inicio, fim);
 
     const { data: criado, error } = await supabase
@@ -170,7 +182,7 @@ router.post(
         data_hora_inicio: inicio.toISOString(),
         data_hora_fim: fim.toISOString(),
         status: 'agendado',
-        preco_cobrado: servico.preco,
+        preco_cobrado: precoCobrado,
       })
       .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
       .single();

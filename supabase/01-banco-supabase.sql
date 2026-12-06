@@ -434,3 +434,8 @@ alter table empresas
 -- 23) Limite de absorção de WhatsApp na cortesia (editável no master).
 alter table plataforma_config
   add column if not exists limite_absorcao_whatsapp_teste numeric(10,2) not null default 5;
+
+-- 24) Preço e duração por profissional no vínculo.
+alter table profissional_servicos
+  add column if not exists preco numeric(10,2),
+  add column if not exists duracao_minutos int check (duracao_minutos is null or duracao_minutos > 0);

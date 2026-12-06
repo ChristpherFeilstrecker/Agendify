@@ -31,3 +31,5 @@ A janela de 24h funciona assim: dentro dela, a confirmação sai como mensagem d
 `11-bloqueio-manual.sql` adiciona o bloqueio manual de empresa pelo master. Rode depois do 10.
 
 `12-limite-whatsapp-teste.sql` adiciona o limite de absorção de WhatsApp na cortesia, editável no master. Rode depois do 11.
+
+`13-preco-por-profissional.sql` adiciona preço/duração por profissional no vínculo serviço×profissional. Rode depois do 12.

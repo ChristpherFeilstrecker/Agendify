@@ -73,7 +73,14 @@ export default function Admin() {
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
 
   const [formProf, setFormProf] = useState({ nome: '', especialidade: '', foto_url: '' });
-  const [formServ, setFormServ] = useState({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissional_ids: [] as string[] });
+  const [formServ, setFormServ] = useState({
+    nome: '',
+    descricao: '',
+    preco: '',
+    duracao_minutos: '30',
+    profissionais: {} as Record<string, { preco: string; duracao_minutos: string }>,
+  });
+  const [editandoServico, setEditandoServico] = useState<string | null>(null);
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
   const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
@@ -399,25 +406,96 @@ export default function Admin() {
             <h2>Serviços</h2>
             {servicos.map((s) => (
               <div className="linha" key={s.id}>
-                <div><strong>{s.nome}</strong><div className="muted">{formatarPreco(s.preco)} · {s.duracao_minutos} min {s.ativo === false ? '· inativo' : ''}</div></div>
-                {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/servicos/${s.id}`, { method: 'DELETE' }, token); }, 'Serviço excluído.')}>Excluir</button>}
+                <div>
+                  <strong>{s.nome}</strong>
+                  <div className="muted">Preço base {formatarPreco(s.preco)} · {s.duracao_minutos} min {s.ativo === false ? '· inativo' : ''}</div>
+                  {(s.profissional_servicos ?? []).map((v) => {
+                    const prof = profissionais.find((p) => p.id === v.profissional_id);
+                    if (!prof) return null;
+                    return (
+                      <div className="muted" key={v.profissional_id}>
+                        {prof.nome} · {formatarPreco(v.preco ?? s.preco)} · {v.duracao_minutos ?? s.duracao_minutos} min
+                      </div>
+                    );
+                  })}
+                  {(s.profissional_servicos ?? []).length === 0 && <div className="muted">Nenhum profissional vinculado</div>}
+                </div>
+                {master && (
+                  <div className="acoes">
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() => {
+                        const profs: Record<string, { preco: string; duracao_minutos: string }> = {};
+                        for (const v of s.profissional_servicos ?? []) {
+                          profs[v.profissional_id] = { preco: v.preco != null ? String(v.preco) : '', duracao_minutos: v.duracao_minutos != null ? String(v.duracao_minutos) : '' };
+                        }
+                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), profissionais: profs });
+                        setEditandoServico(s.id);
+                      }}
+                    >
+                      Editar
+                    </button>
+                    <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/servicos/${s.id}`, { method: 'DELETE' }, token); }, 'Serviço excluído.')}>Excluir</button>
+                  </div>
+                )}
               </div>
             ))}
             {master && (
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify({ nome: formServ.nome, descricao: formServ.descricao || null, preco: Number(formServ.preco), duracao_minutos: Number(formServ.duracao_minutos), profissional_ids: formServ.profissional_ids }) }, token); setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissional_ids: [] }); }, 'Serviço cadastrado.'); }}>
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => {
+                const profissionaisPayload = Object.entries(formServ.profissionais).map(([profissional_id, v]) => ({
+                  profissional_id,
+                  preco: v.preco === '' ? null : Number(v.preco),
+                  duracao_minutos: v.duracao_minutos === '' ? null : Number(v.duracao_minutos),
+                }));
+                const corpo = { nome: formServ.nome, descricao: formServ.descricao || null, preco: Number(formServ.preco), duracao_minutos: Number(formServ.duracao_minutos), profissionais: profissionaisPayload };
+                if (editandoServico) {
+                  await api(`/api/admin/${slug}/servicos/${editandoServico}`, { method: 'PUT', body: JSON.stringify(corpo) }, token);
+                } else {
+                  await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify(corpo) }, token);
+                }
+                setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {} });
+                setEditandoServico(null);
+              }, editandoServico ? 'Serviço atualizado.' : 'Serviço cadastrado.'); }}>
+                <h3 style={{ marginTop: 16 }}>{editandoServico ? 'Editar serviço' : 'Novo serviço'}</h3>
                 <label>Nome</label><input value={formServ.nome} onChange={(e) => setFormServ({ ...formServ, nome: e.target.value })} required />
                 <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
-                <label>Preço (R$)</label><input type="number" step="0.01" min="0" value={formServ.preco} onChange={(e) => setFormServ({ ...formServ, preco: e.target.value })} required />
-                <label>Duração (minutos)</label><input type="number" min="1" value={formServ.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, duracao_minutos: e.target.value })} required />
-                <label>Quem faz este serviço</label>
-                {profissionais.map((p) => (
-                  <div key={p.id}>
-                    <label>
-                      <input type="checkbox" style={{ width: 'auto' }} checked={formServ.profissional_ids.includes(p.id)} onChange={(e) => setFormServ({ ...formServ, profissional_ids: e.target.checked ? [...formServ.profissional_ids, p.id] : formServ.profissional_ids.filter((id) => id !== p.id) })} /> {p.nome}
-                    </label>
-                  </div>
-                ))}
-                <div style={{ marginTop: 12 }}><button className="btn" type="submit">Cadastrar serviço</button></div>
+                <div className="grade-campos grade-2">
+                  <div><label>Preço base (R$)</label><input type="number" step="0.01" min="0" value={formServ.preco} onChange={(e) => setFormServ({ ...formServ, preco: e.target.value })} required /></div>
+                  <div><label>Duração base (minutos)</label><input type="number" min="1" value={formServ.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, duracao_minutos: e.target.value })} required /></div>
+                </div>
+                <label>Quem faz este serviço (preço/duração próprios são opcionais; em branco vale o base)</label>
+                {profissionais.map((p) => {
+                  const v = formServ.profissionais[p.id];
+                  return (
+                    <div key={p.id} className="grade-campos" style={{ alignItems: 'end' }}>
+                      <div>
+                        <label>
+                          <input
+                            type="checkbox"
+                            style={{ width: 'auto' }}
+                            checked={Boolean(v)}
+                            onChange={(e) => {
+                              const profs = { ...formServ.profissionais };
+                              if (e.target.checked) profs[p.id] = { preco: '', duracao_minutos: '' };
+                              else delete profs[p.id];
+                              setFormServ({ ...formServ, profissionais: profs });
+                            }}
+                          /> {p.nome}
+                        </label>
+                      </div>
+                      {v && (
+                        <>
+                          <div><label>Preço de {p.nome.split(' ')[0]} (R$)</label><input type="number" step="0.01" min="0" placeholder={formServ.preco || 'base'} value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, preco: e.target.value } } })} /></div>
+                          <div><label>Duração (min)</label><input type="number" min="1" placeholder={formServ.duracao_minutos || 'base'} value={v.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [p.id]: { ...v, duracao_minutos: e.target.value } } })} /></div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+                <div style={{ marginTop: 12 }} className="acoes">
+                  <button className="btn" type="submit">{editandoServico ? 'Salvar alterações' : 'Cadastrar serviço'}</button>
+                  {editandoServico && <button className="btn btn-secundario" type="button" onClick={() => { setEditandoServico(null); setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {} }); }}>Cancelar edição</button>}
+                </div>
               </form>
             )}
           </div>

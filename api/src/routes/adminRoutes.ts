@@ -269,12 +269,34 @@ const servicoSchema = z.object({
   duracao_minutos: z.number().int().positive(),
   ativo: z.boolean().optional(),
   profissional_ids: z.array(z.string().uuid()).optional(),
+  profissionais: z
+    .array(
+      z.object({
+        profissional_id: z.string().uuid(),
+        preco: z.number().min(0).nullable().optional(),
+        duracao_minutos: z.number().int().positive().nullable().optional(),
+      }),
+    )
+    .optional(),
   produtos: z.array(z.object({ produto_id: z.string().uuid(), quantidade: z.number().positive() })).optional(),
 });
 
 async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servicoSchema>): Promise<void> {
   const supabase = db();
-  if (body.profissional_ids) {
+  if (body.profissionais) {
+    await supabase.from('profissional_servicos').delete().eq('servico_id', servicoId);
+    if (body.profissionais.length > 0) {
+      const { error } = await supabase.from('profissional_servicos').insert(
+        body.profissionais.map((p) => ({
+          profissional_id: p.profissional_id,
+          servico_id: servicoId,
+          preco: p.preco ?? null,
+          duracao_minutos: p.duracao_minutos ?? null,
+        })),
+      );
+      if (error) throw error;
+    }
+  } else if (body.profissional_ids) {
     await supabase.from('profissional_servicos').delete().eq('servico_id', servicoId);
     if (body.profissional_ids.length > 0) {
       const { error } = await supabase
@@ -300,7 +322,7 @@ router.get(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db()
       .from('servicos')
-      .select('*, profissional_servicos(profissional_id), servico_produtos(produto_id, quantidade)')
+      .select('*, profissional_servicos(profissional_id, preco, duracao_minutos), servico_produtos(produto_id, quantidade)')
       .eq('empresa_id', empresa.id)
       .order('nome');
     if (error) throw error;
@@ -313,7 +335,7 @@ router.post(
   requireMaster,
   asyncHandler(async (req, res) => {
     const body = servicoSchema.parse(req.body);
-    const { profissional_ids: _p, produtos: _pr, ...campos } = body;
+    const { profissional_ids: _p, profissionais: _pf, produtos: _pr, ...campos } = body;
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db().from('servicos').insert({ ...campos, empresa_id: empresa.id }).select('*').single();
     if (error) throw error;
@@ -327,7 +349,7 @@ router.put(
   requireMaster,
   asyncHandler(async (req, res) => {
     const body = servicoSchema.partial().parse(req.body);
-    const { profissional_ids: _p, produtos: _pr, ...campos } = body;
+    const { profissional_ids: _p, profissionais: _pf, produtos: _pr, ...campos } = body;
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db().from('servicos').update(campos).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
     if (error) throw error;

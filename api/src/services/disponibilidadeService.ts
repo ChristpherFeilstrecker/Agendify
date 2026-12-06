@@ -25,7 +25,14 @@ export async function calcularDisponibilidade(params: {
   if (servicoError) throw servicoError;
   if (!servico || !servico.ativo) throw notFound('Serviço não encontrado');
 
-  const duracao: number = servico.duracao_minutos;
+  // Duração do vínculo profissional+serviço, se houver; senão a base.
+  const { data: vinculo } = await supabase
+    .from('profissional_servicos')
+    .select('duracao_minutos')
+    .eq('profissional_id', params.profissionalId)
+    .eq('servico_id', params.servicoId)
+    .maybeSingle();
+  const duracao: number = vinculo?.duracao_minutos ?? servico.duracao_minutos;
   const diaSemana = diaSemanaDeData(params.data);
 
   const { data: horarios, error: horariosError } = await supabase
