@@ -534,7 +534,7 @@ export default function Master() {
                     >
                       {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
                     </button>
-                    {e.site_adicional_ativo && (
+                    {e.site_adicional_ativo && e.situacao === 'teste' && (
                       <button
                         className="btn btn-secundario"
                         onClick={() =>
