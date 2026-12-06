@@ -623,9 +623,9 @@ export default function Master() {
               .map((e) => (
               <div className="linha" key={e.id}>
                 <div>
-                  <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
+                  <strong>{e.nome_exibicao}</strong>
                   <div className="muted">
-                    Plano {e.plano_nome} ({formatarPreco(e.plano_preco)}/mês) · WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
+                    WhatsApp: {e.whatsapp_telefone ?? 'não cadastrado'}
                     {e.master ? ` · Master: ${e.master.nome_usuario} (${e.master.email})` : ''}
                   </div>
                   <div className="acoes" style={{ margin: '6px 0' }}>
@@ -743,7 +743,7 @@ export default function Master() {
             {empresas.map((e) => (
               <div className="linha" key={e.id}>
                 <div>
-                  <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}</span>
+                  <strong>{e.nome_exibicao}</strong>
                   <div className="muted">
                     <span className={`selo-status ${e.bloqueada || e.bloqueio_manual ? 'selo-bloqueada' : e.situacao === 'teste' ? 'selo-teste' : e.situacao === 'em_dia' ? 'selo-ok' : 'selo-pendente'}`}>
                       {e.bloqueio_manual ? 'Bloqueada manualmente' : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
