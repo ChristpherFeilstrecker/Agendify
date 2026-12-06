@@ -144,6 +144,7 @@ export interface Servico {
   duracao_minutos: number;
   ativo?: boolean;
   profissional_servicos?: Array<{ profissional_id: string; preco: number | null; duracao_minutos: number | null }>;
+  servico_produtos?: Array<{ produto_id: string; quantidade: number }>;
 }
 
 export class ApiError extends Error {

@@ -79,9 +79,13 @@ export default function Admin() {
     preco: '',
     duracao_minutos: '30',
     profissionais: {} as Record<string, { preco: string; duracao_minutos: string }>,
+    produtos: {} as Record<string, string>,
+    adicionarProduto: false,
   });
+  const [produtoParaAdicionar, setProdutoParaAdicionar] = useState('');
+  const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
-  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'produtos'>('consulta');
+  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro'>('consulta');
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
@@ -449,6 +453,67 @@ export default function Admin() {
               );
             })}
             {Object.keys(formServ.profissionais).length === 0 && <p className="muted">Selecione pelo menos uma profissional e clique em Adicionar.</p>}
+            <label>
+              <input
+                type="checkbox"
+                style={{ width: 'auto' }}
+                checked={formServ.adicionarProduto}
+                onChange={(e) => setFormServ({ ...formServ, adicionarProduto: e.target.checked })}
+              /> Adicionar produto (custo entra no financeiro)
+            </label>
+            {formServ.adicionarProduto && (
+              <>
+                <div className="grade-campos grade-2" style={{ alignItems: 'end' }}>
+                  <div>
+                    <select value={produtoParaAdicionar} onChange={(e) => setProdutoParaAdicionar(e.target.value)}>
+                      <option value="">Selecione o produto</option>
+                      {produtos.filter((x) => !formServ.produtos[x.id]).map((x) => (
+                        <option key={x.id} value={x.id}>{x.nome} · {formatarPreco(x.custo)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <button
+                      className="btn btn-secundario"
+                      type="button"
+                      disabled={!produtoParaAdicionar}
+                      onClick={() => { setFormServ({ ...formServ, produtos: { ...formServ.produtos, [produtoParaAdicionar]: '1' } }); setProdutoParaAdicionar(''); }}
+                    >
+                      Adicionar produto
+                    </button>
+                  </div>
+                </div>
+                {Object.entries(formServ.produtos).map(([prodId, qtd]) => {
+                  const prod = produtos.find((x) => x.id === prodId);
+                  if (!prod) return null;
+                  return (
+                    <div key={prodId} className="grade-campos" style={{ alignItems: 'end' }}>
+                      <div><strong>{prod.nome}</strong><div className="muted">{formatarPreco(prod.custo)} por uso</div></div>
+                      <div><label>Quantidade</label><input type="number" min="0.01" step="0.01" value={qtd} onChange={(e) => setFormServ({ ...formServ, produtos: { ...formServ.produtos, [prodId]: e.target.value } })} /></div>
+                      <div><button className="btn btn-perigo" type="button" onClick={() => { const prods = { ...formServ.produtos }; delete prods[prodId]; setFormServ({ ...formServ, produtos: prods }); }}>Remover</button></div>
+                    </div>
+                  );
+                })}
+                <div className="grade-campos" style={{ alignItems: 'end' }}>
+                  <div><label>Produto novo: nome</label><input value={novoProduto.nome} onChange={(e) => setNovoProduto({ ...novoProduto, nome: e.target.value })} placeholder="Ex.: Tintura" /></div>
+                  <div><label>Custo por uso (R$)</label><input type="number" step="0.01" min="0" value={novoProduto.custo} onChange={(e) => setNovoProduto({ ...novoProduto, custo: e.target.value })} /></div>
+                  <div>
+                    <button
+                      className="btn btn-secundario"
+                      type="button"
+                      disabled={!novoProduto.nome || !novoProduto.custo}
+                      onClick={() => void acao(async () => {
+                        const criado = await api<{ id: string }>(`/api/admin/${slug}/produtos`, { method: 'POST', body: JSON.stringify({ nome: novoProduto.nome, custo: Number(novoProduto.custo) }) }, token);
+                        setFormServ({ ...formServ, produtos: { ...formServ.produtos, [criado.id]: '1' } });
+                        setNovoProduto({ nome: '', custo: '' });
+                      }, 'Produto cadastrado e adicionado ao serviço.')}
+                    >
+                      Cadastrar e adicionar
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </>
         );
         const salvarServico = async () => {
@@ -459,19 +524,23 @@ export default function Admin() {
           }));
           if (profissionaisPayload.length === 0) throw new Error('Selecione pelo menos uma profissional que faz este serviço.');
           if (profissionaisPayload.some((p) => !(p.preco >= 0) || !(p.duracao_minutos > 0))) throw new Error('Preencha preço e duração de cada profissional.');
+          const produtosPayload = formServ.adicionarProduto
+            ? Object.entries(formServ.produtos).map(([produto_id, quantidade]) => ({ produto_id, quantidade: Number(quantidade) || 1 }))
+            : [];
           const corpo = {
             nome: formServ.nome,
             descricao: formServ.descricao || null,
             preco: Math.min(...profissionaisPayload.map((p) => p.preco)),
             duracao_minutos: profissionaisPayload[0].duracao_minutos,
             profissionais: profissionaisPayload,
+            produtos: produtosPayload,
           };
           if (editandoServico) {
             await api(`/api/admin/${slug}/servicos/${editandoServico}`, { method: 'PUT', body: JSON.stringify(corpo) }, token);
           } else {
             await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify(corpo) }, token);
           }
-          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {} });
+          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {}, produtos: {}, adicionarProduto: false });
           setEditandoServico(null);
           setSubAbaServicos('consulta');
         };
@@ -480,7 +549,6 @@ export default function Admin() {
           <div className="abas">
             <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
-            <button className={subAbaServicos === 'produtos' ? 'ativa' : ''} onClick={() => setSubAbaServicos('produtos')}>Produtos</button>
           </div>
           {subAbaServicos === 'consulta' && (
           <div className="card">
@@ -512,6 +580,14 @@ export default function Admin() {
                       );
                     })}
                   {(s.profissional_servicos ?? []).length === 0 && <div className="muted">Nenhum profissional vinculado</div>}
+                  {(s.servico_produtos ?? []).length > 0 && (
+                    <div className="muted">
+                      Produtos: {(s.servico_produtos ?? []).map((sp) => {
+                        const prod = produtos.find((x) => x.id === sp.produto_id);
+                        return prod ? `${prod.nome} ×${sp.quantidade} (${formatarPreco(prod.custo * sp.quantidade)})` : '';
+                      }).filter(Boolean).join(' · ')}
+                    </div>
+                  )}
                 </div>
                 {master && (
                   <div className="acoes">
@@ -522,7 +598,9 @@ export default function Admin() {
                         for (const v of s.profissional_servicos ?? []) {
                           profs[v.profissional_id] = { preco: String(v.preco ?? s.preco), duracao_minutos: String(v.duracao_minutos ?? s.duracao_minutos) };
                         }
-                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), profissionais: profs });
+                        const prods: Record<string, string> = {};
+                        for (const sp of s.servico_produtos ?? []) prods[sp.produto_id] = String(sp.quantidade);
+                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), profissionais: profs, produtos: prods, adicionarProduto: Object.keys(prods).length > 0 });
                         setEditandoServico(s.id);
                       }}
                     >
@@ -542,24 +620,6 @@ export default function Admin() {
               {camposServico}
               <div style={{ marginTop: 12 }}><button className="btn" type="submit">Cadastrar serviço</button></div>
             </form>
-          </div>
-          )}
-          {subAbaServicos === 'produtos' && (
-          <div className="card">
-            <h2>Produtos (custo por serviço)</h2>
-            {produtos.map((p) => (
-              <div className="linha" key={p.id}>
-                <span>{p.nome} · {formatarPreco(p.custo)}</span>
-                {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produtos/${p.id}`, { method: 'DELETE' }, token); }, 'Produto excluído.')}>Excluir</button>}
-              </div>
-            ))}
-            {master && (
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/produtos`, { method: 'POST', body: JSON.stringify({ nome: formProduto.nome, custo: Number(formProduto.custo) }) }, token); setFormProduto({ nome: '', custo: '' }); }, 'Produto cadastrado.'); }}>
-                <label>Nome</label><input value={formProduto.nome} onChange={(e) => setFormProduto({ ...formProduto, nome: e.target.value })} required />
-                <label>Custo (R$)</label><input type="number" step="0.01" min="0" value={formProduto.custo} onChange={(e) => setFormProduto({ ...formProduto, custo: e.target.value })} required />
-                <button className="btn" type="submit">Cadastrar produto</button>
-              </form>
-            )}
           </div>
           )}
           {editandoServico && (
