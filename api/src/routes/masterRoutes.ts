@@ -321,13 +321,22 @@ router.put(
 router.put(
   '/empresas/:id/cortesia',
   asyncHandler(async (req, res) => {
-    const body = z.object({ meses_adicionais: z.number().int().min(-12).max(12) }).parse(req.body);
+    const body = z
+      .object({
+        meses_adicionais: z.number().int().min(-12).max(12).optional(),
+        primeiro_mes_pago: z.string().regex(/^\d{4}-\d{2}$/, 'Use YYYY-MM').optional(),
+      })
+      .refine((b) => b.meses_adicionais !== undefined || b.primeiro_mes_pago !== undefined, 'Informe meses_adicionais ou primeiro_mes_pago')
+      .parse(req.body);
     const { data: empresa, error } = await db().from('empresas').select('*').eq('id', String(req.params.id)).maybeSingle();
     if (error) throw error;
     if (!empresa) throw notFound('Empresa não encontrada');
     const emp = empresa as Empresa;
-    const novoPrimeiroMes = somarMeses(primeiroMesPagoDe(emp), body.meses_adicionais);
-    const novoTesteMeses = Math.max(0, (emp.teste_meses ?? 0) + body.meses_adicionais);
+    const novoPrimeiroMes = body.primeiro_mes_pago ?? somarMeses(primeiroMesPagoDe(emp), body.meses_adicionais ?? 0);
+    const mesCadastro = competenciaDe(new Date(emp.criado_em)).slice(0, 7);
+    const [anoNovo, mesNovo] = novoPrimeiroMes.split('-').map(Number);
+    const [anoCad, mesCad] = mesCadastro.split('-').map(Number);
+    const novoTesteMeses = Math.max(0, (anoNovo - anoCad) * 12 + (mesNovo - mesCad));
     const { data, error: updateError } = await db()
       .from('empresas')
       .update({ teste_meses: novoTesteMeses, primeiro_mes_pago: novoPrimeiroMes })

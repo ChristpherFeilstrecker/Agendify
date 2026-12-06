@@ -138,6 +138,7 @@ export default function Master() {
   const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
   const [modalSenha, setModalSenha] = useState(false);
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
+  const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
   const [linksCopiados, setLinksCopiados] = useState('');
   const [buscaEmpresa, setBuscaEmpresa] = useState('');
   const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
@@ -175,6 +176,11 @@ export default function Master() {
     if (!token) return;
     carregar().catch((e: Error) => setErro(e.message));
   }, [token, carregar]);
+
+  useEffect(() => {
+    if (aba === 'pagamentos') setSubAbaPagamentos(pendentes.length > 0 ? 'comprovantes' : 'mensalidades');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba]);
 
   async function login(ev: React.FormEvent) {
     ev.preventDefault();
@@ -542,12 +548,29 @@ export default function Master() {
 
       {aba === 'pagamentos' && (
         <>
+          <div className="abas">
+            <button className={subAbaPagamentos === 'comprovantes' ? 'ativa' : ''} onClick={() => setSubAbaPagamentos('comprovantes')}>
+              Comprovantes{pendentes.length > 0 ? ` (${pendentes.length})` : ''}
+            </button>
+            <button className={subAbaPagamentos === 'mensalidades' ? 'ativa' : ''} onClick={() => setSubAbaPagamentos('mensalidades')}>
+              Mensalidades{empresas.filter((e) => e.situacao === 'pendente' || e.situacao === 'bloqueada').length > 0 ? ` (${empresas.filter((e) => e.situacao === 'pendente' || e.situacao === 'bloqueada').length})` : ''}
+            </button>
+            <button className={subAbaPagamentos === 'historico' ? 'ativa' : ''} onClick={() => setSubAbaPagamentos('historico')}>
+              Histórico
+            </button>
+            <button className={subAbaPagamentos === 'whatsapp' ? 'ativa' : ''} onClick={() => setSubAbaPagamentos('whatsapp')}>
+              WhatsApp
+            </button>
+          </div>
+          {subAbaPagamentos === 'comprovantes' && (
           <div className="card">
             <h2>Conferir comprovantes ({pendentes.length})</h2>
             <p className="muted">Empresas que pagaram e enviaram o comprovante. Abra o comprovante, confira se o dinheiro caiu na sua conta e confirme o recebimento para manter o serviço liberado.</p>
             {pendentes.length === 0 && <p className="muted">Nenhum comprovante aguardando conferência.</p>}
             {pendentes.map((p) => linhaPagamento(p))}
           </div>
+          )}
+          {subAbaPagamentos === 'mensalidades' && (
           <div className="card">
             <h2>Mensalidades do mês</h2>
             <p className="muted">Situação de cada empresa neste mês. Se o pagamento caiu direto na sua conta (sem comprovante no sistema), confirme aqui mesmo.</p>
@@ -565,6 +588,23 @@ export default function Master() {
                 </div>
                 <div className="acoes">
                   {e.situacao === 'em_dia' && <span className="ok">✓ Pago</span>}
+                  {e.situacao === 'teste' && (
+                    <>
+                      <span className="muted">Em cortesia, nada a confirmar</span>
+                      <button
+                        className="btn btn-secundario"
+                        onClick={() =>
+                          acao(async () => {
+                            const agora = new Date();
+                            const mesAtual = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
+                            await api(`/api/master/empresas/${e.id}/cortesia`, { method: 'PUT', body: JSON.stringify({ primeiro_mes_pago: mesAtual }) }, token);
+                          }, `Cortesia de ${e.nome_exibicao} encerrada. A mensalidade deste mês já pode ser confirmada aqui.`)
+                        }
+                      >
+                        Encerrar cortesia
+                      </button>
+                    </>
+                  )}
                   {e.situacao !== 'teste' && e.situacao !== 'em_dia' && e.pagamento_id && (
                     <button
                       className="btn"
@@ -581,6 +621,8 @@ export default function Master() {
               </div>
             ))}
           </div>
+          )}
+          {subAbaPagamentos === 'historico' && (
           <div className="card">
             <h2>Histórico de pagamentos</h2>
             <label>Filtrar por status</label>
@@ -594,6 +636,8 @@ export default function Master() {
             {pagamentos.length === 0 && <p className="muted">Nenhum pagamento neste filtro.</p>}
             {pagamentos.map((p) => linhaPagamento(p))}
           </div>
+          )}
+          {subAbaPagamentos === 'whatsapp' && (
           <div className="card">
           <h2>Relatório de WhatsApp do mês</h2>
           <p className="muted">Você paga a Meta centralizado; cada empresa reembolsa o uso junto com a mensalidade do mês seguinte, sem margem. O fechamento conta só mensagens entregues.</p>
@@ -623,6 +667,7 @@ export default function Master() {
             <p className="muted">Carregando relatório…</p>
           )}
           </div>
+          )}
         </>
       )}
 
