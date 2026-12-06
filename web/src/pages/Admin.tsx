@@ -560,7 +560,7 @@ export default function Admin() {
                   <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
               </table>
-              <p className="muted">O WhatsApp é pago pelo Agendify à Meta e repassado aqui a R$ 0,04 por mensagem paga. O valor é o fechamento do mês anterior, contando só mensagens entregues.</p>
+              <p className="muted">O valor de WhatsApp corresponde às mensagens pagas do mês anterior, a R$ 0,04 por mensagem entregue.</p>
               <p>
                 Status: <strong>{pagamento.pagamento ? (ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status) : ''}</strong>
                 {pagamento.pagamento?.status === 'aguardando_confirmacao' && ' — recebemos seu comprovante e estamos conferindo.'}
