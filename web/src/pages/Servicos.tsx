@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, aplicarCores, chaveCliente, chaveSelecao, formatarPreco, type Empresa, type Profissional, type Servico } from '../api';
+import { api, aplicarCores, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, salvarBrandingCache, type Empresa, type Profissional, type Servico } from '../api';
 
 export default function Servicos() {
   const { empresa: slug = '' } = useParams();
@@ -14,6 +14,8 @@ export default function Servicos() {
   const [carregandoServicos, setCarregandoServicos] = useState(false);
 
   useEffect(() => {
+    const cache = lerBrandingCache(slug);
+    if (cache) aplicarCores(cache);
     if (!localStorage.getItem(chaveCliente(slug))) {
       navigate(`/${slug}`);
       return;
@@ -22,6 +24,7 @@ export default function Servicos() {
       .then(([e, profs]) => {
         setEmpresa(e);
         aplicarCores(e);
+        salvarBrandingCache(slug, e);
         setProfissionais(profs);
       })
       .catch((err: Error) => setErro(err.message));

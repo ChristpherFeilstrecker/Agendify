@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, chaveCliente, chaveSelecao, formatarDataHora, formatarHora, formatarPreco, type Cliente, type Profissional, type Servico } from '../api';
+import { api, aplicarCores, lerBrandingCache, chaveCliente, chaveSelecao, formatarDataHora, formatarHora, formatarPreco, type Cliente, type Profissional, type Servico } from '../api';
 
 interface Slot { inicio: string; fim: string }
 interface AgendamentoCriado { id: string; data_hora_inicio: string; data_hora_fim: string; preco_cobrado: number }
@@ -22,6 +22,11 @@ export default function Agendamento() {
   const [erro, setErro] = useState('');
   const [confirmado, setConfirmado] = useState<AgendamentoCriado | null>(null);
   const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    const cache = lerBrandingCache(slug);
+    if (cache) aplicarCores(cache);
+  }, [slug]);
 
   useEffect(() => {
     const c = localStorage.getItem(chaveCliente(slug));

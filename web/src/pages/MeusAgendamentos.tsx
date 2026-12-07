@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, chaveCliente, formatarDataHora, formatarPreco, mascaraTelefone, somenteDigitos, type Cliente } from '../api';
+import { api, aplicarCores, lerBrandingCache, chaveCliente, formatarDataHora, formatarPreco, mascaraTelefone, somenteDigitos, type Cliente } from '../api';
 
 interface ItemAgendamento {
   id: string;
@@ -54,6 +54,11 @@ export default function MeusAgendamentos() {
     },
     [slug],
   );
+
+  useEffect(() => {
+    const cache = lerBrandingCache(slug);
+    if (cache) aplicarCores(cache);
+  }, [slug]);
 
   useEffect(() => {
     const salvo = localStorage.getItem(chaveCliente(slug));
