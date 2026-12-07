@@ -1,5 +1,5 @@
 const WHATSAPP = '5551989477910';
-const EMAIL = 'christopher.feilstrecker@gmail.com';
+const EMAIL = 'contato@pw.tec.br';
 const linkWhats = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
 
 const segmentos = [
