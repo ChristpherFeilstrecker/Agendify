@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, formatarPreco } from '../api';
+import { api, formatarPreco, lerBrandingCache, salvarBrandingCache } from '../api';
 
 interface SitePublico {
   empresa: {
@@ -36,6 +36,7 @@ export default function SiteEmpresa() {
     api<SitePublico>(`/api/${slug}/site`)
       .then((s) => {
         setSite(s);
+        salvarBrandingCache(slug, s.empresa);
         document.title = `${s.empresa.nome_exibicao} | Agendamento online`;
       })
       .catch((err: Error) => setErro(err.message));
@@ -53,7 +54,22 @@ export default function SiteEmpresa() {
       </div>
     );
   }
-  if (!site) return <div className="container"><div className="card"><p>Carregando…</p></div></div>;
+  if (!site) {
+    const cache = lerBrandingCache(slug);
+    if (cache) {
+      return (
+        <div className="site-empresa" style={{ '--cor-primaria': cache.cor_primaria || '#7C3AED' } as React.CSSProperties}>
+          <header className="site-capa" style={{ background: `linear-gradient(140deg, ${cache.cor_primaria || '#7C3AED'}, ${cache.cor_secundaria || '#EC4899'})` }}>
+            {cache.imagem_url && <img className="site-logo" src={cache.imagem_url} alt={cache.nome_exibicao} />}
+            <h1>{cache.nome_exibicao}</h1>
+            <p>Agende seu horário online, em menos de um minuto.</p>
+          </header>
+          <main className="site-corpo"><p className="muted">Carregando…</p></main>
+        </div>
+      );
+    }
+    return <div className="container"><div className="card"><p>Carregando…</p></div></div>;
+  }
 
   const { empresa, conteudo, profissionais, servicos, vinculos, horarios } = site;
   const primaria = empresa.cor_primaria ?? '#7C3AED';
