@@ -257,7 +257,6 @@ export default function SiteEmpresa() {
         )}
 
         <section className="site-contato">
-          <h2>Contato</h2>
           <div className="landing-ctas">
             <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
             {conteudo?.endereco && (
@@ -269,11 +268,11 @@ export default function SiteEmpresa() {
 
       <footer className="site-rodape">
         <div className="site-rodape-colunas">
-          <div>
+          <div className="site-rodape-contato">
             <strong>Contato</strong>
-            {conteudo?.endereco && <p><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
-            {empresa.whatsapp_telefone && <p><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
-            {empresa.email && <p><a className="site-endereco-rodape" href={`mailto:${empresa.email}`}>{empresa.email}</a></p>}
+            {conteudo?.endereco && <p><span>Endereço</span><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
+            {empresa.whatsapp_telefone && <p><span>Telefone</span><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
+            {empresa.email && <p><span>E-mail</span><a className="site-endereco-rodape" href={`mailto:${empresa.email}`}>{empresa.email}</a></p>}
             {redesSociais.length > 0 && (
               <div className="site-redes">
                 {redesSociais.map((r) => (
