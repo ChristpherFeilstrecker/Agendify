@@ -205,6 +205,31 @@ export function formatarPreco(valor: number | string): string {
   return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+/** Identidade visual da empresa guardada no aparelho, pra tela já abrir na cor certa sem esperar a API. */
+export interface BrandingEmpresa {
+  nome_exibicao: string;
+  imagem_url: string | null;
+  cor_primaria: string | null;
+  cor_secundaria: string | null;
+}
+
+export function lerBrandingCache(slug: string): BrandingEmpresa | null {
+  try {
+    const bruto = localStorage.getItem(`plinweb-branding-${slug}`);
+    return bruto ? (JSON.parse(bruto) as BrandingEmpresa) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function salvarBrandingCache(slug: string, dados: BrandingEmpresa): void {
+  try {
+    localStorage.setItem(`plinweb-branding-${slug}`, JSON.stringify(dados));
+  } catch {
+    // sem cache, a tela só espera a API como antes
+  }
+}
+
 export function formatarDataHora(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 }

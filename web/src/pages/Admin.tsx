@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
+import { api, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 
 function formatarMesAno(anoMes: string): string {
   const [ano, mes] = anoMes.split('-');
@@ -230,12 +230,12 @@ export default function Admin() {
     setSessao(null);
   }
 
-  const [empresaPublica, setEmpresaPublica] = useState<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null } | null>(null);
+  const [empresaPublica, setEmpresaPublica] = useState<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null } | null>(() => lerBrandingCache(slug));
 
   useEffect(() => {
     if (!sessao) {
       api<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null }>(`/api/empresas/${slug}`)
-        .then(setEmpresaPublica)
+        .then((e) => { setEmpresaPublica(e); salvarBrandingCache(slug, e); })
         .catch(() => undefined);
     }
   }, [sessao, slug]);
@@ -1029,8 +1029,8 @@ export default function Admin() {
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <div className="grade-campos grade-2">
-              <CampoCor rotulo="Cor primária" valor={perfil.cor_primaria ?? '#7C3AED'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_primaria: hex }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_primaria: hex }) }, token); }, 'Cor primária salva.'); }} />
-              <CampoCor rotulo="Cor secundária" valor={perfil.cor_secundaria ?? '#EC4899'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_secundaria: hex }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_secundaria: hex }) }, token); }, 'Cor secundária salva.'); }} />
+              <CampoCor rotulo="Cor primária" valor={perfil.cor_primaria ?? '#7C3AED'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_primaria: hex }); salvarBrandingCache(slug, { nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url ?? null, cor_primaria: hex, cor_secundaria: perfil.cor_secundaria ?? null }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_primaria: hex }) }, token); }, 'Cor primária salva.'); }} />
+              <CampoCor rotulo="Cor secundária" valor={perfil.cor_secundaria ?? '#EC4899'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_secundaria: hex }); salvarBrandingCache(slug, { nome_exibicao: perfil.nome_exibicao, imagem_url: perfil.imagem_url ?? null, cor_primaria: perfil.cor_primaria ?? null, cor_secundaria: hex }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_secundaria: hex }) }, token); }, 'Cor secundária salva.'); }} />
             </div>
             <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
             <p className="muted">Cadastre sua chave Pix e o sistema gera o QR Code já com o valor de cada agendamento, ou da soma de vários serviços. A cliente não digita valor nenhum. A confirmação do recebimento continua manual: marque "pago" na agenda quando o dinheiro cair.</p>

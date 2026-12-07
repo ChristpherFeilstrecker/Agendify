@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, aplicarCores, chaveCliente, mascaraTelefone, type Cliente, type Empresa } from '../api';
+import { api, aplicarCores, chaveCliente, lerBrandingCache, mascaraTelefone, salvarBrandingCache, type Cliente, type Empresa } from '../api';
 
 export default function LoginEmpresa() {
   const { empresa: slug = '' } = useParams();
   const navigate = useNavigate();
-  const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const cacheInicial = lerBrandingCache(slug);
+  const [empresa, setEmpresa] = useState<Empresa | null>(
+    cacheInicial ? ({ ...cacheInicial, bloqueada: false } as Empresa) : null,
+  );
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   const [erro, setErro] = useState('');
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(!cacheInicial);
   const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
@@ -17,6 +20,7 @@ export default function LoginEmpresa() {
       .then((e) => {
         setEmpresa(e);
         aplicarCores(e);
+        salvarBrandingCache(slug, e);
       })
       .catch((err: Error) => setErro(err.message))
       .finally(() => setCarregando(false));
