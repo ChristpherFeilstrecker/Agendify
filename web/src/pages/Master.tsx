@@ -945,10 +945,6 @@ export default function Master() {
                 <input value={config.pix_chave ?? ''} onChange={(e) => setConfig({ ...config, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" />
               </div>
               <div>
-                <label>Nome do recebedor (como consta no banco)</label>
-                <input value={config.pix_nome_recebedor ?? ''} onChange={(e) => setConfig({ ...config, pix_nome_recebedor: e.target.value })} placeholder="Ex.: CHRISTOPHER FEILSTRECKER" />
-              </div>
-              <div>
                 <label>Cidade do recebedor</label>
                 <input value={config.pix_cidade ?? ''} onChange={(e) => setConfig({ ...config, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" />
               </div>

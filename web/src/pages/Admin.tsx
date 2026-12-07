@@ -924,7 +924,6 @@ export default function Admin() {
             <p className="muted">Cadastre sua chave Pix e o sistema gera o QR Code já com o valor de cada agendamento, ou da soma de vários serviços. A cliente não digita valor nenhum. A confirmação do recebimento continua manual: marque "pago" na agenda quando o dinheiro cair.</p>
             <div className="grade-campos">
               <div><label>Chave Pix</label><input value={perfil.pix_chave ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></div>
-              <div><label>Nome do recebedor (como consta no banco)</label><input value={perfil.pix_nome_recebedor ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_nome_recebedor: e.target.value })} placeholder="Ex.: MARIA SILVA" /></div>
               <div><label>Cidade do recebedor</label><input value={perfil.pix_cidade ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" /></div>
             </div>
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
