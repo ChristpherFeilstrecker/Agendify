@@ -10,6 +10,7 @@ interface SitePublico {
     cor_primaria: string | null;
     cor_secundaria: string | null;
     whatsapp_telefone: string | null;
+    email?: string | null;
   };
   conteudo: {
     titulo: string | null;
@@ -272,7 +273,7 @@ export default function SiteEmpresa() {
             <strong>Contato</strong>
             {conteudo?.endereco && <p><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
             {empresa.whatsapp_telefone && <p><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
-            {conteudo?.email_contato && <p><a className="site-endereco-rodape" href={`mailto:${conteudo.email_contato}`}>{conteudo.email_contato}</a></p>}
+            {empresa.email && <p><a className="site-endereco-rodape" href={`mailto:${empresa.email}`}>{empresa.email}</a></p>}
             {redesSociais.length > 0 && (
               <div className="site-redes">
                 {redesSociais.map((r) => (

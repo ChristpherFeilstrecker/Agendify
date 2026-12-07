@@ -1192,7 +1192,6 @@ export default function Admin() {
               </div>
               <div className="grade-campos grade-2">
                 <div><label>Endereço (rodapé do site)</label><input value={formSite.endereco} onChange={(e) => setFormSite({ ...formSite, endereco: e.target.value })} /></div>
-                <div><label>E-mail de contato (rodapé do site)</label><input type="email" value={formSite.email_contato} onChange={(e) => setFormSite({ ...formSite, email_contato: e.target.value })} placeholder="contato@seusalao.com.br" /></div>
               </div>
               <div className="grade-campos grade-2">
                 <div><label>Avaliação das clientes (ex.: 4,9)</label><input value={formSite.avaliacao} onChange={(e) => setFormSite({ ...formSite, avaliacao: e.target.value })} placeholder="Deixe vazio pra não mostrar" /></div>

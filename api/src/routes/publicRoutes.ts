@@ -378,6 +378,7 @@ router.get(
     const assinatura = await situacaoAssinatura(empresa);
     if (assinatura.bloqueada || assinatura.site_bloqueada) throw forbidden('Site temporariamente indisponível.');
     const { data: conteudo } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
+    const { data: donoEmpresa } = await db().from('usuarios_admin').select('email').eq('empresa_id', empresa.id).neq('papel', 'profissional').order('criado_em', { ascending: true }).limit(1).maybeSingle();
     let profs = await db().from('profissionais').select('id, nome, especialidade, foto_url, descricao').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
     if (profs.error && (profs.error as { code?: string }).code === '42703') {
       profs = await db().from('profissionais').select('id, nome, especialidade, foto_url').eq('empresa_id', empresa.id).eq('ativo', true).order('nome') as typeof profs;
