@@ -244,7 +244,32 @@ export default function Admin() {
     await acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify({ [campo]: valor }) }, token); }, valor ? 'Componente ligado no site.' : 'Componente desligado no site.');
   }
 
-  async function enviarImagem(arquivo: File): Promise<string> {
+  // Reduz a foto no navegador antes de enviar: o site abre mais rápido.
+  async function comprimirImagem(arquivo: File): Promise<File> {
+    if (!arquivo.type.startsWith('image/') || arquivo.type === 'image/gif') return arquivo;
+    try {
+      const bitmap = await createImageBitmap(arquivo);
+      const MAX = 1600;
+      const escala = Math.min(1, MAX / Math.max(bitmap.width, bitmap.height));
+      if (escala === 1 && arquivo.size < 400_000) return arquivo;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * escala);
+      canvas.height = Math.round(bitmap.height * escala);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return arquivo;
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const ehPng = arquivo.type === 'image/png';
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, ehPng ? 'image/png' : 'image/jpeg', 0.82));
+      if (!blob || blob.size >= arquivo.size) return arquivo;
+      const nome = ehPng ? arquivo.name : arquivo.name.replace(/\.[^.]+$/, '') + '.jpg';
+      return new File([blob], nome, { type: blob.type });
+    } catch {
+      return arquivo;
+    }
+  }
+
+  async function enviarImagem(arquivoOriginal: File): Promise<string> {
+    const arquivo = await comprimirImagem(arquivoOriginal);
     const form = new FormData();
     form.append('arquivo', arquivo);
     const r = await apiForm<{ url: string }>(`/api/admin/${slug}/upload-imagem`, form, token);

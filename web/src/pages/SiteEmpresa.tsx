@@ -52,7 +52,7 @@ function formatarTelefone(digitos: string): string {
   return digitos;
 }
 
-const FACHADA_PADRAO = 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796658365224-aa1667b4.jpg';
+const FACHADA_PADRAO = 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680720297-01a9fe1d.jpg';
 
 const SOBRE_PADRAO: Record<string, { titulo: string; texto: string }> = {
   a: {
@@ -72,7 +72,15 @@ const SOBRE_PADRAO: Record<string, { titulo: string; texto: string }> = {
 export default function SiteEmpresa() {
   const { empresa: slug = '' } = useParams();
   const [busca] = useSearchParams();
-  const [site, setSite] = useState<SitePublico | null>(null);
+  // Mostra o site na hora a partir do cache deste salão e atualiza em seguida.
+  const [site, setSite] = useState<SitePublico | null>(() => {
+    try {
+      const bruto = localStorage.getItem(`plinweb-site-${slug}`);
+      return bruto ? (JSON.parse(bruto) as SitePublico) : null;
+    } catch {
+      return null;
+    }
+  });
   const [erro, setErro] = useState('');
   const [categoriaDestaque, setCategoriaDestaque] = useState('');
 
@@ -81,9 +89,11 @@ export default function SiteEmpresa() {
       .then((s) => {
         setSite(s);
         salvarBrandingCache(slug, s.empresa);
+        try { localStorage.setItem(`plinweb-site-${slug}`, JSON.stringify(s)); } catch { /* cache é opcional */ }
         document.title = `${s.empresa.nome_exibicao} | Agendamento online`;
       })
-      .catch((err: Error) => setErro(err.message));
+      .catch((err: Error) => { if (!site) setErro(err.message); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
   if (erro) {
@@ -99,8 +109,15 @@ export default function SiteEmpresa() {
     );
   }
   if (!site) {
+    const cache = lerBrandingCache(slug);
     return (
-      <div className="site-carregando" role="status">
+      <div
+        className="site-carregando"
+        role="status"
+        style={cache ? { background: `linear-gradient(135deg, ${cache.cor_primaria ?? '#7C3AED'}, ${cache.cor_secundaria ?? '#EC4899'})`, color: '#fff' } : undefined}
+      >
+        {cache?.imagem_url && <img className="site-logo" src={cache.imagem_url} alt={cache.nome_exibicao} />}
+        {cache?.nome_exibicao && <p className="site-carregando-nome">{cache.nome_exibicao}</p>}
         <span className="spinner" />
         <p>Carregando…</p>
       </div>
@@ -180,26 +197,29 @@ export default function SiteEmpresa() {
     conteudo?.youtube ? { nome: 'YouTube', url: conteudo.youtube.startsWith('http') ? conteudo.youtube : `https://youtube.com/@${conteudo.youtube.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12s0-3.3-.4-4.8a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8c.2.9.9 1.6 1.8 1.8 1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.5.4-4.8.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z" /></svg> } : null,
     empresa.whatsapp_telefone ? { nome: 'WhatsApp', url: `https://wa.me/${empresa.whatsapp_telefone}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z" /></svg> } : null,
   ].filter(Boolean) as { nome: string; url: string; icone: React.ReactNode }[];
-  const capasPadrao: Record<string, string> = { a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638733947-05587be0.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638736315-75219d11.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638738247-3d4abc33.jpg' };
+  const capasPadrao: Record<string, string> = { a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680710441-f003b774.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680712555-2f28a475.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg' };
   const capaPadrao = capasPadrao[tema];
-  const capaStyle = { backgroundImage: `linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.55)), url(${conteudo?.foto_capa_url || capaPadrao})` };
-  const fotosExibidas = conteudo?.fotos && conteudo.fotos.length > 0 ? conteudo.fotos : ['https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638740272-d62bf313.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638742576-9d3955e8.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638744691-74f981f2.jpg'];
+  const capaUrl = conteudo?.foto_capa_url || capaPadrao;
+  const fotosExibidas = conteudo?.fotos && conteudo.fotos.length > 0 ? conteudo.fotos : ['https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680715564-928aaf5f.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680717366-f31ba0d4.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680718817-0e419596.jpg'];
 
   return (
     <div className={`site-empresa site-tema-${tema}`} style={{ '--cor-primaria': primaria, '--cor-secundaria': secundaria } as React.CSSProperties}>
-      <header className="site-capa" style={capaStyle}>
-        {empresa.imagem_url && <img className="site-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
-        <h1>{empresa.nome_exibicao}</h1>
-        <p>{conteudo?.titulo || 'Agende seu horário online, em menos de um minuto.'}</p>
-        {conteudo?.avaliacao && <p className="site-avaliacao">★ {conteudo.avaliacao} · avaliação das nossas clientes</p>}
-        <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
+      <header className="site-capa">
+        <img className="site-capa-img" src={capaUrl} alt="" fetchPriority="high" />
+        <div className="site-capa-conteudo">
+          {empresa.imagem_url && <img className="site-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
+          <h1>{empresa.nome_exibicao}</h1>
+          <p>{conteudo?.titulo || 'Agende seu horário online, em menos de um minuto.'}</p>
+          {conteudo?.avaliacao && <p className="site-avaliacao">★ {conteudo.avaliacao} · avaliação das nossas clientes</p>}
+          <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
+        </div>
       </header>
 
       <main className="site-corpo">
         <section>
           <h2>{conteudo?.sobre_titulo || SOBRE_PADRAO[tema].titulo}</h2>
           <div className="site-sobre-nos">
-            <img src={conteudo?.foto_fachada_url || FACHADA_PADRAO} alt={`Fachada de ${empresa.nome_exibicao}`} />
+            <img src={conteudo?.foto_fachada_url || FACHADA_PADRAO} alt={`Fachada de ${empresa.nome_exibicao}`} loading="lazy" />
             <p style={{ whiteSpace: 'pre-line' }}>{conteudo?.sobre || SOBRE_PADRAO[tema].texto}</p>
           </div>
         </section>

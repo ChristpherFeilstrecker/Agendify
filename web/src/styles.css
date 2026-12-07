@@ -109,7 +109,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 
 /* Site público da empresa */
 .site-empresa { color: #1f2937; }
-.site-capa { text-align: center; color: #fff; padding: 64px 20px 48px; background-size: cover; background-position: center; }
+.site-capa { text-align: center; color: #fff; padding: 64px 20px 48px; position: relative; overflow: hidden; background: #374151; }
+.site-capa-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.site-capa::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.55)); }
+.site-capa-conteudo { position: relative; z-index: 1; }
 .site-capa h1 { font-size: clamp(28px, 5vw, 44px); margin: 10px 0 8px; }
 .site-logo { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; }
 .site-corpo { max-width: 980px; margin: 0 auto; padding: 24px 20px 8px; }
@@ -312,7 +315,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-carregando .spinner { width: 36px; height: 36px; border-width: 4px; }
 
 .site-sobre-nos { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: center; }
-.site-sobre-nos img { width: 100%; border-radius: 16px; object-fit: cover; aspect-ratio: 4 / 3; }
+.site-sobre-nos img { width: 100%; border-radius: 16px; object-fit: cover; aspect-ratio: 4 / 3; background: #e5e7eb; }
+.site-fotos img { background: #e5e7eb; }
+.site-destaque img { background: #e5e7eb; }
+.site-carregando-nome { font-size: 22px; font-weight: 800; margin: 0; }
 @media (max-width: 640px) { .site-sobre-nos { grid-template-columns: 1fr; } }
 
 .site-endereco-rodape { text-decoration: none; color: inherit; }
@@ -353,7 +359,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-filtro.ativo { background: var(--cor-primaria); border-color: var(--cor-primaria); color: #fff; }
 .site-tema-d .site-filtro { background: #151518; border-color: #26262b; }
 .site-tema-d .site-filtro.ativo { background: #fbbf24; border-color: #fbbf24; color: #111827; }
-.site-destaques { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.site-destaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 320px)); gap: 14px; }
 .site-destaque { margin: 0; display: block; text-decoration: none; color: inherit; border: 1px solid var(--borda); border-radius: 14px; overflow: hidden; background: #fff; }
 .site-tema-d .site-destaque { background: #151518; border-color: #26262b; }
 .site-destaque img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
