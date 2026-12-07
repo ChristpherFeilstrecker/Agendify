@@ -747,14 +747,18 @@ export default function Master() {
               <div className="card" key={e.id}>
               <div className="linha" style={{ borderBottom: 'none', padding: 0 }}>
                 <div>
-                  <strong>{e.nome_exibicao}</strong>
-                  <div className="muted">
+                  <div className="nome-com-selo">
+                    <strong>{e.nome_exibicao}</strong>
                     <span className={`selo-status ${e.bloqueada || e.bloqueio_manual ? 'selo-bloqueada' : e.situacao === 'teste' ? 'selo-teste' : e.situacao === 'em_dia' ? 'selo-ok' : 'selo-pendente'}`}>
                       {e.bloqueio_manual ? 'Bloqueada manualmente' : e.situacao === 'teste' ? `Em teste${e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}` : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
                     </span>
-                    {e.situacao !== 'teste' ? ` · ${formatarPreco(e.pagamento_mes.valor)}` : ''}
-                    {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
                   </div>
+                  {(e.situacao !== 'teste' || ((e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento)) && (
+                    <div className="muted">
+                      {e.situacao !== 'teste' ? formatarPreco(e.pagamento_mes.valor) : ''}
+                      {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
+                    </div>
+                  )}
                 </div>
                 <div className="acoes">
                   {e.situacao === 'em_dia' && <span className="ok">✓ Pago</span>}
@@ -774,9 +778,7 @@ export default function Master() {
                             Confirmar pagamento
                           </button>
                         </>
-                      ) : (
-                        <span className="muted">Em cortesia, nada a confirmar</span>
-                      )}
+                      ) : null}
                       <button
                         className="btn btn-secundario"
                         onClick={() =>
