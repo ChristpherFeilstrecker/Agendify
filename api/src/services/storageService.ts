@@ -74,18 +74,19 @@ export async function uploadVideoPublico(
   if (error && /bucket not found/i.test(error.message)) {
     const { error: criarError } = await storage.createBucket('tutoriais', {
       public: true,
-      fileSizeLimit: '100MB',
+      // O plano gratuito do Supabase aceita no máximo 50MB por arquivo.
+      fileSizeLimit: '50MB',
       allowedMimeTypes: Object.keys(TIPOS_VIDEO),
     });
     if (criarError && !/already exists/i.test(criarError.message)) {
-      throw unavailable('Não foi possível preparar o armazenamento de vídeos no Supabase.');
+      throw unavailable(`Não foi possível preparar o armazenamento de vídeos no Supabase: ${criarError.message}`);
     }
     ({ error } = await storage.from('tutoriais').upload(caminho, file.buffer, {
       contentType: file.mimetype,
       upsert: false,
     }));
   }
-  if (error) throw unavailable('Falha ao enviar o vídeo. Tente novamente.');
+  if (error) throw unavailable(`Falha ao enviar o vídeo: ${error.message}`);
   const { data } = storage.from('tutoriais').getPublicUrl(caminho);
   return data.publicUrl;
 }
