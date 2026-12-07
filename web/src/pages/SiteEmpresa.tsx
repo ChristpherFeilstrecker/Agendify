@@ -150,11 +150,6 @@ export default function SiteEmpresa() {
 
   return (
     <div className={`site-empresa site-tema-${tema}`} style={{ '--cor-primaria': primaria, '--cor-secundaria': secundaria } as React.CSSProperties}>
-      <header className="site-topo">
-        {empresa.imagem_url && <img className="site-topo-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
-        <strong>{empresa.nome_exibicao}</strong>
-      </header>
-
       <header className="site-capa" style={capaStyle}>
         {empresa.imagem_url && <img className="site-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
         <h1>{conteudo?.titulo || empresa.nome_exibicao}</h1>
