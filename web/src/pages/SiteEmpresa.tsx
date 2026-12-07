@@ -259,9 +259,6 @@ export default function SiteEmpresa() {
         <section className="site-contato">
           <div className="landing-ctas">
             <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
-            {conteudo?.endereco && (
-              <a className="btn btn-secundario btn-grande" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">Ver no mapa</a>
-            )}
           </div>
         </section>
         {conteudo?.endereco && (
