@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, aplicarCores, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, salvarBrandingCache, type Empresa, type Profissional, type Servico } from '../api';
 
 export default function Servicos() {
   const { empresa: slug = '' } = useParams();
   const navigate = useNavigate();
+  const [busca] = useSearchParams();
+  const servicoPre = busca.get('servico');
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [profissional, setProfissional] = useState<Profissional | null>(null);
@@ -17,15 +19,28 @@ export default function Servicos() {
     const cache = lerBrandingCache(slug);
     if (cache) aplicarCores(cache);
     if (!localStorage.getItem(chaveCliente(slug))) {
-      navigate(`/${slug}`);
+      navigate(servicoPre ? `/${slug}?servico=${servicoPre}` : `/${slug}`);
       return;
     }
     Promise.all([api<Empresa>(`/api/empresas/${slug}`), api<Profissional[]>(`/api/${slug}/profissionais`)])
-      .then(([e, profs]) => {
+      .then(async ([e, profs]) => {
         setEmpresa(e);
         aplicarCores(e);
         salvarBrandingCache(slug, e);
         setProfissionais(profs);
+        // Veio de uma promoção do site: pré-seleciona o serviço e a profissional.
+        if (servicoPre) {
+          for (const p of profs) {
+            const lista = await api<Servico[]>(`/api/${slug}/servicos?profissional_id=${p.id}`).catch(() => [] as Servico[]);
+            const alvo = lista.find((s) => s.id === servicoPre);
+            if (alvo) {
+              setProfissional(p);
+              setServicos(lista);
+              setServico(alvo);
+              break;
+            }
+          }
+        }
       })
       .catch((err: Error) => setErro(err.message));
   }, [slug, navigate]);

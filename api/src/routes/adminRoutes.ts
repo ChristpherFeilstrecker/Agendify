@@ -1146,7 +1146,8 @@ router.get(
     const { data } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
     const info = await siteInfo(empresa.id);
     const assinatura = await situacaoAssinatura(empresa);
-    res.json({ site_ativo: info.ativo, cobrar_no_teste: info.cobrarNoTeste, site_bloqueado: Boolean(assinatura.bloqueada || assinatura.site_bloqueada), conteudo: data ?? null });
+    const componentes = await carregarComponentesSite(empresa.id);
+    res.json({ site_ativo: info.ativo, cobrar_no_teste: info.cobrarNoTeste, site_bloqueado: Boolean(assinatura.bloqueada || assinatura.site_bloqueada), conteudo: data ?? null, ...componentes });
   }),
 );
 
@@ -1170,8 +1171,11 @@ const siteSchema = z.object({
   sobre_titulo: z.string().max(120).nullable().optional(),
   foto_fachada_url: z.string().max(500).nullable().optional(),
   email_contato: z.string().max(200).nullable().optional(),
-  depoimentos: z.array(z.object({ nome: z.string().max(80), texto: z.string().max(400) })).max(6).optional(),
+  depoimentos: z.array(z.object({ nome: z.string().max(80), texto: z.string().max(400), foto_url: z.string().max(2000).nullable().optional() })).max(6).optional(),
   avaliacao: z.string().max(20).nullable().optional(),
+  promocoes_ativo: z.boolean().optional(),
+  combos_ativo: z.boolean().optional(),
+  destaques_ativo: z.boolean().optional(),
 });
 
 router.put(
@@ -1190,7 +1194,7 @@ router.put(
       .single();
     if (error && (error.code === '42703' || error.code === 'PGRST204')) {
       // script 19 ainda não rodado: salva sem tema/depoimentos/avaliação
-      const { tema: _t, depoimentos: _d, avaliacao: _a, horarios_funcionamento: _h, facebook: _f, tiktok: _tk, youtube: _y, sobre_titulo: _st, foto_fachada_url: _ff, email_contato: _ec, ...resto } = body;
+      const { tema: _t, depoimentos: _d, avaliacao: _a, horarios_funcionamento: _h, facebook: _f, tiktok: _tk, youtube: _y, sobre_titulo: _st, foto_fachada_url: _ff, email_contato: _ec, promocoes_ativo: _pa, combos_ativo: _ca, destaques_ativo: _da, ...resto } = body;
       ({ data, error } = await db()
         .from('sites_empresa')
         .upsert({ empresa_id: empresa.id, ...resto, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
@@ -1199,6 +1203,121 @@ router.put(
     }
     if (error) throw error;
     res.json(data);
+  }),
+);
+
+
+/* ---- Componentes do site: promoções, combos e destaques ---- */
+async function carregarComponentesSite(empresaId: string) {
+  const vazio = { promocoes: [] as unknown[], combos: [] as unknown[], destaques: [] as unknown[] };
+  try {
+    const { data: promocoes, error: e1 } = await db().from('promocoes').select('id, servico_id, titulo, descricao, preco_promocional, ordem, servicos(nome)').eq('empresa_id', empresaId).order('ordem').order('criado_em');
+    if (e1) return vazio;
+    const { data: combos } = await db().from('combos').select('id, titulo, descricao, preco, ordem, combo_servicos(servico_id, servicos(nome))').eq('empresa_id', empresaId).order('ordem').order('criado_em');
+    const { data: destaques } = await db().from('instagram_destaques').select('id, imagem_url, categoria, legenda, link, ordem').eq('empresa_id', empresaId).order('ordem').order('criado_em');
+    return {
+      promocoes: (promocoes ?? []).map((p) => ({ id: p.id, servico_id: p.servico_id, servico_nome: (p.servicos as { nome?: string } | null)?.nome ?? '', titulo: p.titulo, descricao: p.descricao, preco_promocional: Number(p.preco_promocional) })),
+      combos: (combos ?? []).map((c) => ({
+        id: c.id, titulo: c.titulo, descricao: c.descricao, preco: Number(c.preco),
+        servicos: ((c.combo_servicos as { servico_id: string; servicos?: { nome?: string } | null }[] | null) ?? []).map((cs) => ({ id: cs.servico_id, nome: cs.servicos?.nome ?? '' })),
+      })),
+      destaques: destaques ?? [],
+    };
+  } catch {
+    return vazio;
+  }
+}
+
+async function garantirServicosDaEmpresa(empresaId: string, servicoIds: string[]) {
+  const { data } = await db().from('servicos').select('id').eq('empresa_id', empresaId).in('id', servicoIds);
+  if (!data || data.length !== new Set(servicoIds).size) throw badRequest('Escolha apenas serviços cadastrados da sua empresa.');
+}
+
+router.post(
+  '/:slug/site/promocoes',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      servico_id: z.string().uuid(),
+      titulo: z.string().trim().min(1).max(120),
+      descricao: z.string().trim().max(400).optional(),
+      preco_promocional: z.number().min(0).max(100000),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    await garantirServicosDaEmpresa(empresa.id, [body.servico_id]);
+    const { data, error } = await db().from('promocoes').insert({ empresa_id: empresa.id, servico_id: body.servico_id, titulo: body.titulo, descricao: body.descricao ?? '', preco_promocional: body.preco_promocional }).select('id').single();
+    if (error) throw unavailable('Rode o script 25-componentes-site.sql no Supabase para ativar as promoções.');
+    res.status(201).json({ id: data.id });
+  }),
+);
+
+router.delete(
+  '/:slug/site/promocoes/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('promocoes').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/site/combos',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      titulo: z.string().trim().min(1).max(120),
+      descricao: z.string().trim().max(400).optional(),
+      preco: z.number().min(0).max(100000),
+      servico_ids: z.array(z.string().uuid()).min(1).max(10),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    await garantirServicosDaEmpresa(empresa.id, body.servico_ids);
+    const { data, error } = await db().from('combos').insert({ empresa_id: empresa.id, titulo: body.titulo, descricao: body.descricao ?? '', preco: body.preco }).select('id').single();
+    if (error) throw unavailable('Rode o script 25-componentes-site.sql no Supabase para ativar os combos.');
+    const { error: erroVinculos } = await db().from('combo_servicos').insert(body.servico_ids.map((servico_id) => ({ combo_id: data.id, servico_id })));
+    if (erroVinculos) throw erroVinculos;
+    res.status(201).json({ id: data.id });
+  }),
+);
+
+router.delete(
+  '/:slug/site/combos/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('combos').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/site/destaques',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      imagem_url: z.string().trim().min(1).max(2000),
+      categoria: z.string().trim().max(60).optional(),
+      legenda: z.string().trim().max(300).optional(),
+      link: z.string().trim().max(500).optional(),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('instagram_destaques').insert({ empresa_id: empresa.id, imagem_url: body.imagem_url, categoria: body.categoria ?? '', legenda: body.legenda ?? '', link: body.link ?? '' }).select('id').single();
+    if (error) throw unavailable('Rode o script 25-componentes-site.sql no Supabase para ativar os destaques.');
+    res.status(201).json({ id: data.id });
+  }),
+);
+
+router.delete(
+  '/:slug/site/destaques/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('instagram_destaques').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
   }),
 );
 

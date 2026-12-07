@@ -99,9 +99,16 @@ export default function Admin() {
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [siteAtivo, setSiteAtivo] = useState(false);
   const [siteBloqueado, setSiteBloqueado] = useState(false);
-  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd', depoimentos: [] as { nome: string; texto: string }[], avaliacao: '',
+  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd', depoimentos: [] as { nome: string; texto: string; foto_url?: string }[], avaliacao: '',
     horarios_funcionamento: [1, 2, 3, 4, 5, 6, 0].map((d) => ({ dia_semana: d, aberto: d !== 0, abre: '09:00', fecha: d === 6 ? '13:00' : '18:00' })),
-    facebook: '', tiktok: '', youtube: '', sobre_titulo: '', foto_fachada_url: '', email_contato: '' });
+    facebook: '', tiktok: '', youtube: '', sobre_titulo: '', foto_fachada_url: '', email_contato: '',
+    promocoes_ativo: false, combos_ativo: false, destaques_ativo: false });
+  const [promocoesSite, setPromocoesSite] = useState<{ id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[]>([]);
+  const [combosSite, setCombosSite] = useState<{ id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[]>([]);
+  const [destaquesSite, setDestaquesSite] = useState<{ id: string; imagem_url: string; categoria: string; legenda: string; link: string }[]>([]);
+  const [formPromocao, setFormPromocao] = useState({ servico_id: '', titulo: '', descricao: '', preco: '' });
+  const [formCombo, setFormCombo] = useState({ titulo: '', descricao: '', preco: '', servico_ids: [] as string[] });
+  const [formDestaque, setFormDestaque] = useState({ imagem_url: '', categoria: '', legenda: '', link: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
@@ -193,16 +200,20 @@ export default function Admin() {
 
   useEffect(() => {
     if (aba === 'site' && sessao && !siteCarregado) {
-      api<{ site_ativo: boolean; site_bloqueado?: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string; tema?: string; depoimentos?: { nome: string; texto: string }[]; avaliacao?: string; horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null; facebook?: string; tiktok?: string; youtube?: string; sobre_titulo?: string; foto_fachada_url?: string; email_contato?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
+      api<{ site_ativo: boolean; site_bloqueado?: boolean; promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[]; combos?: { id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[]; destaques?: { id: string; imagem_url: string; categoria: string; legenda: string; link: string }[]; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string; tema?: string; depoimentos?: { nome: string; texto: string; foto_url?: string | null }[]; avaliacao?: string; promocoes_ativo?: boolean; combos_ativo?: boolean; destaques_ativo?: boolean; horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null; facebook?: string; tiktok?: string; youtube?: string; sobre_titulo?: string; foto_fachada_url?: string; email_contato?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
         .then((r) => {
           setSiteAtivo(r.site_ativo);
           setSiteBloqueado(Boolean(r.site_bloqueado));
+          setPromocoesSite(r.promocoes ?? []);
+          setCombosSite(r.combos ?? []);
+          setDestaquesSite(r.destaques ?? []);
           if (r.conteudo) setFormSite({
             titulo: r.conteudo.titulo ?? '', sobre: r.conteudo.sobre ?? '', foto_capa_url: r.conteudo.foto_capa_url ?? '',
             fotos: r.conteudo.fotos ?? [], instagram: r.conteudo.instagram ?? '', endereco: r.conteudo.endereco ?? '',
-            tema: (r.conteudo.tema === 'c' || r.conteudo.tema === 'd' ? r.conteudo.tema : 'a'), depoimentos: r.conteudo.depoimentos ?? [], avaliacao: r.conteudo.avaliacao ?? '',
+            tema: (r.conteudo.tema === 'c' || r.conteudo.tema === 'd' ? r.conteudo.tema : 'a'), depoimentos: (r.conteudo.depoimentos ?? []).map((d) => ({ nome: d.nome, texto: d.texto, foto_url: d.foto_url ?? '' })), avaliacao: r.conteudo.avaliacao ?? '',
             horarios_funcionamento: [1, 2, 3, 4, 5, 6, 0].map((d) => { const h = r.conteudo?.horarios_funcionamento?.find((x) => x.dia_semana === d); return { dia_semana: d, aberto: h ? h.aberto : d !== 0, abre: h?.abre ?? '09:00', fecha: h?.fecha ?? (d === 6 ? '13:00' : '18:00') }; }),
             facebook: r.conteudo.facebook ?? '', tiktok: r.conteudo.tiktok ?? '', youtube: r.conteudo.youtube ?? '', sobre_titulo: r.conteudo.sobre_titulo ?? '', foto_fachada_url: r.conteudo.foto_fachada_url ?? '', email_contato: r.conteudo.email_contato ?? '',
+            promocoes_ativo: Boolean(r.conteudo.promocoes_ativo), combos_ativo: Boolean(r.conteudo.combos_ativo), destaques_ativo: Boolean(r.conteudo.destaques_ativo),
           });
           setSiteCarregado(true);
         })
@@ -220,6 +231,18 @@ export default function Admin() {
     carregarAgenda().catch((e: Error) => setErro(e.message));
     carregarExtras().catch((e: Error) => setErro(e.message));
   }, [token, carregarBase, carregarAgenda, carregarExtras]);
+
+  async function recarregarComponentesSite() {
+    const r = await api<{ promocoes?: typeof promocoesSite; combos?: typeof combosSite; destaques?: typeof destaquesSite }>(`/api/admin/${slug}/site`, {}, token);
+    setPromocoesSite(r.promocoes ?? []);
+    setCombosSite(r.combos ?? []);
+    setDestaquesSite(r.destaques ?? []);
+  }
+
+  async function alternarComponenteSite(campo: 'promocoes_ativo' | 'combos_ativo' | 'destaques_ativo', valor: boolean) {
+    setFormSite({ ...formSite, [campo]: valor });
+    await acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify({ [campo]: valor }) }, token); }, valor ? 'Componente ligado no site.' : 'Componente desligado no site.');
+  }
 
   async function enviarImagem(arquivo: File): Promise<string> {
     const form = new FormData();
@@ -1294,12 +1317,122 @@ export default function Admin() {
               <div className="grade-campos grade-2">
                 <div><label>Avaliação das clientes (ex.: 4,9)</label><input value={formSite.avaliacao} onChange={(e) => setFormSite({ ...formSite, avaliacao: e.target.value })} placeholder="Deixe vazio pra não mostrar" /></div>
               </div>
+              <label>Promoções no site</label>
+              <label className="check-linha">
+                <input type="checkbox" checked={formSite.promocoes_ativo} onChange={(e) => void alternarComponenteSite('promocoes_ativo', e.target.checked)} />
+                Mostrar promoções no site
+              </label>
+              {promocoesSite.map((p) => (
+                <div key={p.id} className="linha">
+                  <div>
+                    <div><strong>{p.titulo}</strong> · {p.servico_nome}</div>
+                    <div className="muted">{p.descricao} · {formatarPreco(p.preco_promocional)}</div>
+                  </div>
+                  <button className="btn btn-perigo" type="button" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/site/promocoes/${p.id}`, { method: 'DELETE' }, token); await recarregarComponentesSite(); }, 'Promoção removida.')}>Remover</button>
+                </div>
+              ))}
+              <div className="grade-campos grade-2">
+                <div>
+                  <label>Serviço em promoção</label>
+                  <select value={formPromocao.servico_id} onChange={(e) => setFormPromocao({ ...formPromocao, servico_id: e.target.value })}>
+                    <option value="">Escolha o serviço…</option>
+                    {servicos.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+                  </select>
+                </div>
+                <div><label>Preço especial (R$)</label><input inputMode="decimal" value={formPromocao.preco} onChange={(e) => setFormPromocao({ ...formPromocao, preco: e.target.value })} placeholder="Ex.: 35,00" /></div>
+              </div>
+              <label>Título da promoção</label>
+              <input value={formPromocao.titulo} onChange={(e) => setFormPromocao({ ...formPromocao, titulo: e.target.value })} placeholder="Ex.: Terça da Escova" />
+              <label>Descrição da promoção</label>
+              <input value={formPromocao.descricao} onChange={(e) => setFormPromocao({ ...formPromocao, descricao: e.target.value })} placeholder="Ex.: Toda terça, preço especial para sair pronta para a semana." />
+              <button className="btn btn-secundario" type="button" onClick={() => void acao(async () => {
+                if (!formPromocao.servico_id || !formPromocao.titulo.trim()) throw new Error('Escolha o serviço e escreva o título da promoção.');
+                const preco = Number(formPromocao.preco.replace(/\./g, '').replace(',', '.'));
+                if (!Number.isFinite(preco) || preco < 0) throw new Error('Informe o preço especial da promoção.');
+                await api(`/api/admin/${slug}/site/promocoes`, { method: 'POST', body: JSON.stringify({ servico_id: formPromocao.servico_id, titulo: formPromocao.titulo.trim(), descricao: formPromocao.descricao.trim(), preco_promocional: preco }) }, token);
+                setFormPromocao({ servico_id: '', titulo: '', descricao: '', preco: '' });
+                await recarregarComponentesSite();
+              }, 'Promoção adicionada.')}>Adicionar promoção</button>
+
+              <label>Combos especiais no site</label>
+              <label className="check-linha">
+                <input type="checkbox" checked={formSite.combos_ativo} onChange={(e) => void alternarComponenteSite('combos_ativo', e.target.checked)} />
+                Mostrar combos no site
+              </label>
+              {combosSite.map((c) => (
+                <div key={c.id} className="linha">
+                  <div>
+                    <div><strong>{c.titulo}</strong> · {formatarPreco(c.preco)}</div>
+                    <div className="muted">{c.servicos.map((s) => s.nome).join(' + ')}{c.descricao ? ` · ${c.descricao}` : ''}</div>
+                  </div>
+                  <button className="btn btn-perigo" type="button" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/site/combos/${c.id}`, { method: 'DELETE' }, token); await recarregarComponentesSite(); }, 'Combo removido.')}>Remover</button>
+                </div>
+              ))}
+              <label>Título do combo</label>
+              <input value={formCombo.titulo} onChange={(e) => setFormCombo({ ...formCombo, titulo: e.target.value })} placeholder="Ex.: Mãos e pés completos" />
+              <label>Descrição do combo</label>
+              <input value={formCombo.descricao} onChange={(e) => setFormCombo({ ...formCombo, descricao: e.target.value })} placeholder="Ex.: Manicure e pedicure no mesmo horário, com esmaltação incluída." />
+              <label>Serviços do combo</label>
+              <select value="" onChange={(e) => { const id = e.target.value; if (id && !formCombo.servico_ids.includes(id)) setFormCombo({ ...formCombo, servico_ids: [...formCombo.servico_ids, id] }); }}>
+                <option value="">Adicionar serviço…</option>
+                {servicos.filter((s) => !formCombo.servico_ids.includes(s.id)).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+              </select>
+              {formCombo.servico_ids.length > 0 && (
+                <div className="chips">
+                  {formCombo.servico_ids.map((id) => (
+                    <span key={id} className="chip">{servicos.find((s) => s.id === id)?.nome ?? 'Serviço'} <button type="button" aria-label="Tirar serviço do combo" onClick={() => setFormCombo({ ...formCombo, servico_ids: formCombo.servico_ids.filter((x) => x !== id) })}>×</button></span>
+                  ))}
+                </div>
+              )}
+              <label>Preço do combo (R$)</label>
+              <input inputMode="decimal" value={formCombo.preco} onChange={(e) => setFormCombo({ ...formCombo, preco: e.target.value })} placeholder="Ex.: 65,00" />
+              <button className="btn btn-secundario" type="button" onClick={() => void acao(async () => {
+                if (!formCombo.titulo.trim() || formCombo.servico_ids.length === 0) throw new Error('Escreva o título e adicione pelo menos um serviço ao combo.');
+                const preco = Number(formCombo.preco.replace(/\./g, '').replace(',', '.'));
+                if (!Number.isFinite(preco) || preco < 0) throw new Error('Informe o preço do combo.');
+                await api(`/api/admin/${slug}/site/combos`, { method: 'POST', body: JSON.stringify({ titulo: formCombo.titulo.trim(), descricao: formCombo.descricao.trim(), preco, servico_ids: formCombo.servico_ids }) }, token);
+                setFormCombo({ titulo: '', descricao: '', preco: '', servico_ids: [] });
+                await recarregarComponentesSite();
+              }, 'Combo adicionado.')}>Adicionar combo</button>
+
+              <label>Destaques do Instagram no site</label>
+              <label className="check-linha">
+                <input type="checkbox" checked={formSite.destaques_ativo} onChange={(e) => void alternarComponenteSite('destaques_ativo', e.target.checked)} />
+                Mostrar destaques do Instagram no site
+              </label>
+              {destaquesSite.map((d) => (
+                <div key={d.id} className="linha">
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                    <img src={d.imagem_url} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 10 }} />
+                    <div>
+                      <div>{d.legenda || '(sem legenda)'}</div>
+                      <div className="muted">{d.categoria || 'Sem categoria'}{d.link ? ' · com link do post' : ''}</div>
+                    </div>
+                  </div>
+                  <button className="btn btn-perigo" type="button" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/site/destaques/${d.id}`, { method: 'DELETE' }, token); await recarregarComponentesSite(); }, 'Destaque removido.')}>Remover</button>
+                </div>
+              ))}
+              <CampoImagem rotulo="Foto do destaque" valor={formDestaque.imagem_url} aoMudar={(v) => setFormDestaque({ ...formDestaque, imagem_url: v })} aoEnviar={enviarImagem} />
+              <div className="grade-campos grade-2">
+                <div><label>Categoria (vira filtro no site)</label><input value={formDestaque.categoria} onChange={(e) => setFormDestaque({ ...formDestaque, categoria: e.target.value })} placeholder="Ex.: Cabelos" list="categorias-destaques" /><datalist id="categorias-destaques">{[...new Set(destaquesSite.map((d) => d.categoria).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist></div>
+                <div><label>Link da postagem no Instagram</label><input value={formDestaque.link} onChange={(e) => setFormDestaque({ ...formDestaque, link: e.target.value })} placeholder="https://instagram.com/p/…" /></div>
+              </div>
+              <label>Legenda</label>
+              <input value={formDestaque.legenda} onChange={(e) => setFormDestaque({ ...formDestaque, legenda: e.target.value })} placeholder="Ex.: Mechas iluminadas com acabamento natural" />
+              <button className="btn btn-secundario" type="button" onClick={() => void acao(async () => {
+                if (!formDestaque.imagem_url) throw new Error('Envie a foto do destaque.');
+                await api(`/api/admin/${slug}/site/destaques`, { method: 'POST', body: JSON.stringify({ imagem_url: formDestaque.imagem_url, categoria: formDestaque.categoria.trim(), legenda: formDestaque.legenda.trim(), link: formDestaque.link.trim() }) }, token);
+                setFormDestaque({ imagem_url: '', categoria: '', legenda: '', link: '' });
+                await recarregarComponentesSite();
+              }, 'Destaque adicionado.')}>Adicionar destaque</button>
+
               <label>Depoimentos de clientes (até 6)</label>
               {formSite.depoimentos.map((d, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
                   <div style={{ flex: 1 }}>
                     <input value={d.nome} placeholder="Nome da cliente" onChange={(e) => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)) })} />
                     <input value={d.texto} placeholder="O que ela disse" onChange={(e) => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x)) })} />
+                    <CampoImagem rotulo="Foto da cliente (opcional)" valor={d.foto_url ?? ''} aoMudar={(v) => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.map((x, j) => (j === i ? { ...x, foto_url: v } : x)) })} aoEnviar={enviarImagem} />
                   </div>
                   <button className="btn btn-perigo" type="button" onClick={() => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.filter((_, j) => j !== i) })}>Remover</button>
                 </div>

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, aplicarCores, chaveCliente, lerBrandingCache, mascaraTelefone, salvarBrandingCache, type Cliente, type Empresa } from '../api';
 
 export default function LoginEmpresa() {
   const { empresa: slug = '' } = useParams();
   const navigate = useNavigate();
+  const [busca] = useSearchParams();
+  const servicoPre = busca.get('servico');
   const cacheInicial = lerBrandingCache(slug);
   const [empresa, setEmpresa] = useState<Empresa | null>(
     cacheInicial ? ({ ...cacheInicial, bloqueada: false } as Empresa) : null,
@@ -36,7 +38,7 @@ export default function LoginEmpresa() {
         body: JSON.stringify({ nome, telefone }),
       });
       localStorage.setItem(chaveCliente(slug), JSON.stringify(cliente));
-      navigate(`/servicos/${slug}`);
+      navigate(servicoPre ? `/servicos/${slug}?servico=${servicoPre}` : `/servicos/${slug}`);
     } catch (err) {
       setErro((err as Error).message);
     } finally {

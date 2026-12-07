@@ -402,6 +402,23 @@ router.get(
     const { data: horarios } = idsProf.length
       ? await db().from('horarios_trabalho').select('profissional_id, dia_semana, hora_inicio, hora_fim').in('profissional_id', idsProf).order('dia_semana')
       : { data: [] };
+    // Componentes do site (script 25): sem as tabelas, volta vazio.
+    let promocoes: unknown[] = [];
+    let combos: unknown[] = [];
+    let destaques: unknown[] = [];
+    try {
+      const { data: promos, error: erroPromos } = await db().from('promocoes').select('id, servico_id, titulo, descricao, preco_promocional, servicos(nome)').eq('empresa_id', empresa.id).order('ordem').order('criado_em');
+      if (!erroPromos) {
+        promocoes = (promos ?? []).map((p) => ({ id: p.id, servico_id: p.servico_id, servico_nome: (p.servicos as { nome?: string } | null)?.nome ?? '', titulo: p.titulo, descricao: p.descricao, preco_promocional: Number(p.preco_promocional) }));
+        const { data: combosDb } = await db().from('combos').select('id, titulo, descricao, preco, combo_servicos(servico_id, servicos(nome))').eq('empresa_id', empresa.id).order('ordem').order('criado_em');
+        combos = (combosDb ?? []).map((c) => ({
+          id: c.id, titulo: c.titulo, descricao: c.descricao, preco: Number(c.preco),
+          servicos: ((c.combo_servicos as { servico_id: string; servicos?: { nome?: string } | null }[] | null) ?? []).map((cs) => ({ id: cs.servico_id, nome: cs.servicos?.nome ?? '' })),
+        }));
+        const { data: destaquesDb } = await db().from('instagram_destaques').select('id, imagem_url, categoria, legenda, link').eq('empresa_id', empresa.id).order('ordem').order('criado_em');
+        destaques = destaquesDb ?? [];
+      }
+    } catch { /* mantém vazio */ }
     res.json({
       empresa: {
         slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, imagem_url: empresa.imagem_url,
@@ -413,6 +430,9 @@ router.get(
       servicos: servicos ?? [],
       vinculos: vinculos ?? [],
       horarios: horarios ?? [],
+      promocoes,
+      combos,
+      destaques,
     });
   }),
 );

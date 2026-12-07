@@ -20,7 +20,10 @@ interface SitePublico {
     instagram: string | null;
     endereco: string | null;
     tema?: string | null;
-    depoimentos?: { nome: string; texto: string }[] | null;
+    depoimentos?: { nome: string; texto: string; foto_url?: string | null }[] | null;
+    promocoes_ativo?: boolean | null;
+    combos_ativo?: boolean | null;
+    destaques_ativo?: boolean | null;
     avaliacao?: string | null;
     horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null;
     facebook?: string | null;
@@ -34,6 +37,9 @@ interface SitePublico {
   servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number }[];
   vinculos: { profissional_id: string; servico_id: string; preco: number | null; duracao_minutos: number | null }[];
   horarios: { profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }[];
+  promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[];
+  combos?: { id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[];
+  destaques?: { id: string; imagem_url: string; categoria: string; legenda: string; link: string }[];
 }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -68,6 +74,7 @@ export default function SiteEmpresa() {
   const [busca] = useSearchParams();
   const [site, setSite] = useState<SitePublico | null>(null);
   const [erro, setErro] = useState('');
+  const [categoriaDestaque, setCategoriaDestaque] = useState('');
 
   useEffect(() => {
     api<SitePublico>(`/api/${slug}/site`)
@@ -108,6 +115,15 @@ export default function SiteEmpresa() {
     ? modeloPreview
     : conteudo?.tema === 'c' || conteudo?.tema === 'd' ? conteudo.tema : 'a';
   const depoimentos = conteudo?.depoimentos ?? [];
+  const promocoes = conteudo?.promocoes_ativo ? (site.promocoes ?? []) : [];
+  const combos = conteudo?.combos_ativo ? (site.combos ?? []) : [];
+  const destaques = conteudo?.destaques_ativo ? (site.destaques ?? []) : [];
+  const categoriasDestaques = [...new Set(destaques.map((d) => d.categoria).filter(Boolean))];
+  const destaquesExibidos = categoriaDestaque ? destaques.filter((d) => d.categoria === categoriaDestaque) : destaques;
+  const precoOriginalServico = (servicoId: string) => {
+    const s = servicos.find((x) => x.id === servicoId);
+    return s ? precoDe(s.id, Number(s.preco)) : null;
+  };
   const precoDe = (servicoId: string, fallback: number) => {
     const precos = vinculos.filter((v) => v.servico_id === servicoId && v.preco != null).map((v) => Number(v.preco));
     return precos.length ? Math.min(...precos) : fallback;
@@ -188,6 +204,30 @@ export default function SiteEmpresa() {
           </div>
         </section>
 
+        {promocoes.length > 0 && (
+          <section>
+            <h2>Promoções</h2>
+            <div className="site-grade">
+              {promocoes.map((p) => {
+                const original = precoOriginalServico(p.servico_id);
+                return (
+                  <article className="site-card site-promocao" key={p.id}>
+                    <span className="site-promo-selo">Promoção</span>
+                    <h3>{p.titulo}</h3>
+                    <p className="site-promo-servico">{p.servico_nome}</p>
+                    {p.descricao && <p>{p.descricao}</p>}
+                    <p className="site-preco">
+                      {original != null && original > p.preco_promocional && <span className="site-preco-antigo">{formatarPreco(original)}</span>}
+                      {formatarPreco(p.preco_promocional)}
+                    </p>
+                    <Link className="btn" to={`/servicos/${slug}?servico=${p.servico_id}`}>Agendar</Link>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {servicos.length > 0 && (
           <section>
             <h2>Serviços e preços</h2>
@@ -217,6 +257,29 @@ export default function SiteEmpresa() {
           </section>
         )}
 
+        {combos.length > 0 && (
+          <section>
+            <h2>Combos especiais</h2>
+            <div className="site-grade">
+              {combos.map((c) => (
+                <article className="site-card site-combo" key={c.id}>
+                  <h3>{c.titulo}</h3>
+                  {c.descricao && <p>{c.descricao}</p>}
+                  <ul className="site-combo-servicos">
+                    {c.servicos.map((s) => <li key={s.id}>{s.nome}</li>)}
+                  </ul>
+                  <p className="site-preco">{formatarPreco(c.preco)}</p>
+                  {empresa.whatsapp_telefone ? (
+                    <a className="btn" href={`https://wa.me/${empresa.whatsapp_telefone}?text=${encodeURIComponent(`Olá! Quero agendar o combo "${c.titulo}" (${formatarPreco(c.preco)}).`)}`} target="_blank" rel="noreferrer">Agendar combo</a>
+                  ) : (
+                    <Link className="btn" to={`/${slug}`}>Agendar</Link>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         {profissionais.length > 0 && (
           <section>
             <h2>Nossa equipe</h2>
@@ -231,6 +294,40 @@ export default function SiteEmpresa() {
                 </article>
               ))}
             </div>
+          </section>
+        )}
+
+        {destaques.length > 0 && (
+          <section>
+            <h2>Destaques do Instagram</h2>
+            {categoriasDestaques.length > 1 && (
+              <div className="site-filtros">
+                <button type="button" className={`site-filtro ${!categoriaDestaque ? 'ativo' : ''}`} onClick={() => setCategoriaDestaque('')}>Todas</button>
+                {categoriasDestaques.map((c) => (
+                  <button type="button" key={c} className={`site-filtro ${categoriaDestaque === c ? 'ativo' : ''}`} onClick={() => setCategoriaDestaque(c)}>{c}</button>
+                ))}
+              </div>
+            )}
+            <div className="site-destaques">
+              {destaquesExibidos.map((d) => {
+                const conteudoCard = (
+                  <>
+                    <img src={d.imagem_url} alt={d.legenda || 'Publicação no Instagram'} loading="lazy" />
+                    {d.legenda && <p>{d.legenda}</p>}
+                  </>
+                );
+                return d.link ? (
+                  <a className="site-destaque" key={d.id} href={d.link} target="_blank" rel="noreferrer">{conteudoCard}</a>
+                ) : (
+                  <figure className="site-destaque" key={d.id}>{conteudoCard}</figure>
+                );
+              })}
+            </div>
+            {conteudo?.instagram && (
+              <p className="site-seguir">
+                <a className="btn" href={conteudo.instagram.startsWith('http') ? conteudo.instagram : `https://instagram.com/${conteudo.instagram.replace('@', '')}`} target="_blank" rel="noreferrer">Seguir no Instagram</a>
+              </p>
+            )}
           </section>
         )}
 
@@ -249,7 +346,10 @@ export default function SiteEmpresa() {
                 <article className="site-card site-depoimento" key={i}>
                   <p className="site-estrelas" aria-label="5 estrelas">★★★★★</p>
                   <p>“{d.texto}”</p>
-                  <p className="site-depoimento-nome">{d.nome}</p>
+                  <p className="site-depoimento-nome">
+                    {d.foto_url && <img className="site-depoimento-foto" src={d.foto_url} alt={d.nome} loading="lazy" />}
+                    {d.nome}
+                  </p>
                 </article>
               ))}
             </div>
