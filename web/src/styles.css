@@ -256,7 +256,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-cta-fixo { position: fixed; right: 14px; bottom: 14px; z-index: 40; display: flex; gap: 10px; align-items: center; }
 .site-cta-agendar { box-shadow: 0 10px 26px rgba(31,41,55,.25); padding: 12px 22px; }
 .site-whats-flutuante { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #25d366; color: #fff; box-shadow: 0 10px 26px rgba(31,41,55,.25); flex: none; }
-.site-empresa { padding-bottom: 90px; }
+.site-empresa { padding-bottom: 0; }
 .site-tema-a .site-capa h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 40px; }
 .site-tema-a .site-corpo h2 { font-family: Georgia, 'Times New Roman', serif; }
 .site-tema-c { background: #faf7f1; }
