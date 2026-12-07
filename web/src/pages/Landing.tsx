@@ -35,6 +35,10 @@ const beneficios = [
     texto: 'O cliente paga pelo Pix gerado com o valor certinho do serviço, ou de vários serviços juntos. Você só marca como pago na agenda.',
   },
   {
+    titulo: 'Férias e folgas sem bagunça',
+    texto: 'Vai viajar, tirar folga ou sair mais cedo um dia? Marque na aba Férias e folgas e aqueles horários somem da agenda automaticamente, para a empresa inteira ou só para um profissional. Sem precisar mexer nos horários de trabalho.',
+  },
+  {
     titulo: 'Financeiro sem dor de cabeça',
     texto: 'Veja quanto entrou por dia, semana e mês, já descontando o custo dos produtos de cada serviço e as comissões da equipe. Lucro claro, sem conta de cabeça.',
   },
@@ -85,7 +89,7 @@ const perguntas = [
   },
   {
     pergunta: 'Posso testar antes de pagar?',
-    resposta: 'Pode. Você começa com um período de teste gratuito para usar com seus clientes de verdade e só paga se fizer sentido para o seu negócio. Sem cartão de crédito.',
+    resposta: 'Pode. Você começa com 2 meses grátis para usar com seus clientes de verdade e só paga se fizer sentido para o seu negócio. Sem cartão de crédito.',
   },
   {
     pergunta: 'Como recebo os pagamentos dos clientes?',
@@ -125,7 +129,7 @@ export default function Landing() {
               <a className="btn btn-grande" href="/cadastro">Cadastrar minha empresa</a>
               <a className="btn btn-secundario btn-grande" href={linkWhats('Olá! Quero testar o PlinWeb no meu negócio.')} target="_blank" rel="noreferrer">Falar no WhatsApp</a>
             </div>
-            <p className="landing-nota">Teste gratuito, sem cartão de crédito. Planos a partir de R$ 19,90/mês.</p>
+            <p className="landing-nota">2 meses grátis para testar, sem cartão de crédito. Planos a partir de R$ 19,90/mês.</p>
             <div className="landing-numeros">
               <div><strong>1 min</strong><span>para o cliente agendar</span></div>
               <div><strong>24h</strong><span>sua agenda aberta</span></div>
@@ -196,7 +200,7 @@ export default function Landing() {
         <section className="landing-secao" id="planos">
           <p className="landing-eyebrow">Planos</p>
           <h2>Planos simples, sem surpresa</h2>
-          <p className="landing-secao-sub">Mensalidade fixa, sem taxa sobre seus atendimentos e sem fidelidade. Comece com o teste gratuito e escolha o plano do tamanho do seu negócio.</p>
+          <p className="landing-secao-sub">Mensalidade fixa, sem taxa sobre seus atendimentos e sem fidelidade. Comece com 2 meses grátis e escolha o plano do tamanho do seu negócio.</p>
           <div className="landing-grade landing-grade-3">
             {planos.map((p) => (
               <article className={`landing-card landing-plano${p.destaque ? ' destaque' : ''}`} key={p.nome}>

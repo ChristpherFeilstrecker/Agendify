@@ -38,7 +38,7 @@ router.post(
         }),
       })
       .parse(req.body);
-    const { empresa, master, slug } = await criarEmpresaComMaster({ ...body, teste_meses: 1 });
+    const { empresa, master, slug } = await criarEmpresaComMaster({ ...body, teste_meses: 2 });
     recentes.push(agora);
     cadastrosRecentes.set(ip, recentes);
     // Guarda os dados e links no e-mail da empresa, pra ela não perder.

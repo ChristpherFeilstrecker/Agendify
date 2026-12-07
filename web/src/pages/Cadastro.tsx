@@ -98,7 +98,7 @@ export default function Cadastro() {
             </span>
             <div>
               <h1>Empresa cadastrada!</h1>
-              <p>Você tem 1 mês de teste grátis.</p>
+              <p>Você tem 2 meses de teste grátis.</p>
             </div>
           </div>
           <p>
@@ -150,7 +150,7 @@ export default function Cadastro() {
           </span>
           <div>
             <h1>Cadastrar minha empresa</h1>
-            <p>1 mês de teste grátis, sem cartão.</p>
+            <p>2 meses de teste grátis, sem cartão.</p>
           </div>
         </div>
         <form onSubmit={cadastrar}>
