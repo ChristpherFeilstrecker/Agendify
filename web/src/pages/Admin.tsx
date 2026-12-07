@@ -97,7 +97,7 @@ export default function Admin() {
   const [siteBloqueado, setSiteBloqueado] = useState(false);
   const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd', depoimentos: [] as { nome: string; texto: string }[], avaliacao: '',
     horarios_funcionamento: [1, 2, 3, 4, 5, 6, 0].map((d) => ({ dia_semana: d, aberto: d !== 0, abre: '09:00', fecha: d === 6 ? '13:00' : '18:00' })),
-    facebook: '', tiktok: '', youtube: '' });
+    facebook: '', tiktok: '', youtube: '', sobre_titulo: '', foto_fachada_url: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
@@ -181,7 +181,7 @@ export default function Admin() {
 
   useEffect(() => {
     if (aba === 'site' && sessao && !siteCarregado) {
-      api<{ site_ativo: boolean; site_bloqueado?: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string; tema?: string; depoimentos?: { nome: string; texto: string }[]; avaliacao?: string; horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null; facebook?: string; tiktok?: string; youtube?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
+      api<{ site_ativo: boolean; site_bloqueado?: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string; tema?: string; depoimentos?: { nome: string; texto: string }[]; avaliacao?: string; horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null; facebook?: string; tiktok?: string; youtube?: string; sobre_titulo?: string; foto_fachada_url?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
         .then((r) => {
           setSiteAtivo(r.site_ativo);
           setSiteBloqueado(Boolean(r.site_bloqueado));
@@ -190,7 +190,7 @@ export default function Admin() {
             fotos: r.conteudo.fotos ?? [], instagram: r.conteudo.instagram ?? '', endereco: r.conteudo.endereco ?? '',
             tema: (r.conteudo.tema === 'c' || r.conteudo.tema === 'd' ? r.conteudo.tema : 'a'), depoimentos: r.conteudo.depoimentos ?? [], avaliacao: r.conteudo.avaliacao ?? '',
             horarios_funcionamento: [1, 2, 3, 4, 5, 6, 0].map((d) => { const h = r.conteudo?.horarios_funcionamento?.find((x) => x.dia_semana === d); return { dia_semana: d, aberto: h ? h.aberto : d !== 0, abre: h?.abre ?? '09:00', fecha: h?.fecha ?? (d === 6 ? '13:00' : '18:00') }; }),
-            facebook: r.conteudo.facebook ?? '', tiktok: r.conteudo.tiktok ?? '', youtube: r.conteudo.youtube ?? '',
+            facebook: r.conteudo.facebook ?? '', tiktok: r.conteudo.tiktok ?? '', youtube: r.conteudo.youtube ?? '', sobre_titulo: r.conteudo.sobre_titulo ?? '', foto_fachada_url: r.conteudo.foto_fachada_url ?? '',
           });
           setSiteCarregado(true);
         })

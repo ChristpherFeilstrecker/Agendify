@@ -25,6 +25,8 @@ interface SitePublico {
     facebook?: string | null;
     tiktok?: string | null;
     youtube?: string | null;
+    sobre_titulo?: string | null;
+    foto_fachada_url?: string | null;
   } | null;
   profissionais: { id: string; nome: string; especialidade: string | null; foto_url: string | null; descricao?: string | null }[];
   servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number }[];
@@ -33,6 +35,23 @@ interface SitePublico {
 }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+const FACHADA_PADRAO = 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796658365224-aa1667b4.jpg';
+
+const SOBRE_PADRAO: Record<string, { titulo: string; texto: string }> = {
+  a: {
+    titulo: 'Nossa história',
+    texto: 'Nascemos do desejo de cuidar da beleza de cada cliente com carinho, técnica e atenção aos detalhes. Aqui, cada atendimento é pensado para você se sentir bem, confiante e renovada. Venha nos conhecer: será um prazer receber você.',
+  },
+  c: {
+    titulo: 'Sobre nós',
+    texto: 'Um espaço feito para você relaxar e se cuidar. Trabalhamos com produtos de qualidade e um atendimento próximo, do jeitinho que você merece. Agende seu horário e venha nos visitar.',
+  },
+  d: {
+    titulo: 'Quem somos',
+    texto: 'Estilo, atitude e técnica. Somos apaixonadas pelo que fazemos e levamos cada detalhe a sério para entregar o resultado que você procura. Chega mais: seu próximo visual começa aqui.',
+  },
+};
 
 export default function SiteEmpresa() {
   const { empresa: slug = '' } = useParams();
@@ -151,12 +170,13 @@ export default function SiteEmpresa() {
       </header>
 
       <main className="site-corpo">
-        {conteudo?.sobre && (
-          <section>
-            <h2>Sobre nós</h2>
-            <p style={{ whiteSpace: 'pre-line' }}>{conteudo.sobre}</p>
-          </section>
-        )}
+        <section>
+          <h2>{conteudo?.sobre_titulo || SOBRE_PADRAO[tema].titulo}</h2>
+          <div className="site-sobre-nos">
+            <img src={conteudo?.foto_fachada_url || FACHADA_PADRAO} alt={`Fachada de ${empresa.nome_exibicao}`} />
+            <p style={{ whiteSpace: 'pre-line' }}>{conteudo?.sobre || SOBRE_PADRAO[tema].texto}</p>
+          </div>
+        </section>
 
         {servicos.length > 0 && (
           <section>
