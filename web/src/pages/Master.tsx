@@ -753,9 +753,9 @@ export default function Master() {
                       {e.bloqueio_manual ? 'Bloqueada manualmente' : e.situacao === 'teste' ? `Em teste${e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}` : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
                     </span>
                   </div>
-                  {(e.situacao !== 'teste' || ((e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento)) && (
+                  {e.situacao !== 'teste' && (
                     <div className="muted">
-                      {e.situacao !== 'teste' ? formatarPreco(e.pagamento_mes.valor) : ''}
+                      {formatarPreco(e.pagamento_mes.valor)}
                       {(e.situacao === 'pendente' || e.situacao === 'bloqueada') && e.vencimento ? ` · vencimento ${formatarDataCurta(e.vencimento)}` : ''}
                     </div>
                   )}
