@@ -253,8 +253,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-estrelas { color: #f59e0b; letter-spacing: 2px; margin: 0; }
 .site-depoimento-nome { font-weight: 700; }
 .site-horarios p { display: flex; justify-content: space-between; max-width: 420px; margin: 4px 0; }
-.site-cta-fixo { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 40; display: flex; gap: 10px; align-items: center; width: min(520px, calc(100% - 24px)); }
-.site-cta-fixo .btn { flex: 1; text-align: center; box-shadow: 0 10px 26px rgba(31,41,55,.25); }
+.site-cta-fixo { position: fixed; right: 14px; bottom: 14px; z-index: 40; display: flex; gap: 10px; align-items: center; }
+.site-cta-agendar { box-shadow: 0 10px 26px rgba(31,41,55,.25); padding: 12px 22px; }
 .site-whats-flutuante { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #25d366; color: #fff; box-shadow: 0 10px 26px rgba(31,41,55,.25); flex: none; }
 .site-empresa { padding-bottom: 90px; }
 .site-tema-a .site-capa h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 40px; }
