@@ -244,7 +244,7 @@ export default function Landing() {
 
       <footer className="landing-rodape">
         <p><strong>PlinWeb</strong> — sistema de agendamento online para negócios que trabalham com horário marcado.</p>
-        <p>Contato: <a href={linkWhats('Olá! Vim pelo site do PlinWeb.')} target="_blank" rel="noreferrer">WhatsApp (51) 98947-7910</a> · <a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
+        <p>Contato: <a href={linkWhats('Olá! Vim pelo site do PlinWeb.')} target="_blank" rel="noreferrer">WhatsApp (51) 98947-7910</a> · <a href={`mailto:${EMAIL}`}>{EMAIL}</a> · <a href="/tutoriais">Tutoriais</a></p>
         <p className="muted">Plin Web · pw.tec.br</p>
       </footer>
 
