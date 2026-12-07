@@ -271,7 +271,7 @@ export default function SiteEmpresa() {
           {conteudo?.endereco && (
             <div className="site-rodape-contato">
               <strong>Endereço</strong>
-              <p><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>
+              <p><a className="site-endereco-rodape site-endereco-mapa" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" /></svg>{conteudo.endereco}</a></p>
             </div>
           )}
           {redesSociais.length > 0 && (
