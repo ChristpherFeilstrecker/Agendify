@@ -10,6 +10,8 @@ const segmentos = [
   { nome: 'Pilates', icone: '🧘' },
   { nome: 'Quiropraxia', icone: '🦴' },
   { nome: 'Estética', icone: '✨' },
+  { nome: 'Cílios e sobrancelhas', icone: '👁️' },
+  { nome: 'Maquiagem', icone: '💄' },
   { nome: 'Clínicas e consultórios', icone: '🩺' },
 ];
 
@@ -77,7 +79,7 @@ const planos = [
 const perguntas = [
   {
     pergunta: 'Serve só para salão de beleza?',
-    resposta: 'Não. O PlinWeb funciona para qualquer negócio que trabalha com horário marcado: salão de beleza, barbearia, manicure, pedicure, massagem, pilates, quiropraxia, estética, clínicas e consultórios. Você cadastra seus serviços, preços e tempos do seu jeito.',
+    resposta: 'Não. O PlinWeb funciona para qualquer negócio que trabalha com horário marcado: salão de beleza, barbearia, manicure, pedicure, cílios, sobrancelhas, maquiagem, massagem, pilates, quiropraxia, estética, clínicas e consultórios. Você cadastra seus serviços, preços e tempos do seu jeito.',
   },
   {
     pergunta: 'O cliente precisa baixar aplicativo ou criar senha para agendar?',
