@@ -1132,7 +1132,7 @@ export default function Admin() {
               <label>Modelo do site</label>
               <div className="temas-site">
                 {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave, preços em cardápio'], ['d', 'Preto moderno', 'Estilo barbearia atual, fundo preto']] as const).map(([valor, nome, desc]) => (
-                  <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${formSite.tema === valor ? ' selecionado' : ''}`} onClick={() => setFormSite({ ...formSite, tema: valor })}>
+                  <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${formSite.tema === valor ? ' selecionado' : ''}`} onClick={() => { setFormSite({ ...formSite, tema: valor }); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify({ tema: valor }) }, token); }, 'Modelo do site salvo.'); }}>
                     <span className="tema-site-amostra" aria-hidden="true" />
                     <strong>{nome}</strong>
                     <small>{desc}</small>
