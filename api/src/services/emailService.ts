@@ -16,8 +16,8 @@
  */
 
 export async function enviarEmail(dados: { para: string; assunto: string; texto: string }): Promise<{ enviado: boolean }> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || 'PlinWeb <onboarding@resend.dev>';
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = (process.env.EMAIL_FROM || 'PlinWeb <onboarding@resend.dev>').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) {
     console.log(`[email:modo-teste] Para: ${dados.para} | Assunto: ${dados.assunto}\n${dados.texto}`);
     return { enviado: false };
