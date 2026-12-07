@@ -118,6 +118,7 @@ export default function Master() {
   });
   const [nomeUsuario, setNomeUsuario] = useState('');
   const [senha, setSenha] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const [aba, setAba] = useState<Aba>('empresas');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -194,12 +195,15 @@ export default function Master() {
   async function login(ev: React.FormEvent) {
     ev.preventDefault();
     setErro('');
+    setEnviando(true);
     try {
       const r = await api<SessaoMaster>('/api/master/login', { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha }) });
       localStorage.setItem(chaveMaster(), JSON.stringify(r));
       setSessao(r);
     } catch (err) {
       setErro((err as Error).message);
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -409,7 +413,7 @@ export default function Master() {
         </div>
       )}
       {erro && <p className="erro">{erro}</p>}
-            <button className="btn" type="submit">Entrar</button>
+            <button className="btn" type="submit" disabled={enviando}>{enviando ? <><span className="spinner" />Entrando…</> : 'Entrar'}</button>
           </form>
           {!mostrarEsqueci ? (
             <p className="login-esqueci"><button className="link-texto" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>

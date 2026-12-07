@@ -50,6 +50,7 @@ export default function Admin() {
   });
   const [nomeUsuario, setNomeUsuario] = useState('');
   const [senha, setSenha] = useState('');
+  const [enviandoLogin, setEnviandoLogin] = useState(false);
   const [aba, setAba] = useState<Aba>('agenda');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -189,12 +190,15 @@ export default function Admin() {
   async function login(ev: React.FormEvent) {
     ev.preventDefault();
     setErro('');
+    setEnviandoLogin(true);
     try {
       const r = await api<Sessao>(`/api/admin/${slug}/login`, { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha }) });
       localStorage.setItem(chaveAdmin(slug), JSON.stringify(r));
       setSessao(r);
     } catch (err) {
       setErro((err as Error).message);
+    } finally {
+      setEnviandoLogin(false);
     }
   }
 
@@ -219,19 +223,24 @@ export default function Admin() {
 
   if (!sessao) {
     return (
-      <div className="container">
-        <div className="card">
-          <h1>Admin — {slug}</h1>
+      <div className="container login-pagina">
+        <div className="card login-card">
+          <div className="login-topo">
+            <span className="login-logo" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+            </span>
+            <h1>Admin — {slug}</h1>
+          </div>
           <form onSubmit={login}>
             <label>Usuário ou e-mail</label>
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
             <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
             {erro && <p className="erro">{erro}</p>}
-            <button className="btn" type="submit">Entrar</button>
+            <button className="btn" type="submit" disabled={enviandoLogin}>{enviandoLogin ? <><span className="spinner" />Entrando…</> : 'Entrar'}</button>
           </form>
           {!mostrarEsqueci ? (
-            <p><button className="btn btn-secundario" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
+            <p className="login-esqueci"><button className="link-texto" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
           ) : (
             <form
               onSubmit={(e) => {

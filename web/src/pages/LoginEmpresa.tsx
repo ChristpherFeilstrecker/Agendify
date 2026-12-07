@@ -40,19 +40,23 @@ export default function LoginEmpresa() {
     }
   }
 
-  if (carregando) return <div className="container"><p>Carregando…</p></div>;
+  if (carregando) return <div className="container login-pagina"><div className="card login-card carregando-card"><span className="spinner" /><p>Carregando…</p></div></div>;
   if (!empresa) return <div className="container"><div className="card"><h1>PlinWeb</h1><p className="erro">{erro || 'Empresa não encontrada. Confira o link.'}</p></div></div>;
 
   return (
-    <div className="container" style={{ '--cor-primaria': empresa.cor_primaria || '#7C3AED', '--cor-secundaria': empresa.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
-      <div className="topo">
-        {empresa.imagem_url && <img src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
-        <div>
-          <h1 style={{ margin: 0 }}>{empresa.nome_exibicao}</h1>
-          <p className="muted">Agende seu horário em menos de um minuto.</p>
+    <div className="container login-pagina" style={{ '--cor-primaria': empresa.cor_primaria || '#7C3AED', '--cor-secundaria': empresa.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
+      <div className="card login-card">
+        <div className="login-topo">
+          {empresa.imagem_url ? <img src={empresa.imagem_url} alt={empresa.nome_exibicao} /> : (
+            <span className="login-logo" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+            </span>
+          )}
+          <div>
+            <h1>{empresa.nome_exibicao}</h1>
+            <p>Agende seu horário em menos de um minuto.</p>
+          </div>
         </div>
-      </div>
-      <div className="card">
         {empresa.bloqueada ? (
           <>
             <h2>Agendamento temporariamente indisponível</h2>
@@ -76,7 +80,7 @@ export default function LoginEmpresa() {
           <label htmlFor="telefone">Telefone</label>
           <input id="telefone" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(11) 99999-9999" inputMode="tel" required />
           {erro && <p className="erro">{erro}</p>}
-          <button className="btn" type="submit" disabled={enviando}>{enviando ? 'Entrando…' : 'Continuar'}</button>
+          <button className="btn" type="submit" disabled={enviando}>{enviando ? <><span className="spinner" />Entrando…</> : 'Continuar'}</button>
         </form>
         <p className="muted" style={{ marginTop: 16 }}>
           Já agendou antes? <Link to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
