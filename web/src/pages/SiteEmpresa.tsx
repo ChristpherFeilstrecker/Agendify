@@ -274,17 +274,20 @@ export default function SiteEmpresa() {
               <p><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>
             </div>
           )}
-          <div className="site-rodape-contato">
-            <strong>Contato</strong>
-            {empresa.whatsapp_telefone && <p><span>Telefone</span><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
-            {empresa.email && <p><span>E-mail</span><a className="site-endereco-rodape" href={`mailto:${empresa.email}`}>{empresa.email}</a></p>}
-            {redesSociais.length > 0 && (
+          {redesSociais.length > 0 && (
+            <div className="site-rodape-contato">
+              <strong>Redes Sociais</strong>
               <div className="site-redes">
                 {redesSociais.map((r) => (
                   <a key={r.nome} href={r.url} target="_blank" rel="noreferrer" aria-label={r.nome} title={r.nome}>{r.icone}</a>
                 ))}
               </div>
-            )}
+            </div>
+          )}
+          <div className="site-rodape-contato">
+            <strong>Contato</strong>
+            {empresa.whatsapp_telefone && <p><span>Telefone</span><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
+            {empresa.email && <p><span>E-mail</span><a className="site-endereco-rodape" href={`mailto:${empresa.email}`}>{empresa.email}</a></p>}
           </div>
           <div>
             <strong>Horários de funcionamento</strong>
