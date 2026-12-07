@@ -230,6 +230,16 @@ export default function Admin() {
     setSessao(null);
   }
 
+  const [empresaPublica, setEmpresaPublica] = useState<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!sessao) {
+      api<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null }>(`/api/empresas/${slug}`)
+        .then(setEmpresaPublica)
+        .catch(() => undefined);
+    }
+  }, [sessao, slug]);
+
   async function acao(fn: () => Promise<void>, okMsg: string) {
     setErro('');
     setAviso('');
@@ -246,13 +256,17 @@ export default function Admin() {
 
   if (!sessao) {
     return (
-      <div className="container login-pagina">
+      <div className="container login-pagina" style={{ '--cor-primaria': empresaPublica?.cor_primaria || '#7C3AED', '--cor-secundaria': empresaPublica?.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
         <div className="card login-card">
           <div className="login-topo">
-            <span className="login-logo" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
-            </span>
-            <h1>Admin — {slug}</h1>
+            {empresaPublica?.imagem_url ? (
+              <img className="login-logo-img" src={empresaPublica.imagem_url} alt={empresaPublica.nome_exibicao} />
+            ) : (
+              <span className="login-logo" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+              </span>
+            )}
+            <h1>Admin{empresaPublica ? ` — ${empresaPublica.nome_exibicao}` : ` — ${slug}`}</h1>
           </div>
           <form onSubmit={login}>
             <label>Usuário ou e-mail</label>
