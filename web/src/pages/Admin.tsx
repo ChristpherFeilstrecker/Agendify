@@ -322,8 +322,8 @@ export default function Admin() {
     <div className="container admin-container" style={{ '--cor-primaria': perfil.cor_primaria || empresaPublica?.cor_primaria || '#7C3AED', '--cor-secundaria': perfil.cor_secundaria || empresaPublica?.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
       <header className="master-topo" style={{ background: `linear-gradient(135deg, ${perfil.cor_primaria || empresaPublica?.cor_primaria || '#7C3AED'}, ${perfil.cor_secundaria || empresaPublica?.cor_secundaria || '#6D28D9'})` }}>
         <div className="master-topo-info">
-          {perfil.imagem_url ? (
-            <img className="admin-logo" src={perfil.imagem_url} alt="" />
+          {(perfil.imagem_url || empresaPublica?.imagem_url) ? (
+            <img className="admin-logo" src={(perfil.imagem_url || empresaPublica?.imagem_url) as string} alt="" />
           ) : (
             <span className="master-logo" aria-hidden="true">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
