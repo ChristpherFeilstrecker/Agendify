@@ -316,3 +316,5 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-endereco-mapa { display: inline-flex; align-items: center; gap: 6px; color: var(--cor-primaria); font-weight: 600; }
 .site-tema-d .site-endereco-mapa { color: #fbbf24; }
 .site-tema-c .site-endereco-mapa { color: #b08d57; }
+
+.site-rodape .site-credito { margin-top: 48px; }
