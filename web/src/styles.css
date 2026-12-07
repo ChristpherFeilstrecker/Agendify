@@ -193,3 +193,14 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .carregando { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 15px; padding: 8px 0; }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--borda); border-top-color: var(--cor-primaria); animation: girar .8s linear infinite; flex-shrink: 0; }
 @keyframes girar { to { transform: rotate(360deg); } }
+
+/* Login (Master) */
+.login-pagina { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+.login-card { width: 100%; max-width: 420px; padding: 0 24px 26px; overflow: hidden; }
+.login-topo { margin: 0 -24px 20px; padding: 26px 24px 22px; background: linear-gradient(135deg, #7C3AED, #EC4899); color: #fff; display: flex; align-items: center; gap: 14px; }
+.login-topo h1 { margin: 0; font-size: 1.45rem; color: #fff; }
+.login-logo { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,.18); color: #fff; flex: none; }
+.login-card .btn { width: 100%; padding: 13px; font-size: 1rem; }
+.login-esqueci { text-align: center; margin: 14px 0 0; }
+.link-texto { background: none; border: none; padding: 4px 6px; color: var(--cor-primaria, #7C3AED); font-size: .95rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.link-texto:hover { opacity: .8; }
