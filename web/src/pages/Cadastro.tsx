@@ -185,7 +185,7 @@ export default function Cadastro() {
           {confirmar && <p className={senhasConferem ? 'ok' : 'erro'}>{senhasConferem ? 'As senhas conferem' : 'As senhas não conferem'}</p>}
           {erro && <p className="erro">{erro}</p>}
           <button className="btn" type="submit" disabled={enviando || !senhasConferem}>
-            {enviando ? <><span className="spinner" />Cadastrando…</> : 'Cadastrar minha empresa'}
+            {enviando ? <><span className="spinner" />Cadastrando…</> : 'Cadastrar empresa e iniciar teste grátis'}
           </button>
         </form>
         <p className="muted" style={{ marginTop: 16, textAlign: 'center' }}>
