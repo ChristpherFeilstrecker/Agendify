@@ -236,7 +236,7 @@ router.post(
     const precoCobrado = vinculo.preco ?? servico.preco;
     const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
     const fim = adicionarMinutos(inicio, duracao);
-    await garantirSemColisao(body.profissional_id, inicio, fim);
+    await garantirSemColisao(body.profissional_id, inicio, fim, empresa.id);
 
     const { data: criado, error } = await supabase
       .from('agendamentos')

@@ -36,7 +36,8 @@ interface MensagemSuporte { id: string; mensagem: string; resposta: string | nul
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-type Aba = 'agenda' | 'profissionais' | 'servicos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
+type Aba = 'agenda' | 'profissionais' | 'servicos' | 'folgas' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
+type Folga = { id: string; profissional_id: string | null; data_inicio: string; data_fim: string; hora_inicio: string | null; hora_fim: string | null; motivo: string; profissionais?: { nome: string } | null };
 
 function hojeISO(): string {
   const d = new Date();
@@ -57,6 +58,9 @@ export default function Admin() {
   const [aviso, setAviso] = useState('');
 
   const [dataAgenda, setDataAgenda] = useState(hojeISO());
+  const [folgas, setFolgas] = useState<Folga[]>([]);
+  const [folgasErro, setFolgasErro] = useState('');
+  const [formFolga, setFormFolga] = useState({ profissional_id: '', data_inicio: hojeISO(), data_fim: hojeISO(), parcial: false, hora_inicio: '12:00', hora_fim: '18:00', motivo: '' });
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -178,6 +182,14 @@ export default function Admin() {
       setPagamento(pag);
     }
   }, [slug, token, sessao?.usuario.papel]);
+
+  useEffect(() => {
+    if (aba === 'folgas' && token) {
+      api<{ folgas: Folga[] }>(`/api/admin/${slug}/folgas`, {}, token)
+        .then((r) => { setFolgas(r.folgas); setFolgasErro(''); })
+        .catch((err: Error) => setFolgasErro(err.message));
+    }
+  }, [aba, slug, token]);
 
   useEffect(() => {
     if (aba === 'site' && sessao && !siteCarregado) {
@@ -314,8 +326,8 @@ export default function Admin() {
   const abasVisiveis = (bloqueada
     ? (['pagamento', 'perfil', 'suporte'] as Aba[])
     : master
-      ? (['agenda', 'profissionais', 'servicos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
-      : (['agenda', 'profissionais', 'servicos', 'financeiro', 'perfil', 'suporte'] as Aba[]));
+      ? (['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
+      : (['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'perfil', 'suporte'] as Aba[]));
   const ICONES_ABA: Record<Aba, React.ReactNode> = {
     agenda: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>),
     profissionais: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>),
@@ -326,6 +338,7 @@ export default function Admin() {
     pagamento: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>),
     perfil: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>),
     suporte: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>),
+    folgas: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>),
   };
 
   return (
@@ -386,7 +399,7 @@ export default function Admin() {
       <div className="abas abas-principal">
         {abasVisiveis.map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', folgas: 'Férias e folgas', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
@@ -397,7 +410,7 @@ export default function Admin() {
               {ICONES_ABA[a]}
               {a === 'pagamento' && assinatura?.situacao === 'pendente' && <span className="master-nav-badge">!</span>}
             </span>
-            <span>{{ agenda: 'Agenda', profissionais: 'Equipe', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+            <span>{{ agenda: 'Agenda', profissionais: 'Equipe', servicos: 'Serviços', folgas: 'Folgas', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
           </button>
         ))}
       </nav>
@@ -825,6 +838,88 @@ export default function Admin() {
         </>
         );
       })()}
+
+      {aba === 'folgas' && (
+        <div>
+          <div className="card">
+            <h2>Férias e folgas</h2>
+            <p className="muted">Marque os dias ou horários em que não quer receber agendamentos: férias, folga, sair mais cedo um dia. Nesses períodos, os horários somem da página de agendamento, sem precisar mexer nos horários de trabalho.</p>
+            {folgasErro && <p className="erro">{folgasErro}</p>}
+            {master && (
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => {
+                const r = await api<{ agendamentos_no_periodo: number }>(`/api/admin/${slug}/folgas`, { method: 'POST', body: JSON.stringify({
+                  profissional_id: formFolga.profissional_id || null,
+                  data_inicio: formFolga.data_inicio,
+                  data_fim: formFolga.parcial ? formFolga.data_inicio : formFolga.data_fim,
+                  hora_inicio: formFolga.parcial ? formFolga.hora_inicio : null,
+                  hora_fim: formFolga.parcial ? formFolga.hora_fim : null,
+                  motivo: formFolga.motivo,
+                }) }, token);
+                const lista = await api<{ folgas: Folga[] }>(`/api/admin/${slug}/folgas`, {}, token);
+                setFolgas(lista.folgas);
+                if (r.agendamentos_no_periodo > 0) alert(`Folga marcada. Atenção: já existem ${r.agendamentos_no_periodo} agendamento(s) nesse período — eles não foram cancelados. Confira na Agenda e avise os clientes se precisar.`);
+              }, 'Folga marcada.'); }}>
+                <label>Para quem</label>
+                <select value={formFolga.profissional_id} onChange={(e) => setFormFolga({ ...formFolga, profissional_id: e.target.value })}>
+                  <option value="">Empresa inteira (ninguém atende)</option>
+                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+                <label>Tipo</label>
+                <select value={formFolga.parcial ? 'parcial' : 'dias'} onChange={(e) => setFormFolga({ ...formFolga, parcial: e.target.value === 'parcial' })}>
+                  <option value="dias">Dias inteiros (férias / folga do dia todo)</option>
+                  <option value="parcial">Um dia, só alguns horários (ex.: sair mais cedo)</option>
+                </select>
+                <div className="grade-2">
+                  <div>
+                    <label>{formFolga.parcial ? 'Dia' : 'Primeiro dia'}</label>
+                    <input type="date" value={formFolga.data_inicio} onChange={(e) => setFormFolga({ ...formFolga, data_inicio: e.target.value, data_fim: formFolga.parcial ? e.target.value : formFolga.data_fim })} required />
+                  </div>
+                  {!formFolga.parcial && (
+                    <div>
+                      <label>Último dia</label>
+                      <input type="date" value={formFolga.data_fim} min={formFolga.data_inicio} onChange={(e) => setFormFolga({ ...formFolga, data_fim: e.target.value })} required />
+                    </div>
+                  )}
+                  {formFolga.parcial && (
+                    <>
+                      <div>
+                        <label>Das</label>
+                        <input type="time" value={formFolga.hora_inicio} onChange={(e) => setFormFolga({ ...formFolga, hora_inicio: e.target.value })} required />
+                      </div>
+                      <div>
+                        <label>Até</label>
+                        <input type="time" value={formFolga.hora_fim} onChange={(e) => setFormFolga({ ...formFolga, hora_fim: e.target.value })} required />
+                      </div>
+                    </>
+                  )}
+                </div>
+                <label>Motivo (opcional)</label>
+                <input value={formFolga.motivo} onChange={(e) => setFormFolga({ ...formFolga, motivo: e.target.value })} placeholder="Ex.: férias, folga, compromisso" />
+                <button className="btn" type="submit">Marcar folga</button>
+              </form>
+            )}
+          </div>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Folgas marcadas</h3>
+            {folgas.length === 0 && <p className="muted">Nenhuma folga marcada.</p>}
+            {folgas.map((f) => (
+              <div className="linha" key={f.id}>
+                <div>
+                  <div><strong>{f.profissionais?.nome ?? 'Empresa inteira'}</strong>{f.motivo ? ` — ${f.motivo}` : ''}</div>
+                  <div className="muted">
+                    {f.hora_inicio
+                      ? `${new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')} · das ${String(f.hora_inicio).slice(0, 5)} às ${String(f.hora_fim).slice(0, 5)}`
+                      : f.data_inicio === f.data_fim
+                        ? new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')
+                        : `${new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')} até ${new Date(`${f.data_fim}T12:00:00`).toLocaleDateString('pt-BR')}`}
+                  </div>
+                </div>
+                {master && <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/folgas/${f.id}`, { method: 'DELETE' }, token); setFolgas(folgas.filter((x) => x.id !== f.id)); }, 'Folga removida.')}>Remover</button>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {aba === 'financeiro' && (
         <div className="card">

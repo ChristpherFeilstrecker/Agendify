@@ -54,6 +54,30 @@ export async function calcularDisponibilidade(params: {
     .gt('data_hora_fim', inicioDia.toISOString());
   if (ocupadosError) throw ocupadosError;
 
+  // Férias/folgas: da empresa inteira ou deste profissional.
+  const folgasIntervalos: { inicio: Date; fim: Date }[] = [];
+  try {
+    const { data: folgas } = await supabase
+      .from('folgas')
+      .select('profissional_id, data_inicio, data_fim, hora_inicio, hora_fim')
+      .eq('empresa_id', params.empresaId)
+      .or(`profissional_id.is.null,profissional_id.eq.${params.profissionalId}`)
+      .lte('data_inicio', params.data)
+      .gte('data_fim', params.data);
+    for (const f of folgas ?? []) {
+      if (f.hora_inicio && f.hora_fim) {
+        folgasIntervalos.push({
+          inicio: instanteDeDataHora(params.data, String(f.hora_inicio).slice(0, 8)),
+          fim: instanteDeDataHora(params.data, String(f.hora_fim).slice(0, 8)),
+        });
+      } else {
+        folgasIntervalos.push({ inicio: inicioDia, fim: fimDia });
+      }
+    }
+  } catch {
+    // Sem a tabela folgas (script 24), segue sem bloqueios.
+  }
+
   const agora = new Date();
   const slots: Slot[] = [];
 
@@ -62,9 +86,10 @@ export async function calcularDisponibilidade(params: {
     const fimJanela = instanteDeDataHora(params.data, String(janela.hora_fim).slice(0, 8));
     while (adicionarMinutos(cursor, duracao) <= fimJanela) {
       const fim = adicionarMinutos(cursor, duracao);
-      const colide = (ocupados ?? []).some((o) =>
-        intervalosSobrepoem(cursor, fim, new Date(o.data_hora_inicio), new Date(o.data_hora_fim)),
-      );
+      const colide =
+        (ocupados ?? []).some((o) =>
+          intervalosSobrepoem(cursor, fim, new Date(o.data_hora_inicio), new Date(o.data_hora_fim)),
+        ) || folgasIntervalos.some((f) => intervalosSobrepoem(cursor, fim, f.inicio, f.fim));
       if (!colide && cursor > agora) {
         slots.push({ inicio: cursor.toISOString(), fim: fim.toISOString() });
       }
@@ -74,7 +99,31 @@ export async function calcularDisponibilidade(params: {
   return slots;
 }
 
-export async function garantirSemColisao(profissionalId: string, inicio: Date, fim: Date): Promise<void> {
+export async function garantirSemColisao(profissionalId: string, inicio: Date, fim: Date, empresaId?: string): Promise<void> {
+  if (empresaId) {
+    try {
+      const dataStr = inicio.toISOString().slice(0, 10);
+      const { data: folgas } = await db()
+        .from('folgas')
+        .select('profissional_id, hora_inicio, hora_fim')
+        .eq('empresa_id', empresaId)
+        .or(`profissional_id.is.null,profissional_id.eq.${profissionalId}`)
+        .lte('data_inicio', dataStr)
+        .gte('data_fim', dataStr);
+      for (const f of folgas ?? []) {
+        if (f.hora_inicio && f.hora_fim) {
+          const fi = instanteDeDataHora(dataStr, String(f.hora_inicio).slice(0, 8));
+          const ff = instanteDeDataHora(dataStr, String(f.hora_fim).slice(0, 8));
+          if (intervalosSobrepoem(inicio, fim, fi, ff)) throw conflict('Este horário está em período de férias/folga e não pode ser agendado.');
+        } else {
+          throw conflict('Este dia está em período de férias/folga e não pode ser agendado.');
+        }
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('férias/folga')) throw e;
+      // Sem a tabela folgas (script 24), segue sem bloqueios.
+    }
+  }
   const { data, error } = await db()
     .from('agendamentos')
     .select('id')

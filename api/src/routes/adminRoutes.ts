@@ -1201,3 +1201,75 @@ router.put(
     res.json(data);
   }),
 );
+
+
+/* ---------- Férias e folgas ---------- */
+router.get(
+  '/:slug/folgas',
+  authAdmin,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    let q = db().from('folgas').select('id, profissional_id, data_inicio, data_fim, hora_inicio, hora_fim, motivo, criado_em, profissionais(nome)').eq('empresa_id', empresa.id).order('data_inicio');
+    if (req.admin?.papel !== 'master') {
+      const { data: usuario } = await db().from('usuarios_admin').select('profissional_id').eq('id', req.admin?.sub ?? '').maybeSingle();
+      const pid = usuario?.profissional_id as string | null | undefined;
+      q = pid ? q.or(`profissional_id.is.null,profissional_id.eq.${pid}`) : q.is('profissional_id', null);
+    }
+    const { data, error } = await q;
+    if (error) throw unavailable('Rode o script 24-folgas.sql no Supabase para ativar férias e folgas.');
+    res.json({ folgas: data ?? [] });
+  }),
+);
+
+router.post(
+  '/:slug/folgas',
+  authAdmin,
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      profissional_id: z.string().uuid().nullable().optional(),
+      data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      data_fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      hora_inicio: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+      hora_fim: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
+      motivo: z.string().trim().max(120).optional(),
+    }).parse(req.body);
+    if (body.data_fim < body.data_inicio) throw badRequest('A data final não pode ser antes da inicial.');
+    if ((body.hora_inicio && !body.hora_fim) || (!body.hora_inicio && body.hora_fim)) throw badRequest('Informe o horário inicial e o final da folga parcial.');
+    if (body.hora_inicio && body.hora_fim && body.hora_fim <= body.hora_inicio) throw badRequest('O horário final precisa ser depois do inicial.');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (body.profissional_id) {
+      const { data: prof } = await db().from('profissionais').select('id').eq('id', body.profissional_id).eq('empresa_id', empresa.id).maybeSingle();
+      if (!prof) throw notFound('Profissional não encontrado');
+    }
+    const { data: folga, error } = await db().from('folgas').insert({
+      empresa_id: empresa.id,
+      profissional_id: body.profissional_id ?? null,
+      data_inicio: body.data_inicio,
+      data_fim: body.hora_inicio ? body.data_inicio : body.data_fim,
+      hora_inicio: body.hora_inicio ?? null,
+      hora_fim: body.hora_fim ?? null,
+      motivo: body.motivo ?? '',
+    }).select('*').single();
+    if (error) throw unavailable('Rode o script 24-folgas.sql no Supabase para ativar férias e folgas.');
+    // Avisa se já existem agendamentos no período (não cancela nada sozinho).
+    const inicio = instanteDeDataHora(body.data_inicio, body.hora_inicio ?? '00:00');
+    const fim = body.hora_fim ? instanteDeDataHora(body.data_inicio, body.hora_fim) : adicionarMinutos(instanteDeDataHora(body.data_fim, '00:00'), 24 * 60);
+    let q = db().from('agendamentos').select('id', { count: 'exact', head: true }).eq('empresa_id', empresa.id).in('status', ['agendado']).lt('data_hora_inicio', fim.toISOString()).gt('data_hora_fim', inicio.toISOString());
+    if (body.profissional_id) q = q.eq('profissional_id', body.profissional_id);
+    const { count } = await q;
+    res.status(201).json({ folga, agendamentos_no_periodo: count ?? 0 });
+  }),
+);
+
+router.delete(
+  '/:slug/folgas/:id',
+  authAdmin,
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('folgas').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
