@@ -8,8 +8,44 @@ import { adicionarMinutos, somenteDigitos, telefoneValido } from '../utils/phone
 import { enfileirarMensagensAgendamento } from '../services/whatsappService';
 import { gerarPixComValor } from '../services/pixService';
 import { situacaoAssinatura } from '../services/assinaturaService';
+import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
 
 const router = Router();
+
+/* ---------- Autocadastro público de empresa ---------- */
+const cadastrosRecentes = new Map<string, number[]>();
+
+router.post(
+  '/cadastro',
+  asyncHandler(async (req, res) => {
+    const ip = req.ip || 'desconhecido';
+    const agora = Date.now();
+    const recentes = (cadastrosRecentes.get(ip) ?? []).filter((t) => agora - t < 60 * 60 * 1000);
+    if (recentes.length >= 5) throw badRequest('Muitos cadastros seguidos. Aguarde um pouco e tente de novo.');
+    const body = z
+      .object({
+        nome_exibicao: z.string().trim().min(2, 'Informe o nome da empresa'),
+        slug: z.string().trim().optional(),
+        plano: z.enum(['basico', 'intermediario', 'completo']),
+        whatsapp_telefone: z.string().trim().min(1, 'Informe o WhatsApp da empresa'),
+        site_adicional: z.boolean().default(false),
+        master: z.object({
+          nome_usuario: z.string().trim().min(2, 'Informe um nome de usuário'),
+          email: z.string().email('E-mail inválido'),
+          senha: z.string().min(6, 'Senha com pelo menos 6 caracteres'),
+        }),
+      })
+      .parse(req.body);
+    const { empresa, master, slug } = await criarEmpresaComMaster({ ...body, teste_meses: 1 });
+    recentes.push(agora);
+    cadastrosRecentes.set(ip, recentes);
+    res.status(201).json({
+      empresa,
+      master,
+      links: { cliente: `/${slug}`, admin: `/admin/${slug}`, ...(body.site_adicional ? { site: `/${slug}/site` } : {}) },
+    });
+  }),
+);
 
 router.get(
   '/empresas/:slug',

@@ -7,6 +7,7 @@ import Admin from './pages/Admin';
 import Master from './pages/Master';
 import RedefinirSenha from './pages/RedefinirSenha';
 import Landing from './pages/Landing';
+import Cadastro from './pages/Cadastro';
 import SiteEmpresa from './pages/SiteEmpresa';
 
 function NaoEncontrado() {
@@ -26,6 +27,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/master" element={<Master />} />
+        <Route path="/cadastro" element={<Cadastro />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="/admin/:empresa" element={<Admin />} />
         <Route path="/servicos/:empresa" element={<Servicos />} />

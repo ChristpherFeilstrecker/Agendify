@@ -109,8 +109,8 @@ export default function Landing() {
             Feito para salões de beleza, cabeleireiras, manicures e pedicures.
           </p>
           <div className="landing-ctas">
-            <a className="btn btn-grande" href={linkWhats('Olá! Quero testar o PlinWeb no meu salão.')} target="_blank" rel="noreferrer">Quero testar grátis</a>
-            <a className="btn btn-secundario btn-grande" href="/salao-teste">Ver um salão de exemplo</a>
+            <a className="btn btn-grande" href="/cadastro">Cadastrar minha empresa</a>
+            <a className="btn btn-secundario btn-grande" href={linkWhats('Olá! Quero testar o PlinWeb no meu salão.')} target="_blank" rel="noreferrer">Falar no WhatsApp</a>
           </div>
           <p className="landing-nota">Teste gratuito, sem cartão de crédito. Planos a partir de R$ 19,90/mês.</p>
           <div className="landing-mock" aria-hidden="true">
@@ -169,7 +169,7 @@ export default function Landing() {
                 <ul>
                   {p.itens.map((item) => <li key={item}>{item}</li>)}
                 </ul>
-                <a className="btn" href={linkWhats(`Olá! Quero testar o plano ${p.nome} do PlinWeb.`)} target="_blank" rel="noreferrer">Testar o {p.nome}</a>
+                <a className="btn" href={`/cadastro?plano=${p.nome === 'Básico' ? 'basico' : p.nome === 'Intermediário' ? 'intermediario' : 'completo'}`}>Testar o {p.nome}</a>
               </article>
             ))}
           </div>

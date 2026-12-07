@@ -1,0 +1,83 @@
+import bcrypt from 'bcryptjs';
+import { db } from './empresaService';
+import { badRequest } from '../utils/errors';
+import { normalizarWhatsapp } from '../utils/phoneDates';
+import { primeiroMesPagoCalculado } from './assinaturaService';
+
+export const SLUGS_RESERVADOS = new Set([
+  'admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health', 'redefinir-senha', 'cadastro',
+]);
+
+export function gerarSlug(nome: string): string {
+  return nome
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+export interface DadosCadastroEmpresa {
+  nome_exibicao: string;
+  slug?: string;
+  plano: 'basico' | 'intermediario' | 'completo';
+  whatsapp_telefone?: string | null;
+  teste_meses: number;
+  site_adicional?: boolean;
+  master: { nome_usuario: string; email: string; senha: string };
+}
+
+/** Cria a empresa e o usuário master dela (usado pelo Master e pelo autocadastro público). */
+export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
+  const slug = gerarSlug(dados.slug?.trim() ? dados.slug : dados.nome_exibicao);
+  if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw badRequest('Endereço inválido: use letras, números e hífens');
+  if (SLUGS_RESERVADOS.has(slug)) throw badRequest('Este endereço é reservado do sistema, escolha outro');
+  let whatsapp: string | null = null;
+  if (dados.whatsapp_telefone) {
+    whatsapp = normalizarWhatsapp(dados.whatsapp_telefone);
+    if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
+  }
+  const primeiroMesPago = primeiroMesPagoCalculado(new Date(), dados.teste_meses);
+  const { data: empresa, error } = await db()
+    .from('empresas')
+    .insert({
+      slug,
+      nome_exibicao: dados.nome_exibicao,
+      plano: dados.plano,
+      whatsapp_telefone: whatsapp,
+      teste_meses: dados.teste_meses,
+      primeiro_mes_pago: primeiroMesPago,
+      cor_primaria: '#7C3AED',
+      cor_secundaria: '#EC4899',
+      ...(dados.site_adicional ? { site_adicional_ativo: true, site_ativado_em: new Date().toISOString() } : {}),
+    })
+    .select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em')
+    .single();
+  if (error) {
+    if ((error as { code?: string }).code === '23505') {
+      throw badRequest('Este endereço já está em uso por outra empresa. Escolha outro endereço.');
+    }
+    throw error;
+  }
+  const senha_hash = await bcrypt.hash(dados.master.senha, 10);
+  const { data: master, error: masterError } = await db()
+    .from('usuarios_admin')
+    .insert({
+      empresa_id: empresa.id,
+      nome_usuario: dados.master.nome_usuario,
+      email: dados.master.email,
+      senha_hash,
+      papel: 'master',
+      pode_ver_outros_profissionais: true,
+      pode_ver_financeiro: true,
+    })
+    .select('id, nome_usuario, email, papel')
+    .single();
+  if (masterError) {
+    // Sem master a empresa fica órfã: desfaz a criação.
+    await db().from('empresas').delete().eq('id', empresa.id);
+    throw masterError;
+  }
+  return { empresa, master, slug };
+}

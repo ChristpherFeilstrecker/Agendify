@@ -14,6 +14,7 @@ import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, valid
 import { enviarLinkRedefinicao } from '../services/emailService';
 import { uploadImagemPublica } from '../services/storageService';
 import { planoDe } from '../config/planos';
+import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
 
 const router = Router();
 
@@ -238,18 +239,6 @@ router.get(
 );
 
 /* ---------- Cadastro de empresa (com o usuário master dela) ---------- */
-const SLUGS_RESERVADOS = new Set(['admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health', 'redefinir-senha']);
-
-function gerarSlug(nome: string): string {
-  return nome
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
-
 router.post(
   '/empresas',
   asyncHandler(async (req, res) => {
@@ -267,49 +256,7 @@ router.post(
         }),
       })
       .parse(req.body);
-    const slug = gerarSlug(body.slug?.trim() ? body.slug : body.nome_exibicao);
-    if (!slug || !/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw badRequest('Endereço (slug) inválido: use letras, números e hífens');
-    if (SLUGS_RESERVADOS.has(slug)) throw badRequest('Este endereço é reservado do sistema, escolha outro');
-    let whatsapp: string | null = null;
-    if (body.whatsapp_telefone) {
-      whatsapp = normalizarWhatsapp(body.whatsapp_telefone);
-      if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
-    }
-    const primeiroMesPago = primeiroMesPagoCalculado(new Date(), body.teste_meses);
-    const { data: empresa, error } = await db()
-      .from('empresas')
-      .insert({
-        slug,
-        nome_exibicao: body.nome_exibicao,
-        plano: body.plano,
-        whatsapp_telefone: whatsapp,
-        teste_meses: body.teste_meses,
-        primeiro_mes_pago: primeiroMesPago,
-        cor_primaria: '#7C3AED',
-        cor_secundaria: '#EC4899',
-      })
-      .select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em')
-      .single();
-    if (error) throw error;
-    const senha_hash = await bcrypt.hash(body.master.senha, 10);
-    const { data: master, error: masterError } = await db()
-      .from('usuarios_admin')
-      .insert({
-        empresa_id: empresa.id,
-        nome_usuario: body.master.nome_usuario,
-        email: body.master.email,
-        senha_hash,
-        papel: 'master',
-        pode_ver_outros_profissionais: true,
-        pode_ver_financeiro: true,
-      })
-      .select('id, nome_usuario, email, papel')
-      .single();
-    if (masterError) {
-      // Sem master a empresa fica órfã: desfaz a criação.
-      await db().from('empresas').delete().eq('id', empresa.id);
-      throw masterError;
-    }
+    const { empresa, master, slug } = await criarEmpresaComMaster(body);
     res.status(201).json({ empresa, master, links: { cliente: `/${slug}`, admin: `/admin/${slug}` } });
   }),
 );
