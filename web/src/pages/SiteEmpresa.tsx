@@ -211,7 +211,6 @@ export default function SiteEmpresa() {
                   <h3>{p.nome}</h3>
                   {p.especialidade && <p>{p.especialidade}</p>}
                   {p.descricao && <p className="site-prof-descricao">{p.descricao}</p>}
-                  {horariosTexto(p.id) && <p className="muted">{horariosTexto(p.id)}</p>}
                   <Link className="btn" to={`/${slug}`}>Agendar com {p.nome.split(' ')[0]}</Link>
                 </article>
               ))}
