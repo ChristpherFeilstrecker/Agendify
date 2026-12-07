@@ -348,7 +348,11 @@ router.get(
     const assinatura = await situacaoAssinatura(empresa);
     if (assinatura.bloqueada || assinatura.site_bloqueada) throw forbidden('Site temporariamente indisponível.');
     const { data: conteudo } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
-    const { data: profissionais } = await db().from('profissionais').select('id, nome, especialidade, foto_url').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
+    let profs = await db().from('profissionais').select('id, nome, especialidade, foto_url, descricao').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
+    if (profs.error && (profs.error as { code?: string }).code === '42703') {
+      profs = await db().from('profissionais').select('id, nome, especialidade, foto_url').eq('empresa_id', empresa.id).eq('ativo', true).order('nome') as typeof profs;
+    }
+    const profissionais = profs.data;
     const { data: servicos } = await db().from('servicos').select('id, nome, descricao, preco, duracao_minutos').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
     const { data: vinculos } = await db().from('profissional_servicos').select('profissional_id, servico_id, preco, duracao_minutos');
     const idsProf = (profissionais ?? []).map((p) => p.id);

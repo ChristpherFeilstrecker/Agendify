@@ -73,7 +73,7 @@ export default function Admin() {
   const [comprovante, setComprovante] = useState<File | null>(null);
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
 
-  const [formProf, setFormProf] = useState({ nome: '', especialidade: '', foto_url: '' });
+  const [formProf, setFormProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
   const [formServ, setFormServ] = useState({
     nome: '',
     descricao: '',
@@ -89,7 +89,7 @@ export default function Admin() {
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro'>('consulta');
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
-  const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', foto_url: '' });
+  const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [siteAtivo, setSiteAtivo] = useState(false);
@@ -113,7 +113,7 @@ export default function Admin() {
   const profSelecionado = profissionais.find((p) => p.id === profSelecionadoId) ?? (profissionais.length === 1 ? profissionais[0] : undefined);
   useEffect(() => {
     if (profSelecionado) {
-      setFormEdicaoProf({ nome: profSelecionado.nome, especialidade: profSelecionado.especialidade ?? '', foto_url: profSelecionado.foto_url ?? '' });
+      setFormEdicaoProf({ nome: profSelecionado.nome, especialidade: profSelecionado.especialidade ?? '', descricao: profSelecionado.descricao ?? '', foto_url: profSelecionado.foto_url ?? '' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profSelecionado?.id]);
@@ -473,9 +473,10 @@ export default function Admin() {
                   <>
                     <h3 style={{ marginTop: 16 }}>{profSelecionado.nome}{profSelecionado.ativo === false ? ' · inativa' : ''}</h3>
                     {master ? (
-                      <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais/${profSelecionado.id}`, { method: 'PUT', body: JSON.stringify({ nome: formEdicaoProf.nome, especialidade: formEdicaoProf.especialidade || null, foto_url: formEdicaoProf.foto_url || null }) }, token); }, 'Profissional atualizado.'); }}>
+                      <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais/${profSelecionado.id}`, { method: 'PUT', body: JSON.stringify({ nome: formEdicaoProf.nome, especialidade: formEdicaoProf.especialidade || null, descricao: formEdicaoProf.descricao || null, foto_url: formEdicaoProf.foto_url || null }) }, token); }, 'Profissional atualizado.'); }}>
                         <label>Nome</label><input value={formEdicaoProf.nome} onChange={(e) => setFormEdicaoProf({ ...formEdicaoProf, nome: e.target.value })} required />
                         <label>Especialidade</label><input value={formEdicaoProf.especialidade} onChange={(e) => setFormEdicaoProf({ ...formEdicaoProf, especialidade: e.target.value })} />
+                        <label>Descrição (opcional, aparece no site do salão)</label><textarea value={formEdicaoProf.descricao} onChange={(e) => setFormEdicaoProf({ ...formEdicaoProf, descricao: e.target.value })} placeholder="Ex.: 10 anos de experiência com coloração e cortes modernos." rows={3} />
                         <CampoImagem rotulo="Foto do profissional (opcional)" valor={formEdicaoProf.foto_url} aoMudar={(url) => setFormEdicaoProf({ ...formEdicaoProf, foto_url: url })} aoEnviar={enviarImagem} />
                         <div className="acoes">
                           <button className="btn" type="submit">Salvar</button>
@@ -555,9 +556,10 @@ export default function Admin() {
               {noLimite ? (
                 <p>Seu plano permite 1 profissional, e você já tem {profissionais[0]?.nome} cadastrada. Pra adicionar mais profissionais, mude pro plano Completo na aba Pagamento.</p>
               ) : (
-                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null, login: cadastroComLogin ? formUsuario : null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
+                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, descricao: formProf.descricao || null, foto_url: formProf.foto_url || null, login: cadastroComLogin ? formUsuario : null }) }, token); setFormProf({ nome: '', especialidade: '', descricao: '', foto_url: '' }); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
                   <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
                   <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
+                  <label>Descrição (opcional, aparece no site do salão)</label><textarea value={formProf.descricao} onChange={(e) => setFormProf({ ...formProf, descricao: e.target.value })} placeholder="Ex.: 10 anos de experiência com coloração e cortes modernos." rows={3} />
                   <CampoImagem rotulo="Foto do profissional (opcional)" valor={formProf.foto_url} aoMudar={(url) => setFormProf({ ...formProf, foto_url: url })} aoEnviar={enviarImagem} />
                   <label className="check-linha">
                     <input type="checkbox" checked={cadastroComLogin} onChange={(e) => setCadastroComLogin(e.target.checked)} />

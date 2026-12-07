@@ -19,7 +19,7 @@ interface SitePublico {
     instagram: string | null;
     endereco: string | null;
   } | null;
-  profissionais: { id: string; nome: string; especialidade: string | null; foto_url: string | null }[];
+  profissionais: { id: string; nome: string; especialidade: string | null; foto_url: string | null; descricao?: string | null }[];
   servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number }[];
   vinculos: { profissional_id: string; servico_id: string; preco: number | null; duracao_minutos: number | null }[];
   horarios: { profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }[];
@@ -109,6 +109,7 @@ export default function SiteEmpresa() {
                   {p.foto_url && <img src={p.foto_url} alt={p.nome} />}
                   <h3>{p.nome}</h3>
                   {p.especialidade && <p>{p.especialidade}</p>}
+                  {p.descricao && <p className="site-prof-descricao">{p.descricao}</p>}
                   {horariosTexto(p.id) && <p className="muted">{horariosTexto(p.id)}</p>}
                   <Link className="btn" to={`/${slug}`}>Agendar com {p.nome.split(' ')[0]}</Link>
                 </article>

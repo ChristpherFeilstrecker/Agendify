@@ -169,8 +169,19 @@ const profissionalSchema = z.object({
   nome: z.string().trim().min(1),
   foto_url: z.string().nullable().optional(),
   especialidade: z.string().nullable().optional(),
+  descricao: z.string().trim().max(500).nullable().optional(),
   ativo: z.boolean().optional(),
 });
+
+/** Remove a descrição se a coluna ainda não existir (script 18). */
+function semDescricaoSeColunaFaltar<T extends Record<string, unknown>>(dados: T, erro: { code?: string } | null): T | null {
+  if (!erro) return null;
+  if (erro.code === '42703' || erro.code === 'PGRST204') {
+    const { descricao: _desc, ...resto } = dados;
+    return resto as T;
+  }
+  return null;
+}
 
 router.get(
   '/:slug/profissionais',
@@ -202,7 +213,10 @@ router.post(
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { login, ...dadosProf } = body;
-    const { data, error } = await db().from('profissionais').insert({ ...dadosProf, empresa_id: empresa.id }).select('*').single();
+    let insercao = await db().from('profissionais').insert({ ...dadosProf, empresa_id: empresa.id }).select('*').single();
+    const semDesc = semDescricaoSeColunaFaltar({ ...dadosProf, empresa_id: empresa.id }, insercao.error);
+    if (semDesc) insercao = await db().from('profissionais').insert(semDesc).select('*').single();
+    const { data, error } = insercao;
     if (error) throw error;
     let usuario = null;
     if (login) {
@@ -255,7 +269,10 @@ router.put(
   asyncHandler(async (req, res) => {
     const body = profissionalSchema.partial().parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const { data, error } = await db().from('profissionais').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
+    let atualizacao = await db().from('profissionais').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
+    const semDesc = semDescricaoSeColunaFaltar({ ...body }, atualizacao.error);
+    if (semDesc) atualizacao = await db().from('profissionais').update(semDesc).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
+    const { data, error } = atualizacao;
     if (error) throw error;
     if (!data) throw notFound('Profissional não encontrado');
     res.json(data);

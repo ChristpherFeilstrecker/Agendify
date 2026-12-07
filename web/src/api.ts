@@ -134,6 +134,7 @@ export interface Profissional {
   nome: string;
   foto_url: string | null;
   especialidade: string | null;
+  descricao?: string | null;
   ativo?: boolean;
 }
 
