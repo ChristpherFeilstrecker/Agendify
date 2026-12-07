@@ -101,6 +101,7 @@ export default function Landing() {
 
       <main>
         <section className="landing-hero">
+          <div className="landing-hero-texto">
           <p className="landing-selo">Sistema de agendamento online para salão de beleza</p>
           <h1>Sua agenda cheia, sem você parar de atender para responder o WhatsApp</h1>
           <p className="landing-sub">
@@ -113,6 +114,12 @@ export default function Landing() {
             <a className="btn btn-secundario btn-grande" href={linkWhats('Olá! Quero testar o PlinWeb no meu salão.')} target="_blank" rel="noreferrer">Falar no WhatsApp</a>
           </div>
           <p className="landing-nota">Teste gratuito, sem cartão de crédito. Planos a partir de R$ 19,90/mês.</p>
+          <div className="landing-numeros">
+            <div><strong>1 min</strong><span>para a cliente agendar</span></div>
+            <div><strong>24h</strong><span>sua agenda aberta</span></div>
+            <div><strong>R$ 19,90</strong><span>plano inicial por mês</span></div>
+          </div>
+          </div>
           <div className="landing-mock" aria-hidden="true">
             <div className="mock-fone">
               <div className="mock-cabecalho">Salão da Maria</div>
@@ -131,6 +138,7 @@ export default function Landing() {
         </section>
 
         <section className="landing-secao" id="beneficios">
+          <p className="landing-eyebrow">Benefícios</p>
           <h2>Agendamento online que trabalha por você</h2>
           <p className="landing-secao-sub">Tudo o que um salão pequeno precisa para organizar a agenda, reduzir faltas e enxergar o dinheiro, sem sistema complicado e sem mensalidade cara.</p>
           <div className="landing-grade">
@@ -144,6 +152,7 @@ export default function Landing() {
         </section>
 
         <section className="landing-secao" id="como-funciona">
+          <p className="landing-eyebrow">Passo a passo</p>
           <h2>Como funciona</h2>
           <div className="landing-grade landing-grade-3">
             {passos.map((p, i) => (
@@ -157,6 +166,7 @@ export default function Landing() {
         </section>
 
         <section className="landing-secao" id="planos">
+          <p className="landing-eyebrow">Planos</p>
           <h2>Planos simples, sem surpresa</h2>
           <p className="landing-secao-sub">Mensalidade fixa, sem taxa sobre seus atendimentos e sem fidelidade. Comece com o teste gratuito e escolha o plano do tamanho do seu salão.</p>
           <div className="landing-grade landing-grade-3">
@@ -182,6 +192,7 @@ export default function Landing() {
         </section>
 
         <section className="landing-secao" id="perguntas">
+          <p className="landing-eyebrow">Dúvidas</p>
           <h2>Perguntas frequentes</h2>
           <div className="landing-faq">
             {perguntas.map((q) => (

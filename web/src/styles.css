@@ -320,3 +320,41 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-rodape .site-credito { margin-top: 48px; }
 
 .site-mapa iframe { width: 100%; height: 320px; border: 0; border-radius: 16px; display: block; }
+
+/* Revisão visual 07/12: cartões alinhados e contrastes */
+.site-card { display: flex; flex-direction: column; }
+.site-card .btn { margin-top: auto; align-self: flex-start; }
+.site-card .site-preco { margin-top: auto; }
+.site-card .site-preco + .btn { margin-top: 10px; }
+.site-tema-c .site-preco { color: #8a6a35; }
+.site-tema-c .btn { background: #a17c3f; }
+.site-tema-a .site-preco { color: #1f2937; }
+.site-tema-d .site-mapa iframe { filter: grayscale(1) invert(0.9) contrast(0.9); }
+.site-horarios p { min-width: 260px; }
+.login-cabecalho p, .login-cabecalho h1 { text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+.landing-topo { background: rgba(255,255,255,.96); backdrop-filter: blur(14px); }
+.landing-mock em { white-space: nowrap; }
+
+/* Landing moderna 07/12 */
+.landing { background: #fbfafc; }
+.landing-hero { display: grid; grid-template-columns: 1.05fr .95fr; gap: 36px; align-items: center; text-align: left; max-width: 1120px; margin: 0 auto; padding: 64px 20px 56px; background: radial-gradient(700px 380px at 85% -60px, rgba(236,72,153,.16), transparent 60%), radial-gradient(700px 420px at -80px 0, rgba(124,58,237,.14), transparent 60%); border-radius: 0 0 32px 32px; }
+.landing-hero h1 { font-size: clamp(32px, 4.4vw, 50px); line-height: 1.08; letter-spacing: -.02em; }
+.landing-hero .landing-ctas { justify-content: flex-start; }
+.landing-selo { display: inline-block; background: #fff; border: 1px solid var(--borda); padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--roxo); box-shadow: 0 4px 14px rgba(124,58,237,.08); }
+.landing-numeros { display: flex; gap: 26px; margin-top: 26px; flex-wrap: wrap; }
+.landing-numeros div { display: flex; flex-direction: column; }
+.landing-numeros strong { font-size: 22px; color: var(--roxo); }
+.landing-numeros span { font-size: 13px; color: #6b7280; }
+.landing-mock { margin-top: 0; justify-content: center; }
+.mock-fone { box-shadow: 0 24px 50px rgba(31,41,55,.16); border-radius: 26px; }
+.mock-agenda { box-shadow: 0 18px 40px rgba(31,41,55,.10); border-radius: 18px; }
+.landing-secao { max-width: 1120px; margin: 0 auto; padding: 54px 20px 8px; }
+.landing-eyebrow { text-align: center; text-transform: uppercase; letter-spacing: .14em; font-size: 12px; font-weight: 800; color: var(--roxo); margin: 0 0 6px; }
+.landing-secao h2 { font-size: clamp(26px, 3.4vw, 36px); letter-spacing: -.01em; }
+.landing-card { border-radius: 18px; box-shadow: 0 8px 24px rgba(31,41,55,.05); transition: transform .15s ease, box-shadow .15s ease; }
+.landing-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(31,41,55,.09); }
+.landing-plano.destaque { border: 2px solid var(--roxo); box-shadow: 0 20px 44px rgba(124,58,237,.16); }
+.landing-final { background: linear-gradient(140deg, #7c3aed, #ec4899); color: #fff; border-radius: 28px; margin: 54px auto 48px; padding: 48px 24px; max-width: 1120px; }
+.landing-final h2, .landing-final p { color: #fff; }
+.landing-final .btn-secundario { background: #fff; color: var(--roxo); border-color: #fff; }
+@media (max-width: 860px) { .landing-hero { grid-template-columns: 1fr; text-align: center; padding-top: 40px; } .landing-hero .landing-ctas, .landing-numeros { justify-content: center; } }
