@@ -223,15 +223,15 @@ export default function Landing() {
             <p>Em qualquer plano, seu negócio ganha uma página completa: foto de capa, sobre o negócio, serviços com preços, equipe, fotos do seu trabalho, mapa e botão de agendar. Você edita textos e fotos direto no painel, sem precisar de programador. Perfeito para a bio do Instagram e para aparecer nas buscas do Google. Escolha o visual que combina com o seu negócio:</p>
             <div className="lp-temas">
               <figure className="lp-tema">
-                <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796676064507-e8a46246.jpg" alt="Tema Elegante do site PlinWeb" loading="lazy" />
+                <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796676235632-8b0b3811.jpg" alt="Tema Elegante do site PlinWeb" loading="lazy" />
                 <figcaption><strong>Elegante</strong><span>Clássico e sofisticado</span></figcaption>
               </figure>
               <figure className="lp-tema">
-                <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796676066625-06d2e690.jpg" alt="Tema Minimalista do site PlinWeb" loading="lazy" />
+                <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796676237592-4fd2558e.jpg" alt="Tema Minimalista do site PlinWeb" loading="lazy" />
                 <figcaption><strong>Minimalista</strong><span>Leve, claro e direto</span></figcaption>
               </figure>
               <figure className="lp-tema">
-                <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796676068666-6b5ba7a0.jpg" alt="Tema Preto moderno do site PlinWeb" loading="lazy" />
+                <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796676239578-32936864.jpg" alt="Tema Preto moderno do site PlinWeb" loading="lazy" />
                 <figcaption><strong>Preto moderno</strong><span>Escuro e marcante</span></figcaption>
               </figure>
             </div>

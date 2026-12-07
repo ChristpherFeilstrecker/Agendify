@@ -127,7 +127,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .landing-adicional { max-width: 980px; margin: 22px auto 0; text-align: center; border: 2px dashed var(--roxo); }
 .lp-temas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 20px 0 6px; text-align: left; }
 .lp-tema { margin: 0; background: #fff; border: 1px solid var(--borda); border-radius: 16px; overflow: hidden; box-shadow: 0 8px 22px rgba(31,41,55,.06); }
-.lp-tema img { width: 100%; height: 210px; object-fit: cover; object-position: top; display: block; }
+.lp-tema img { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; object-position: top center; display: block; }
 .lp-tema figcaption { padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .lp-tema figcaption strong { font-size: 15px; }
 .lp-tema figcaption span { font-size: 13.5px; color: #6b7280; }
