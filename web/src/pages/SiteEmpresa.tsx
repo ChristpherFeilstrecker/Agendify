@@ -173,8 +173,8 @@ export default function SiteEmpresa() {
     <div className={`site-empresa site-tema-${tema}`} style={{ '--cor-primaria': primaria, '--cor-secundaria': secundaria } as React.CSSProperties}>
       <header className="site-capa" style={capaStyle}>
         {empresa.imagem_url && <img className="site-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
-        <h1>{conteudo?.titulo || empresa.nome_exibicao}</h1>
-        <p>Agende seu horário online, em menos de um minuto.</p>
+        <h1>{empresa.nome_exibicao}</h1>
+        <p>{conteudo?.titulo || 'Agende seu horário online, em menos de um minuto.'}</p>
         {conteudo?.avaliacao && <p className="site-avaliacao">★ {conteudo.avaliacao} · avaliação das nossas clientes</p>}
         <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
       </header>

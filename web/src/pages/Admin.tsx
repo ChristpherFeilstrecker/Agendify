@@ -1149,10 +1149,13 @@ export default function Admin() {
                   </button>
                 ))}
               </div>
-              <label>Título (se vazio, usa o nome do salão)</label>
-              <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} />
-              <label>Sobre o salão</label>
-              <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={4} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial…" />
+              <label>Frase da capa (abaixo do nome do salão)</label>
+              <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
+              <label>Sobre nós: título</label>
+              <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
+              <label>Sobre nós: texto</label>
+              <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={4} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
+              <CampoImagem rotulo="Foto da fachada (seção Sobre nós)" valor={formSite.foto_fachada_url} aoMudar={(v) => setFormSite({ ...formSite, foto_fachada_url: v })} aoEnviar={enviarImagem} />
               <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
               <label>Fotos do seu trabalho (até 8)</label>
               {formSite.fotos.map((f, i) => (
