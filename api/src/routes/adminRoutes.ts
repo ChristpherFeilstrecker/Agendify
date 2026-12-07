@@ -1169,6 +1169,7 @@ const siteSchema = z.object({
   youtube: z.string().max(200).nullable().optional(),
   sobre_titulo: z.string().max(120).nullable().optional(),
   foto_fachada_url: z.string().max(500).nullable().optional(),
+  email_contato: z.string().max(200).nullable().optional(),
   depoimentos: z.array(z.object({ nome: z.string().max(80), texto: z.string().max(400) })).max(6).optional(),
   avaliacao: z.string().max(20).nullable().optional(),
 });
@@ -1189,7 +1190,7 @@ router.put(
       .single();
     if (error && (error.code === '42703' || error.code === 'PGRST204')) {
       // script 19 ainda não rodado: salva sem tema/depoimentos/avaliação
-      const { tema: _t, depoimentos: _d, avaliacao: _a, horarios_funcionamento: _h, facebook: _f, tiktok: _tk, youtube: _y, sobre_titulo: _st, foto_fachada_url: _ff, ...resto } = body;
+      const { tema: _t, depoimentos: _d, avaliacao: _a, horarios_funcionamento: _h, facebook: _f, tiktok: _tk, youtube: _y, sobre_titulo: _st, foto_fachada_url: _ff, email_contato: _ec, ...resto } = body;
       ({ data, error } = await db()
         .from('sites_empresa')
         .upsert({ empresa_id: empresa.id, ...resto, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })

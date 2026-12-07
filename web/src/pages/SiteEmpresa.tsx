@@ -27,6 +27,7 @@ interface SitePublico {
     youtube?: string | null;
     sobre_titulo?: string | null;
     foto_fachada_url?: string | null;
+    email_contato?: string | null;
   } | null;
   profissionais: { id: string; nome: string; especialidade: string | null; foto_url: string | null; descricao?: string | null }[];
   servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number }[];
@@ -35,6 +36,14 @@ interface SitePublico {
 }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+function formatarTelefone(digitos: string): string {
+  const d = digitos.replace(/\D/g, '');
+  const nacional = d.startsWith('55') ? d.slice(2) : d;
+  if (nacional.length === 11) return `(${nacional.slice(0, 2)}) ${nacional.slice(2, 7)}-${nacional.slice(7)}`;
+  if (nacional.length === 10) return `(${nacional.slice(0, 2)}) ${nacional.slice(2, 6)}-${nacional.slice(6)}`;
+  return digitos;
+}
 
 const FACHADA_PADRAO = 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796658365224-aa1667b4.jpg';
 
@@ -260,7 +269,10 @@ export default function SiteEmpresa() {
       <footer className="site-rodape">
         <div className="site-rodape-colunas">
           <div>
+            <strong>Contato</strong>
             {conteudo?.endereco && <p><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
+            {empresa.whatsapp_telefone && <p><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
+            {conteudo?.email_contato && <p><a className="site-endereco-rodape" href={`mailto:${conteudo.email_contato}`}>{conteudo.email_contato}</a></p>}
             {redesSociais.length > 0 && (
               <div className="site-redes">
                 {redesSociais.map((r) => (
