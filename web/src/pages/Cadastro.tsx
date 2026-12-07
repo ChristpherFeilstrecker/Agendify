@@ -102,6 +102,7 @@ export default function Cadastro() {
           <p>
             Acesse com o usuário <strong>{resultado.usuario}</strong> e a senha <strong>{resultado.senha}</strong>.
           </p>
+          <p className="muted">Enviamos esses dados e links pro seu e-mail, pra você ter tudo salvo.</p>
           <div className="links-empresa">
             <div>
               <strong>Seu acesso de admin</strong>

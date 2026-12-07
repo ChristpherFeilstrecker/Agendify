@@ -9,6 +9,7 @@ import { enfileirarMensagensAgendamento } from '../services/whatsappService';
 import { gerarPixComValor } from '../services/pixService';
 import { situacaoAssinatura } from '../services/assinaturaService';
 import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
+import { enviarEmail } from '../services/emailService';
 
 const router = Router();
 
@@ -39,6 +40,34 @@ router.post(
     const { empresa, master, slug } = await criarEmpresaComMaster({ ...body, teste_meses: 1 });
     recentes.push(agora);
     cadastrosRecentes.set(ip, recentes);
+    // Guarda os dados e links no e-mail da empresa, pra ela não perder.
+    try {
+      const base = (process.env.PUBLIC_WEB_URL || 'https://pw.tec.br').replace(/\/$/, '');
+      const [ano, mes] = String(empresa.primeiro_mes_pago).split('-');
+      const testeAte = `09/${mes}/${ano}`;
+      const linhas = [
+        `Olá! A empresa ${empresa.nome_exibicao} foi cadastrada no PlinWeb.`,
+        '',
+        'Guarde este e-mail: aqui estão os seus dados e links.',
+        '',
+        `Seu acesso de admin: ${base}/admin/${slug}`,
+        `Usuário: ${master.nome_usuario}`,
+        'Senha: a que você criou no cadastro (se esquecer, use "Esqueci minha senha" na tela de login).',
+        '',
+        `Link pros seus clientes agendarem: ${base}/${slug}`,
+        ...(body.site_adicional ? [`Site do seu salão: ${base}/${slug}/site`] : []),
+        '',
+        `Você está no período de teste gratuito, que vai até ${testeAte}.`,
+        '',
+        'Primeiros passos no admin: cadastre suas profissionais e serviços na aba Equipe e Serviços, confira seus horários de trabalho e pronto, já pode mandar o link de agendamento pras clientes.',
+        '',
+        'Qualquer dúvida, é só chamar a gente.',
+        'Equipe PlinWeb',
+      ];
+      await enviarEmail({ para: master.email, assunto: `Seu PlinWeb está pronto, ${empresa.nome_exibicao}!`, texto: linhas.join('\n') });
+    } catch (e) {
+      console.error('[cadastro] falha ao enviar e-mail de boas-vindas:', e);
+    }
     res.status(201).json({
       empresa,
       master,
