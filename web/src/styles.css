@@ -237,3 +237,50 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .campo-cor-item.selecionada { outline: 3px solid var(--cor-primaria, #7C3AED); outline-offset: 2px; }
 .campo-cor-manual { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--muted); }
 .campo-cor-manual input[type="color"] { width: 44px; height: 34px; border: 1px solid var(--borda); border-radius: 10px; padding: 2px; background: #fff; cursor: pointer; }
+
+/* Site do salão: temas A (elegante), C (minimalista), D (preto moderno) */
+.site-topo { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 18px; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borda); }
+.site-topo strong { font-size: 17px; }
+.site-topo-logo { width: 38px; height: 38px; border-radius: 10px; object-fit: cover; }
+.site-topo-btn { margin-left: auto; }
+.site-avaliacao { font-weight: 700; }
+.site-menu { display: flex; flex-direction: column; gap: 4px; }
+.site-menu-linha { display: flex; align-items: baseline; gap: 10px; padding: 12px 4px; text-decoration: none; color: inherit; border-bottom: 1px solid #f1ece2; }
+.site-menu-nome { display: flex; flex-direction: column; font-weight: 600; }
+.site-menu-nome small { color: var(--muted); font-weight: 400; }
+.site-menu-pontos { flex: 1; border-bottom: 2px dotted #d8cfc0; transform: translateY(-4px); }
+.site-prof-inicial { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 50%; background: var(--cor-primaria); color: #fff; font-size: 30px; font-weight: 800; }
+.site-estrelas { color: #f59e0b; letter-spacing: 2px; margin: 0; }
+.site-depoimento-nome { font-weight: 700; }
+.site-horarios p { display: flex; justify-content: space-between; max-width: 420px; margin: 4px 0; }
+.site-cta-fixo { position: fixed; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 40; display: flex; gap: 10px; align-items: center; width: min(520px, calc(100% - 24px)); }
+.site-cta-fixo .btn { flex: 1; text-align: center; box-shadow: 0 10px 26px rgba(31,41,55,.25); }
+.site-whats-flutuante { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: #25d366; color: #fff; box-shadow: 0 10px 26px rgba(31,41,55,.25); flex: none; }
+.site-empresa { padding-bottom: 90px; }
+.site-tema-a .site-capa h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 40px; }
+.site-tema-a .site-corpo h2 { font-family: Georgia, 'Times New Roman', serif; }
+.site-tema-c { background: #faf7f1; }
+.site-tema-c .site-topo { background: rgba(250,247,241,.94); }
+.site-tema-c .site-capa { border-radius: 0 0 28px 28px; }
+.site-tema-c .site-capa h1 { font-weight: 600; letter-spacing: .2px; }
+.site-tema-c .site-card { box-shadow: none; border: 1px solid #efe8db; background: #fff; }
+.site-tema-c .site-preco { color: #b08d57; }
+.site-tema-d { background: #0a0a0b; color: #f3f4f6; }
+.site-tema-d .site-topo { background: rgba(10,10,11,.92); border-bottom-color: #26262b; color: #fff; }
+.site-tema-d .site-capa h1 { text-transform: uppercase; letter-spacing: 1px; font-size: 38px; }
+.site-tema-d .site-card { background: #151518; border: 1px solid #26262b; color: #f3f4f6; }
+.site-tema-d .site-card .muted { color: #9ca3af; }
+.site-tema-d .site-preco { color: #fbbf24; }
+.site-tema-d .site-rodape { color: #9ca3af; }
+.site-tema-d .btn { background: #fbbf24; color: #111827; }
+.site-tema-d .btn-secundario { background: transparent; color: #f3f4f6; border: 1px solid #3f3f46; }
+.site-tema-d .site-menu-linha { border-bottom-color: #26262b; }
+
+.temas-site { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
+.tema-site-opcao { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; background: #fff; border: 2px solid var(--borda); border-radius: 16px; padding: 10px 12px; cursor: pointer; min-width: 150px; text-align: left; }
+.tema-site-opcao.selecionado { border-color: var(--cor-primaria, #7C3AED); box-shadow: 0 6px 18px rgba(124,58,237,.18); }
+.tema-site-opcao small { color: var(--muted); }
+.tema-site-amostra { width: 100%; height: 44px; border-radius: 10px; }
+.tema-a .tema-site-amostra { background: linear-gradient(135deg, #7C3AED, #EC4899); }
+.tema-c .tema-site-amostra { background: linear-gradient(135deg, #f3ead9, #d9c7a5); }
+.tema-d .tema-site-amostra { background: linear-gradient(135deg, #111827, #000); }

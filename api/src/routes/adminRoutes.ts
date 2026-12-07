@@ -1157,6 +1157,9 @@ const siteSchema = z.object({
   fotos: z.array(z.string().max(2000)).max(8).optional(),
   instagram: z.string().max(200).nullable().optional(),
   endereco: z.string().max(300).nullable().optional(),
+  tema: z.enum(['a', 'c', 'd']).optional(),
+  depoimentos: z.array(z.object({ nome: z.string().max(80), texto: z.string().max(400) })).max(6).optional(),
+  avaliacao: z.string().max(20).nullable().optional(),
 });
 
 router.put(
@@ -1168,11 +1171,20 @@ router.put(
       throw forbidden('O site é um adicional de R$ 9,90/mês. Fale com o suporte para ativar.');
     }
     const body = siteSchema.parse(req.body);
-    const { data, error } = await db()
+    let { data, error } = await db()
       .from('sites_empresa')
       .upsert({ empresa_id: empresa.id, ...body, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
       .select('*')
       .single();
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      // script 19 ainda não rodado: salva sem tema/depoimentos/avaliação
+      const { tema: _t, depoimentos: _d, avaliacao: _a, ...resto } = body;
+      ({ data, error } = await db()
+        .from('sites_empresa')
+        .upsert({ empresa_id: empresa.id, ...resto, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
+        .select('*')
+        .single());
+    }
     if (error) throw error;
     res.json(data);
   }),

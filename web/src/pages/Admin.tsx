@@ -95,7 +95,7 @@ export default function Admin() {
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [siteAtivo, setSiteAtivo] = useState(false);
   const [siteBloqueado, setSiteBloqueado] = useState(false);
-  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '' });
+  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd', depoimentos: [] as { nome: string; texto: string }[], avaliacao: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
@@ -179,13 +179,14 @@ export default function Admin() {
 
   useEffect(() => {
     if (aba === 'site' && sessao && !siteCarregado) {
-      api<{ site_ativo: boolean; site_bloqueado?: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
+      api<{ site_ativo: boolean; site_bloqueado?: boolean; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string; tema?: string; depoimentos?: { nome: string; texto: string }[]; avaliacao?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
         .then((r) => {
           setSiteAtivo(r.site_ativo);
           setSiteBloqueado(Boolean(r.site_bloqueado));
           if (r.conteudo) setFormSite({
             titulo: r.conteudo.titulo ?? '', sobre: r.conteudo.sobre ?? '', foto_capa_url: r.conteudo.foto_capa_url ?? '',
             fotos: r.conteudo.fotos ?? [], instagram: r.conteudo.instagram ?? '', endereco: r.conteudo.endereco ?? '',
+            tema: (r.conteudo.tema === 'c' || r.conteudo.tema === 'd' ? r.conteudo.tema : 'a'), depoimentos: r.conteudo.depoimentos ?? [], avaliacao: r.conteudo.avaliacao ?? '',
           });
           setSiteCarregado(true);
         })
@@ -1128,6 +1129,16 @@ export default function Admin() {
             )}
             <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify(formSite) }, token); }, 'Site salvo.'); }}>
               <p className="muted">Endereço do seu site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver como ficou</a></p>
+              <label>Modelo do site</label>
+              <div className="temas-site">
+                {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave, preços em cardápio'], ['d', 'Preto moderno', 'Estilo barbearia atual, fundo preto']] as const).map(([valor, nome, desc]) => (
+                  <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${formSite.tema === valor ? ' selecionado' : ''}`} onClick={() => setFormSite({ ...formSite, tema: valor })}>
+                    <span className="tema-site-amostra" aria-hidden="true" />
+                    <strong>{nome}</strong>
+                    <small>{desc}</small>
+                  </button>
+                ))}
+              </div>
               <label>Título (se vazio, usa o nome do salão)</label>
               <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} />
               <label>Sobre o salão</label>
@@ -1149,7 +1160,23 @@ export default function Admin() {
                 <div><label>Instagram (ex.: @seusalao)</label><input value={formSite.instagram} onChange={(e) => setFormSite({ ...formSite, instagram: e.target.value })} /></div>
                 <div><label>Endereço</label><input value={formSite.endereco} onChange={(e) => setFormSite({ ...formSite, endereco: e.target.value })} /></div>
               </div>
-              <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin.</p>
+              <div className="grade-campos grade-2">
+                <div><label>Avaliação das clientes (ex.: 4,9)</label><input value={formSite.avaliacao} onChange={(e) => setFormSite({ ...formSite, avaliacao: e.target.value })} placeholder="Deixe vazio pra não mostrar" /></div>
+              </div>
+              <label>Depoimentos de clientes (até 6)</label>
+              {formSite.depoimentos.map((d, i) => (
+                <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                  <div style={{ flex: 1 }}>
+                    <input value={d.nome} placeholder="Nome da cliente" onChange={(e) => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)) })} />
+                    <input value={d.texto} placeholder="O que ela disse" onChange={(e) => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.map((x, j) => (j === i ? { ...x, texto: e.target.value } : x)) })} />
+                  </div>
+                  <button className="btn btn-perigo" type="button" onClick={() => setFormSite({ ...formSite, depoimentos: formSite.depoimentos.filter((_, j) => j !== i) })}>Remover</button>
+                </div>
+              ))}
+              {formSite.depoimentos.length < 6 && (
+                <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, depoimentos: [...formSite.depoimentos, { nome: '', texto: '' }] })}>Adicionar depoimento</button>
+              )}
+              <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin. O modelo muda só o visual, o endereço do site continua o mesmo.</p>
               <button className="btn" type="submit">Salvar site</button>
             </form>
             </>
