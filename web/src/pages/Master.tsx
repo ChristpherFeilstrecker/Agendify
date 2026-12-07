@@ -109,7 +109,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'config';
+type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'config';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -120,6 +120,8 @@ export default function Master() {
   const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [aba, setAba] = useState<Aba>('empresas');
+  const [tutoriais, setTutoriais] = useState<{ chave: string; titulo: string; descricao: string; video_url: string | null; atualizado_em: string }[]>([]);
+  const [tutoriaisErro, setTutoriaisErro] = useState('');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [empresas, setEmpresas] = useState<EmpresaMaster[]>([]);
@@ -444,9 +446,55 @@ export default function Master() {
     );
   }
 
+  async function carregarTutoriais() {
+    try {
+      if (!sessao) return;
+      const r = await api<{ tutoriais: typeof tutoriais }>('/api/master/tutoriais', {}, sessao.token);
+      setTutoriais(r.tutoriais);
+      setTutoriaisErro('');
+    } catch (e) {
+      setTutoriaisErro(e instanceof Error ? e.message : 'Não foi possível carregar os tutoriais.');
+    }
+  }
+
+  useEffect(() => {
+    if (aba === 'tutoriais') void carregarTutoriais();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aba]);
+
+  async function enviarVideoTutorial(chave: string, arquivo: File) {
+    setOcupado(true);
+    try {
+      const form = new FormData();
+      form.append('arquivo', arquivo);
+      if (!sessao) return;
+      await apiForm(`/api/master/tutoriais/${chave}/video`, form, sessao.token);
+      await carregarTutoriais();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Não foi possível enviar o vídeo.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function removerVideoTutorial(chave: string) {
+    if (!confirm('Remover o vídeo deste tutorial? A página pública volta a mostrar "Vídeo em breve".')) return;
+    setOcupado(true);
+    try {
+      if (!sessao) return;
+      await api(`/api/master/tutoriais/${chave}/video`, { method: 'DELETE' }, sessao.token);
+      await carregarTutoriais();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Não foi possível remover o vídeo.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   const NAV = [
     { id: 'empresas' as Aba, rotulo: 'Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2" /></svg>) },
     { id: 'pagamentos' as Aba, rotulo: 'Pagamentos', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>) },
+    { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
   ];
 
@@ -902,6 +950,37 @@ export default function Master() {
           </div>
           )}
         </>
+      )}
+
+      {aba === 'tutoriais' && (
+        <section>
+          <div className="card">
+            <h2>Vídeos de tutorial</h2>
+            <p className="muted">Estes vídeos aparecem na página pública <a href="/tutoriais" target="_blank" rel="noreferrer">pw.tec.br/tutoriais</a>, uma aba para cada parte do painel da empresa. Envie um vídeo novo para substituir o atual (MP4, WEBM ou MOV, até 100MB).</p>
+            {tutoriaisErro && <p className="erro">{tutoriaisErro}</p>}
+          </div>
+          {tutoriais.map((t) => (
+            <div className="card" key={t.chave}>
+              <h3 style={{ marginTop: 0 }}>{t.titulo}</h3>
+              <p className="muted">{t.descricao}</p>
+              {t.video_url ? (
+                <>
+                  <video src={t.video_url} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 480, borderRadius: 12, background: '#000', aspectRatio: '16/9' }} />
+                  <p className="muted">Vídeo no ar{t.atualizado_em ? ` · atualizado em ${new Date(t.atualizado_em).toLocaleDateString('pt-BR')}` : ''}</p>
+                </>
+              ) : (
+                <p className="muted">Sem vídeo ainda — a página pública mostra "Vídeo em breve" nesta aba.</p>
+              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label className="btn" style={{ cursor: 'pointer' }}>
+                  {t.video_url ? 'Trocar vídeo' : 'Enviar vídeo'}
+                  <input type="file" accept="video/mp4,video/webm,video/quicktime" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarVideoTutorial(t.chave, f); e.target.value = ''; }} />
+                </label>
+                {t.video_url && <button className="btn btn-secundario" onClick={() => void removerVideoTutorial(t.chave)}>Remover vídeo</button>}
+              </div>
+            </div>
+          ))}
+        </section>
       )}
 
       {aba === 'config' && (

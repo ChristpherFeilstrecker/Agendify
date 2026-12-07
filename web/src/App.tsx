@@ -7,6 +7,7 @@ import Admin from './pages/Admin';
 import Master from './pages/Master';
 import RedefinirSenha from './pages/RedefinirSenha';
 import Landing from './pages/Landing';
+import Tutoriais from './pages/Tutoriais';
 import Cadastro from './pages/Cadastro';
 import SiteEmpresa from './pages/SiteEmpresa';
 
@@ -28,6 +29,9 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/master" element={<Master />} />
         <Route path="/cadastro" element={<Cadastro />} />
+        <Route path="/tutoriais" element={<Tutoriais />} />
+        <Route path="/tutoriais/:chave" element={<Tutoriais />} />
+        <Route path="/tutorial/:chave" element={<Tutoriais />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="/admin/:empresa" element={<Admin />} />
         <Route path="/servicos/:empresa" element={<Servicos />} />

@@ -398,3 +398,13 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .lp-agenda-demo em { color: #16a34a; font-style: normal; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
 @media (max-width: 880px) { .lp-hero { grid-template-columns: 1fr; text-align: center; padding-top: 44px; } .lp-hero .landing-ctas, .lp-hero .landing-numeros { justify-content: center; } .lp-flutua-1 { right: 0; } }
 .landing-secao, .lp-faixa { scroll-margin-top: 84px; }
+
+/* Tutoriais */
+.tutoriais-main { max-width: 880px; margin: 0 auto; padding: 40px 20px 56px; }
+.tutoriais-titulo { text-align: center; font-size: clamp(28px, 4vw, 40px); margin: 6px 0; }
+.tutoriais-sub { text-align: center; color: #6b7280; margin: 0 auto 26px; max-width: 560px; }
+.tutoriais-abas { flex-wrap: wrap; justify-content: center; margin-bottom: 18px; }
+.tutoriais-cartao h2 { margin-top: 0; }
+.tutoriais-video { width: 100%; border-radius: 14px; background: #000; aspect-ratio: 16/9; }
+.tutoriais-em-breve { border: 2px dashed var(--borda); border-radius: 14px; padding: 44px 20px; text-align: center; }
+.tutoriais-play { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--roxo); color: #fff; font-size: 24px; margin-bottom: 12px; }

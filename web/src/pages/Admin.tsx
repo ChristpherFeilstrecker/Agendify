@@ -1223,6 +1223,8 @@ export default function Admin() {
       {aba === 'suporte' && (
         <div className="card">
           <h2>Suporte</h2>
+          <p className="muted">Aprenda a usar cada parte do painel com vídeos curtos:</p>
+          <p><a className="btn btn-secundario" href="/tutoriais" target="_blank" rel="noreferrer">Ver tutoriais em vídeo</a></p>
           <button className="btn btn-secundario" onClick={() => acao(async () => { setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token)); }, 'Histórico carregado.')}>Carregar histórico</button>
           {mensagens.map((m) => (
             <div className="linha" key={m.id}>

@@ -268,6 +268,18 @@ router.post(
 );
 
 router.get(
+  '/tutoriais',
+  asyncHandler(async (_req, res) => {
+    const { data, error } = await db().from('tutoriais').select('chave, titulo, descricao, video_url, ordem').order('ordem');
+    if (error) {
+      res.json({ tutoriais: [] });
+      return;
+    }
+    res.json({ tutoriais: data ?? [] });
+  }),
+);
+
+router.get(
   '/:slug/meus-agendamentos',
   asyncHandler(async (req, res) => {
     const digitos = somenteDigitos(String(req.query.telefone ?? ''));

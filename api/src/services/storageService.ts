@@ -51,3 +51,41 @@ export async function uploadImagemPublica(
   const { data } = storage.from('imagens').getPublicUrl(caminho);
   return data.publicUrl;
 }
+
+/* ---------- Vídeos de tutorial (bucket público 'tutoriais') ---------- */
+const TIPOS_VIDEO: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+};
+
+export async function uploadVideoPublico(
+  file: { buffer: Buffer; mimetype: string },
+  pasta: string,
+): Promise<string> {
+  const ext = TIPOS_VIDEO[file.mimetype];
+  if (!ext) throw badRequest('Envie um vídeo MP4, WEBM ou MOV');
+  const caminho = `${pasta}/${Date.now()}-${randomBytes(4).toString('hex')}.${ext}`;
+  const storage = db().storage;
+  let { error } = await storage.from('tutoriais').upload(caminho, file.buffer, {
+    contentType: file.mimetype,
+    upsert: false,
+  });
+  if (error && /bucket not found/i.test(error.message)) {
+    const { error: criarError } = await storage.createBucket('tutoriais', {
+      public: true,
+      fileSizeLimit: '100MB',
+      allowedMimeTypes: Object.keys(TIPOS_VIDEO),
+    });
+    if (criarError && !/already exists/i.test(criarError.message)) {
+      throw unavailable('Não foi possível preparar o armazenamento de vídeos no Supabase.');
+    }
+    ({ error } = await storage.from('tutoriais').upload(caminho, file.buffer, {
+      contentType: file.mimetype,
+      upsert: false,
+    }));
+  }
+  if (error) throw unavailable('Falha ao enviar o vídeo. Tente novamente.');
+  const { data } = storage.from('tutoriais').getPublicUrl(caminho);
+  return data.publicUrl;
+}

@@ -12,7 +12,7 @@ import { primeiroMesPagoCalculado, primeiroMesPagoDe, situacaoAssinatura, somarM
 import { fecharUsoWhatsapp } from '../services/whatsappService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
-import { uploadImagemPublica } from '../services/storageService';
+import { uploadImagemPublica, uploadVideoPublico } from '../services/storageService';
 import { planoDe } from '../config/planos';
 import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
 
@@ -535,5 +535,63 @@ router.put(
     if (error) throw error;
     if (!data) throw notFound('Empresa não encontrada');
     res.json(data);
+  }),
+);
+
+
+/* ---------- Tutoriais em vídeo ---------- */
+const uploadVideo = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 100 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = ['video/mp4', 'video/webm', 'video/quicktime'].includes(file.mimetype);
+    if (ok) cb(null, true);
+    else cb(new Error('Envie um vídeo MP4, WEBM ou MOV'));
+  },
+});
+
+router.get(
+  '/tutoriais',
+  authPlataforma,
+  asyncHandler(async (_req, res) => {
+    const { data, error } = await db().from('tutoriais').select('chave, titulo, descricao, video_url, ordem, atualizado_em').order('ordem');
+    if (error) throw unavailable('Rode o script 23-tutoriais.sql no Supabase para ativar os tutoriais.');
+    res.json({ tutoriais: data ?? [] });
+  }),
+);
+
+router.post(
+  '/tutoriais/:chave/video',
+  authPlataforma,
+  (req, res, next) => {
+    uploadVideo.single('arquivo')(req, res, (err: unknown) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : 'Arquivo inválido';
+        next(badRequest(msg.includes('File too large') ? 'Vídeo maior que 100MB' : msg));
+        return;
+      }
+      next();
+    });
+  },
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw badRequest('Envie o vídeo no campo "arquivo"');
+    const chave = String(req.params.chave ?? '');
+    const { data: tutorial } = await db().from('tutoriais').select('chave').eq('chave', chave).maybeSingle();
+    if (!tutorial) throw notFound('Tutorial não encontrado. Rode o script 23-tutoriais.sql no Supabase.');
+    const url = await uploadVideoPublico(req.file, chave);
+    const { error } = await db().from('tutoriais').update({ video_url: url, atualizado_em: new Date().toISOString() }).eq('chave', chave);
+    if (error) throw error;
+    res.status(201).json({ url });
+  }),
+);
+
+router.delete(
+  '/tutoriais/:chave/video',
+  authPlataforma,
+  asyncHandler(async (req, res) => {
+    const chave = String(req.params.chave ?? '');
+    const { error } = await db().from('tutoriais').update({ video_url: null, atualizado_em: new Date().toISOString() }).eq('chave', chave);
+    if (error) throw error;
+    res.json({ ok: true });
   }),
 );
