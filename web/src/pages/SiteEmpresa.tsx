@@ -264,6 +264,16 @@ export default function SiteEmpresa() {
             )}
           </div>
         </section>
+        {conteudo?.endereco && (
+          <section className="site-mapa">
+            <iframe
+              title={`Mapa de ${empresa.nome_exibicao}`}
+              src={`https://www.google.com/maps?q=${encodeURIComponent(conteudo.endereco)}&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </section>
+        )}
       </main>
 
       <footer className="site-rodape">
