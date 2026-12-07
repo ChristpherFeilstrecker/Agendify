@@ -391,7 +391,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .lp-cartao-flutuante span { font-size: 12px; color: #6b7280; }
 .lp-flutua-1 { top: 6px; right: 2%; }
 .lp-flutua-2 { bottom: 0; left: 0; }
-.lp-segmentos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 26px; }
+.lp-segmentos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 26px; }
+@media (max-width: 900px) { .lp-segmentos { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .lp-segmentos { grid-template-columns: repeat(2, 1fr); } }
 .lp-segmento { background: #fff; border: 1px solid var(--borda); border-radius: 16px; padding: 18px 12px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; box-shadow: 0 6px 18px rgba(31,41,55,.04); }
 .lp-segmento-icone { font-size: 26px; }
 .lp-segmento strong { font-size: 14.5px; }
