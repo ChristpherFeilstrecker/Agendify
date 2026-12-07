@@ -303,3 +303,5 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-sobre-nos { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: center; }
 .site-sobre-nos img { width: 100%; border-radius: 16px; object-fit: cover; aspect-ratio: 4 / 3; }
 @media (max-width: 640px) { .site-sobre-nos { grid-template-columns: 1fr; } }
+
+.site-endereco-rodape { text-decoration: none; color: inherit; }

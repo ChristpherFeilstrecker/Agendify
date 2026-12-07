@@ -248,7 +248,6 @@ export default function SiteEmpresa() {
 
         <section className="site-contato">
           <h2>Contato</h2>
-          {conteudo?.endereco && <p><a href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
           <div className="landing-ctas">
             <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
             {conteudo?.endereco && (
@@ -261,7 +260,6 @@ export default function SiteEmpresa() {
       <footer className="site-rodape">
         <div className="site-rodape-colunas">
           <div>
-            {conteudo?.endereco && <p><a href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
             {redesSociais.length > 0 && (
               <div className="site-redes">
                 {redesSociais.map((r) => (
