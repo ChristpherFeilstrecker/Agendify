@@ -7,19 +7,24 @@ export default function Servicos() {
   const navigate = useNavigate();
   const [busca] = useSearchParams();
   const servicoPre = busca.get('servico');
+  const promocaoPre = busca.get('promocao');
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [profissional, setProfissional] = useState<Profissional | null>(null);
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [servico, setServico] = useState<Servico | null>(null);
   const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(true);
   const [carregandoServicos, setCarregandoServicos] = useState(false);
 
   useEffect(() => {
     const cache = lerBrandingCache(slug);
     if (cache) aplicarCores(cache);
     if (!localStorage.getItem(chaveCliente(slug))) {
-      navigate(servicoPre ? `/${slug}?servico=${servicoPre}` : `/${slug}`);
+      const destino = new URLSearchParams();
+      if (servicoPre) destino.set('servico', servicoPre);
+      if (promocaoPre) destino.set('promocao', promocaoPre);
+      navigate(`/${slug}${destino.toString() ? `?${destino.toString()}` : ''}`);
       return;
     }
     Promise.all([api<Empresa>(`/api/empresas/${slug}`), api<Profissional[]>(`/api/${slug}/profissionais`)])
@@ -42,7 +47,8 @@ export default function Servicos() {
           }
         }
       })
-      .catch((err: Error) => setErro(err.message));
+      .catch((err: Error) => setErro(err.message))
+      .finally(() => setCarregando(false));
   }, [slug, navigate]);
 
   async function escolherProfissional(p: Profissional) {
@@ -62,7 +68,7 @@ export default function Servicos() {
 
   function continuar() {
     if (!profissional || !servico) return;
-    localStorage.setItem(chaveSelecao(slug), JSON.stringify({ profissional, servico }));
+    localStorage.setItem(chaveSelecao(slug), JSON.stringify({ profissional, servico, promocao_id: servico.id === servicoPre ? promocaoPre : null }));
     navigate(`/agendamento/${slug}`);
   }
 
@@ -79,7 +85,8 @@ export default function Servicos() {
 
       <div className="card">
         <h2>1. Profissional</h2>
-        {profissionais.length === 0 && <p className="muted">Nenhum profissional ativo no momento.</p>}
+        {carregando && <p className="muted">Carregando…</p>}
+        {!carregando && profissionais.length === 0 && <p className="muted">Nenhum profissional ativo no momento.</p>}
         <div className="grid">
           {profissionais.map((p) => (
             <button key={p.id} className={`opcao ${profissional?.id === p.id ? 'selecionada' : ''}`} onClick={() => escolherProfissional(p)}>

@@ -220,7 +220,7 @@ export default function SiteEmpresa() {
                       {original != null && original > p.preco_promocional && <span className="site-preco-antigo">{formatarPreco(original)}</span>}
                       {formatarPreco(p.preco_promocional)}
                     </p>
-                    <Link className="btn" to={`/servicos/${slug}?servico=${p.servico_id}`}>Agendar</Link>
+                    <Link className="btn" to={`/servicos/${slug}?servico=${p.servico_id}&promocao=${p.id}`}>Agendar</Link>
                   </article>
                 );
               })}

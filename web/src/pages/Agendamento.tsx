@@ -22,6 +22,7 @@ export default function Agendamento() {
   const [erro, setErro] = useState('');
   const [confirmado, setConfirmado] = useState<AgendamentoCriado | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [promocao, setPromocao] = useState<{ id: string; titulo: string; preco_promocional: number } | null>(null);
 
   useEffect(() => {
     const cache = lerBrandingCache(slug);
@@ -36,9 +37,18 @@ export default function Agendamento() {
       return;
     }
     setCliente(JSON.parse(c) as Cliente);
-    const selecao = JSON.parse(s) as { profissional: Profissional; servico: Servico };
+    const selecao = JSON.parse(s) as { profissional: Profissional; servico: Servico; promocao_id?: string | null };
     setProfissional(selecao.profissional);
     setServico(selecao.servico);
+    // Veio de uma promoção do site: confirma que ela ainda vale e mostra o preço especial.
+    if (selecao.promocao_id) {
+      api<{ promocoes?: { id: string; servico_id: string; titulo: string; preco_promocional: number }[] }>(`/api/${slug}/site`)
+        .then((r) => {
+          const achada = (r.promocoes ?? []).find((p) => p.id === selecao.promocao_id && p.servico_id === selecao.servico.id);
+          if (achada) setPromocao(achada);
+        })
+        .catch(() => { /* sem promoção, segue pelo preço normal */ });
+    }
   }, [slug, navigate]);
 
   useEffect(() => {
@@ -57,7 +67,7 @@ export default function Agendamento() {
     try {
       const criado = await api<AgendamentoCriado>(`/api/${slug}/agendamentos`, {
         method: 'POST',
-        body: JSON.stringify({ cliente_id: cliente.id, profissional_id: profissional.id, servico_id: servico.id, data_hora_inicio: horario.inicio }),
+        body: JSON.stringify({ cliente_id: cliente.id, profissional_id: profissional.id, servico_id: servico.id, data_hora_inicio: horario.inicio, ...(promocao ? { promocao_id: promocao.id } : {}) }),
       });
       setConfirmado(criado);
     } catch (err) {
@@ -88,8 +98,9 @@ export default function Agendamento() {
       <div className="card">
         <h1>Escolher horário</h1>
         <p className="muted">
-          {servico?.nome} com {profissional?.nome} · {servico ? formatarPreco(servico.preco) : ''} · {servico?.duracao_minutos} min
+          {servico?.nome} com {profissional?.nome} · {promocao && servico ? <><span style={{ textDecoration: 'line-through' }}>{formatarPreco(servico.preco)}</span> {formatarPreco(promocao.preco_promocional)}</> : servico ? formatarPreco(servico.preco) : ''} · {servico?.duracao_minutos} min
         </p>
+        {promocao && <p className="ok">Promoção aplicada: {promocao.titulo}</p>}
         <label htmlFor="data">Dia</label>
         <input id="data" type="date" value={data} min={hojeISO()} onChange={(e) => setData(e.target.value)} />
         {erro && <p className="erro">{erro}</p>}

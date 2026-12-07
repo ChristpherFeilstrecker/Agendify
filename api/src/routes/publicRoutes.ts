@@ -205,6 +205,7 @@ const agendamentoSchema = z.object({
   profissional_id: z.string().uuid(),
   servico_id: z.string().uuid(),
   data_hora_inicio: z.string().min(1),
+  promocao_id: z.string().uuid().optional(),
 });
 
 router.post(
@@ -233,7 +234,16 @@ router.post(
     if (!vinculo) throw badRequest('Este profissional não realiza este serviço');
 
     // Preço/duração do vínculo (profissional pode cobrar diferente).
-    const precoCobrado = vinculo.preco ?? servico.preco;
+    let precoCobrado = vinculo.preco ?? servico.preco;
+    // Veio de uma promoção do site: cobra o preço promocional.
+    if (body.promocao_id) {
+      const [{ data: promocao }, { data: siteEmpresa }] = await Promise.all([
+        supabase.from('promocoes').select('id, preco_promocional').eq('id', body.promocao_id).eq('empresa_id', empresa.id).eq('servico_id', body.servico_id).maybeSingle(),
+        supabase.from('sites_empresa').select('promocoes_ativo').eq('empresa_id', empresa.id).maybeSingle(),
+      ]);
+      if (!promocao || !siteEmpresa?.promocoes_ativo) throw badRequest('Esta promoção não está mais disponível. Volte e agende pelo preço normal.');
+      precoCobrado = Number(promocao.preco_promocional);
+    }
     const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
     const fim = adicionarMinutos(inicio, duracao);
     await garantirSemColisao(body.profissional_id, inicio, fim, empresa.id);

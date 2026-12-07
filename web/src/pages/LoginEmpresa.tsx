@@ -7,6 +7,7 @@ export default function LoginEmpresa() {
   const navigate = useNavigate();
   const [busca] = useSearchParams();
   const servicoPre = busca.get('servico');
+  const promocaoPre = busca.get('promocao');
   const cacheInicial = lerBrandingCache(slug);
   const [empresa, setEmpresa] = useState<Empresa | null>(
     cacheInicial ? ({ ...cacheInicial, bloqueada: false } as Empresa) : null,
@@ -38,7 +39,10 @@ export default function LoginEmpresa() {
         body: JSON.stringify({ nome, telefone }),
       });
       localStorage.setItem(chaveCliente(slug), JSON.stringify(cliente));
-      navigate(servicoPre ? `/servicos/${slug}?servico=${servicoPre}` : `/servicos/${slug}`);
+      const destino = new URLSearchParams();
+      if (servicoPre) destino.set('servico', servicoPre);
+      if (promocaoPre) destino.set('promocao', promocaoPre);
+      navigate(`/servicos/${slug}${destino.toString() ? `?${destino.toString()}` : ''}`);
     } catch (err) {
       setErro((err as Error).message);
     } finally {
