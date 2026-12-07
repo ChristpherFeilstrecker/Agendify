@@ -87,6 +87,9 @@ export default function Admin() {
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro'>('consulta');
+  const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
+  const [profSelecionadoId, setProfSelecionadoId] = useState('');
+  const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', foto_url: '' });
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [siteAtivo, setSiteAtivo] = useState(false);
@@ -98,6 +101,16 @@ export default function Admin() {
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
   const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
   const [modalSenha, setModalSenha] = useState(false);
+
+  // Equipe: com uma única profissional (planos Básico/Intermediário),
+  // ela já entra selecionada, sem precisar escolher.
+  const profSelecionado = profissionais.find((p) => p.id === profSelecionadoId) ?? (profissionais.length === 1 ? profissionais[0] : undefined);
+  useEffect(() => {
+    if (profSelecionado) {
+      setFormEdicaoProf({ nome: profSelecionado.nome, especialidade: profSelecionado.especialidade ?? '', foto_url: profSelecionado.foto_url ?? '' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profSelecionado?.id]);
   const [mostrarEsqueci, setMostrarEsqueci] = useState(false);
   const [emailEsqueci, setEmailEsqueci] = useState('');
   const [avisoEsqueci, setAvisoEsqueci] = useState('');
@@ -421,70 +434,114 @@ export default function Admin() {
         </div>
       )}
 
-      {aba === 'profissionais' && (
+      {aba === 'profissionais' && (() => {
+        const limiteProfissionais = perfil.plano === 'completo' ? null : 1;
+        const noLimite = limiteProfissionais !== null && profissionais.length >= limiteProfissionais;
+        const horariosDoProf = profSelecionado ? horarios.filter((h) => h.profissional_id === profSelecionado.id) : [];
+        return (
         <>
-          <div className="card">
-            <h2>Profissionais</h2>
-            {profissionais.map((p) => (
-              <div className="linha" key={p.id}>
-                <div><strong>{p.nome}</strong><div className="muted">{p.especialidade ?? ''} {p.ativo === false ? '· inativo' : ''}</div></div>
-                {master && (
-                  <div className="acoes">
-                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/profissionais/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: p.ativo === false }) }, token); }, 'Profissional atualizado.')}>{p.ativo === false ? 'Ativar' : 'Desativar'}</button>
-                    <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/profissionais/${p.id}`, { method: 'DELETE' }, token); }, 'Profissional excluído.')}>Excluir</button>
-                  </div>
+          <div className="subabas">
+            <button className={subAbaEquipe === 'profissionais' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('profissionais')}>Profissionais ({profissionais.length})</button>
+            {master && <button className={subAbaEquipe === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('cadastro')}>Cadastrar profissional</button>}
+          </div>
+
+          {subAbaEquipe === 'profissionais' && (
+            <>
+              <div className="card">
+                <h2>Profissionais</h2>
+                {profissionais.length === 0 && <p className="muted">Nenhuma profissional cadastrada ainda.{master ? ' Use a aba Cadastrar profissional.' : ''}</p>}
+                {profissionais.length > 1 && (
+                  <>
+                    <label>Profissional</label>
+                    <select value={profSelecionado?.id ?? ''} onChange={(e) => setProfSelecionadoId(e.target.value)}>
+                      <option value="">Selecione a profissional</option>
+                      {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}{p.ativo === false ? ' (inativa)' : ''}</option>)}
+                    </select>
+                  </>
+                )}
+                {profissionais.length > 1 && !profSelecionado && <p className="muted">Selecione uma profissional para ver e editar os dados dela.</p>}
+                {profSelecionado && (
+                  <>
+                    <h3 style={{ marginTop: 16 }}>{profSelecionado.nome}{profSelecionado.ativo === false ? ' · inativa' : ''}</h3>
+                    {master ? (
+                      <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais/${profSelecionado.id}`, { method: 'PUT', body: JSON.stringify({ nome: formEdicaoProf.nome, especialidade: formEdicaoProf.especialidade || null, foto_url: formEdicaoProf.foto_url || null }) }, token); }, 'Profissional atualizado.'); }}>
+                        <label>Nome</label><input value={formEdicaoProf.nome} onChange={(e) => setFormEdicaoProf({ ...formEdicaoProf, nome: e.target.value })} required />
+                        <label>Especialidade</label><input value={formEdicaoProf.especialidade} onChange={(e) => setFormEdicaoProf({ ...formEdicaoProf, especialidade: e.target.value })} />
+                        <CampoImagem rotulo="Foto do profissional (opcional)" valor={formEdicaoProf.foto_url} aoMudar={(url) => setFormEdicaoProf({ ...formEdicaoProf, foto_url: url })} aoEnviar={enviarImagem} />
+                        <div className="acoes">
+                          <button className="btn" type="submit">Salvar</button>
+                          <button className="btn btn-secundario" type="button" onClick={() => acao(async () => { await api(`/api/admin/${slug}/profissionais/${profSelecionado.id}`, { method: 'PUT', body: JSON.stringify({ ativo: profSelecionado.ativo === false }) }, token); }, 'Profissional atualizado.')}>{profSelecionado.ativo === false ? 'Ativar' : 'Desativar'}</button>
+                          <button className="btn btn-perigo" type="button" onClick={() => acao(async () => { await api(`/api/admin/${slug}/profissionais/${profSelecionado.id}`, { method: 'DELETE' }, token); setProfSelecionadoId(''); }, 'Profissional excluído.')}>Excluir</button>
+                        </div>
+                      </form>
+                    ) : (
+                      <p className="muted">{profSelecionado.especialidade ?? ''}</p>
+                    )}
+                  </>
                 )}
               </div>
-            ))}
-            {master && (
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); }, 'Profissional cadastrado.'); }}>
-                <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
-                <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
-                <CampoImagem rotulo="Foto do profissional (opcional)" valor={formProf.foto_url} aoMudar={(url) => setFormProf({ ...formProf, foto_url: url })} aoEnviar={enviarImagem} />
-                <button className="btn" type="submit">Cadastrar profissional</button>
-              </form>
-            )}
-          </div>
-          <div className="card">
-            <h2>Horários de trabalho</h2>
-            {horarios.map((h) => (
-              <div className="linha" key={h.id}>
-                <span>{profissionais.find((p) => p.id === h.profissional_id)?.nome ?? h.profissional_id} · {DIAS[h.dia_semana]} · {h.hora_inicio.slice(0, 5)}–{h.hora_fim.slice(0, 5)}</span>
-                {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/horarios/${h.id}`, { method: 'DELETE' }, token); }, 'Horário excluído.')}>Excluir</button>}
-              </div>
-            ))}
-            {master && (
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/horarios`, { method: 'POST', body: JSON.stringify({ profissional_id: formHorario.profissional_id, dia_semana: Number(formHorario.dia_semana), hora_inicio: formHorario.hora_inicio, hora_fim: formHorario.hora_fim }) }, token); }, 'Horário cadastrado.'); }}>
-                <label>Profissional</label>
-                <select value={formHorario.profissional_id} onChange={(e) => setFormHorario({ ...formHorario, profissional_id: e.target.value })} required>
-                  <option value="">Selecione…</option>
-                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                </select>
-                <label>Dia da semana</label>
-                <select value={formHorario.dia_semana} onChange={(e) => setFormHorario({ ...formHorario, dia_semana: e.target.value })}>
-                  {DIAS.map((d, i) => <option key={d} value={i}>{d}</option>)}
-                </select>
-                <label>Início</label><input type="time" value={formHorario.hora_inicio} onChange={(e) => setFormHorario({ ...formHorario, hora_inicio: e.target.value })} />
-                <label>Fim</label><input type="time" value={formHorario.hora_fim} onChange={(e) => setFormHorario({ ...formHorario, hora_fim: e.target.value })} />
-                <button className="btn" type="submit">Cadastrar horário</button>
-              </form>
-            )}
-          </div>
-          {master && (
+
+              {profSelecionado && (
+                <div className="card">
+                  <h2>Horários de trabalho</h2>
+                  <p className="muted">Horários de {profSelecionado.nome}.</p>
+                  {horariosDoProf.length === 0 && <p className="muted">Nenhum horário cadastrado.</p>}
+                  {horariosDoProf.map((h) => (
+                    <div className="linha" key={h.id}>
+                      <span>{DIAS[h.dia_semana]} · {h.hora_inicio.slice(0, 5)}–{h.hora_fim.slice(0, 5)}</span>
+                      {master && <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/horarios/${h.id}`, { method: 'DELETE' }, token); }, 'Horário excluído.')}>Excluir</button>}
+                    </div>
+                  ))}
+                  {master && (
+                    <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/horarios`, { method: 'POST', body: JSON.stringify({ profissional_id: profSelecionado.id, dia_semana: Number(formHorario.dia_semana), hora_inicio: formHorario.hora_inicio, hora_fim: formHorario.hora_fim }) }, token); }, 'Horário cadastrado.'); }}>
+                      <label>Dia da semana</label>
+                      <select value={formHorario.dia_semana} onChange={(e) => setFormHorario({ ...formHorario, dia_semana: e.target.value })}>
+                        {DIAS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+                      </select>
+                      <div className="grade-campos grade-2">
+                        <div><label>Início</label><input type="time" value={formHorario.hora_inicio} onChange={(e) => setFormHorario({ ...formHorario, hora_inicio: e.target.value })} /></div>
+                        <div><label>Fim</label><input type="time" value={formHorario.hora_fim} onChange={(e) => setFormHorario({ ...formHorario, hora_fim: e.target.value })} /></div>
+                      </div>
+                      <button className="btn" type="submit">Cadastrar horário</button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {master && (
+                <div className="card">
+                  <h2>Criar login de profissional</h2>
+                  <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais`, { method: 'POST', body: JSON.stringify(formUsuario) }, token); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); }, 'Login criado.'); }}>
+                    <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
+                    <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
+                    <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
+                    <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label><br />
+                    <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
+                    <div style={{ marginTop: 12 }}><button className="btn" type="submit">Criar login</button></div>
+                  </form>
+                </div>
+              )}
+            </>
+          )}
+
+          {subAbaEquipe === 'cadastro' && master && (
             <div className="card">
-              <h2>Criar login de profissional</h2>
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais`, { method: 'POST', body: JSON.stringify(formUsuario) }, token); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); }, 'Login criado.'); }}>
-                <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
-                <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
-                <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
-                <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label><br />
-                <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
-                <div style={{ marginTop: 12 }}><button className="btn" type="submit">Criar login</button></div>
-              </form>
+              <h2>Cadastrar profissional</h2>
+              {noLimite ? (
+                <p>Seu plano permite 1 profissional, e você já tem {profissionais[0]?.nome} cadastrada. Pra adicionar mais profissionais, mude pro plano Completo na aba Pagamento.</p>
+              ) : (
+                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
+                  <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
+                  <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
+                  <CampoImagem rotulo="Foto do profissional (opcional)" valor={formProf.foto_url} aoMudar={(url) => setFormProf({ ...formProf, foto_url: url })} aoEnviar={enviarImagem} />
+                  <button className="btn" type="submit">Cadastrar profissional</button>
+                </form>
+              )}
             </div>
           )}
         </>
-      )}
+        );
+      })()}
 
       {aba === 'servicos' && (() => {
         const servicosFiltrados = filtroProfissionalServico
