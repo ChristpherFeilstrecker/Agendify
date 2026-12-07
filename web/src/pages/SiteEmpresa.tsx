@@ -63,20 +63,12 @@ export default function SiteEmpresa() {
     );
   }
   if (!site) {
-    const cache = lerBrandingCache(slug);
-    if (cache) {
-      return (
-        <div className="site-empresa" style={{ '--cor-primaria': cache.cor_primaria || '#7C3AED' } as React.CSSProperties}>
-          <header className="site-capa" style={{ background: `linear-gradient(140deg, ${cache.cor_primaria || '#7C3AED'}, ${cache.cor_secundaria || '#EC4899'})` }}>
-            {cache.imagem_url && <img className="site-logo" src={cache.imagem_url} alt={cache.nome_exibicao} />}
-            <h1>{cache.nome_exibicao}</h1>
-            <p>Agende seu horário online, em menos de um minuto.</p>
-          </header>
-          <main className="site-corpo"><p className="muted">Carregando…</p></main>
-        </div>
-      );
-    }
-    return <div className="container"><div className="card"><p>Carregando…</p></div></div>;
+    return (
+      <div className="site-carregando" role="status">
+        <span className="spinner" />
+        <p>Carregando…</p>
+      </div>
+    );
   }
 
   const { empresa, conteudo, profissionais, servicos, vinculos, horarios } = site;
