@@ -394,6 +394,7 @@ router.get(
       empresa: {
         slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, imagem_url: empresa.imagem_url,
         cor_primaria: empresa.cor_primaria, cor_secundaria: empresa.cor_secundaria, whatsapp_telefone: empresa.whatsapp_telefone,
+        email: donoEmpresa?.email ?? null,
       },
       conteudo: conteudo ?? null,
       profissionais: profissionais ?? [],
