@@ -261,7 +261,6 @@ export default function SiteEmpresa() {
       <footer className="site-rodape">
         <div className="site-rodape-colunas">
           <div>
-            <strong>{empresa.nome_exibicao}</strong>
             {conteudo?.endereco && <p>{conteudo.endereco}</p>}
             {redesSociais.length > 0 && (
               <div className="site-redes">
