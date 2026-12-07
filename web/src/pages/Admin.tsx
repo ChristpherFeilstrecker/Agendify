@@ -151,6 +151,7 @@ export default function Admin() {
     setProdutos(prods);
     setHorarios(hors);
     setPerfil(emp);
+    salvarBrandingCache(slug, emp);
     if (sessao?.usuario.papel === 'master') {
       setUsuariosProf(await api<typeof usuariosProf>(`/api/admin/${slug}/usuarios-profissionais`, {}, token).catch(() => []));
     }
@@ -318,8 +319,8 @@ export default function Admin() {
   };
 
   return (
-    <div className="container admin-container">
-      <header className="master-topo" style={{ background: `linear-gradient(135deg, ${perfil.cor_primaria || '#7C3AED'}, ${perfil.cor_secundaria || '#6D28D9'})` }}>
+    <div className="container admin-container" style={{ '--cor-primaria': perfil.cor_primaria || empresaPublica?.cor_primaria || '#7C3AED', '--cor-secundaria': perfil.cor_secundaria || empresaPublica?.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
+      <header className="master-topo" style={{ background: `linear-gradient(135deg, ${perfil.cor_primaria || empresaPublica?.cor_primaria || '#7C3AED'}, ${perfil.cor_secundaria || empresaPublica?.cor_secundaria || '#6D28D9'})` }}>
         <div className="master-topo-info">
           {perfil.imagem_url ? (
             <img className="admin-logo" src={perfil.imagem_url} alt="" />
