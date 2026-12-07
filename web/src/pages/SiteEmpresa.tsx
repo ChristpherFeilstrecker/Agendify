@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarPreco, lerBrandingCache, salvarBrandingCache } from '../api';
 
 interface SitePublico {
@@ -32,6 +32,7 @@ const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sáb
 
 export default function SiteEmpresa() {
   const { empresa: slug = '' } = useParams();
+  const [busca] = useSearchParams();
   const [site, setSite] = useState<SitePublico | null>(null);
   const [erro, setErro] = useState('');
 
@@ -77,7 +78,10 @@ export default function SiteEmpresa() {
   const { empresa, conteudo, profissionais, servicos, vinculos, horarios } = site;
   const primaria = empresa.cor_primaria ?? '#7C3AED';
   const secundaria = empresa.cor_secundaria ?? '#EC4899';
-  const tema = conteudo?.tema === 'c' || conteudo?.tema === 'd' ? conteudo.tema : 'a';
+  const modeloPreview = busca.get('modelo');
+  const tema = modeloPreview === 'c' || modeloPreview === 'd' || modeloPreview === 'a'
+    ? modeloPreview
+    : conteudo?.tema === 'c' || conteudo?.tema === 'd' ? conteudo.tema : 'a';
   const depoimentos = conteudo?.depoimentos ?? [];
   const precoDe = (servicoId: string, fallback: number) => {
     const precos = vinculos.filter((v) => v.servico_id === servicoId && v.preco != null).map((v) => Number(v.preco));
@@ -106,9 +110,10 @@ export default function SiteEmpresa() {
       .filter((d) => porDia.has(d))
       .map((d) => ({ dia: DIAS[d], faixa: `${porDia.get(d)!.ini.slice(0, 5)}–${porDia.get(d)!.fim.slice(0, 5)}` }));
   })();
-  const capaStyle = conteudo?.foto_capa_url
-    ? { backgroundImage: `linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.55)), url(${conteudo.foto_capa_url})` }
-    : { background: tema === 'd' ? 'linear-gradient(150deg, #111827, #000)' : `linear-gradient(140deg, ${primaria}, ${secundaria})` };
+  const capasPadrao: Record<string, string> = { a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638733947-05587be0.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638736315-75219d11.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638738247-3d4abc33.jpg' };
+  const capaPadrao = capasPadrao[tema];
+  const capaStyle = { backgroundImage: `linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.55)), url(${conteudo?.foto_capa_url || capaPadrao})` };
+  const fotosExibidas = conteudo?.fotos && conteudo.fotos.length > 0 ? conteudo.fotos : ['https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638740272-d62bf313.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638742576-9d3955e8.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638744691-74f981f2.jpg'];
 
   return (
     <div className={`site-empresa site-tema-${tema}`} style={{ '--cor-primaria': primaria, '--cor-secundaria': secundaria } as React.CSSProperties}>
@@ -181,14 +186,12 @@ export default function SiteEmpresa() {
           </section>
         )}
 
-        {conteudo?.fotos && conteudo.fotos.length > 0 && (
-          <section>
-            <h2>Nosso trabalho</h2>
-            <div className="site-fotos">
-              {conteudo.fotos.map((f, i) => <img key={i} src={f} alt={`Foto ${i + 1} de ${empresa.nome_exibicao}`} loading="lazy" />)}
-            </div>
-          </section>
-        )}
+        <section>
+          <h2>Nosso trabalho</h2>
+          <div className="site-fotos">
+            {fotosExibidas.map((f, i) => <img key={i} src={f} alt={`Foto ${i + 1} de ${empresa.nome_exibicao}`} loading="lazy" />)}
+          </div>
+        </section>
 
         {depoimentos.length > 0 && (
           <section>
