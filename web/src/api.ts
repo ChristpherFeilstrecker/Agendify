@@ -258,7 +258,7 @@ export const ROTULO_STATUS_PAGAMENTO: Record<string, string> = {
   recusado: 'Pagamento recusado',
 };
 
-export function aplicarCores(empresa: Empresa | null): void {
+export function aplicarCores(empresa: { cor_primaria: string | null; cor_secundaria: string | null } | null): void {
   if (empresa?.cor_primaria) document.documentElement.style.setProperty('--cor-primaria', empresa.cor_primaria);
   if (empresa?.cor_secundaria) document.documentElement.style.setProperty('--cor-secundaria', empresa.cor_secundaria);
 }
