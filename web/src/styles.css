@@ -276,8 +276,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-tema-d .btn-secundario { background: transparent; color: #f3f4f6; border: 1px solid #3f3f46; }
 .site-tema-d .site-menu-linha { border-bottom-color: #26262b; }
 
-.temas-site { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
-.tema-site-opcao { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; background: #fff; border: 2px solid var(--borda); border-radius: 16px; padding: 10px 12px; cursor: pointer; min-width: 150px; text-align: left; }
+.temas-site { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; justify-content: center; }
+.tema-site-opcao { display: flex; flex-direction: column; gap: 4px; align-items: center; background: #fff; border: 2px solid var(--borda); border-radius: 16px; padding: 10px 12px; cursor: pointer; flex: 1 1 0; max-width: 230px; min-width: 140px; text-align: center; }
 .tema-site-opcao.selecionado { border-color: var(--cor-primaria, #7C3AED); box-shadow: 0 6px 18px rgba(124,58,237,.18); }
 .tema-site-opcao small { color: var(--muted); }
 .tema-site-amostra { width: 100%; height: 44px; border-radius: 10px; }

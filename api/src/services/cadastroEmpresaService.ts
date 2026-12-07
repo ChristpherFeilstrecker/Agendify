@@ -25,6 +25,7 @@ export interface DadosCadastroEmpresa {
   whatsapp_telefone?: string | null;
   teste_meses: number;
   site_adicional?: boolean;
+  tema_site?: 'a' | 'c' | 'd';
   master: { nome_usuario: string; email: string; senha: string };
 }
 
@@ -78,6 +79,12 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     // Sem master a empresa fica órfã: desfaz a criação.
     await db().from('empresas').delete().eq('id', empresa.id);
     throw masterError;
+  }
+  if (dados.site_adicional) {
+    const { error: erroTema } = await db()
+      .from('sites_empresa')
+      .upsert({ empresa_id: empresa.id, tema: dados.tema_site ?? 'a', atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' });
+    if (erroTema && erroTema.code !== '42703' && erroTema.code !== 'PGRST204') throw erroTema;
   }
   return { empresa, master, slug };
 }

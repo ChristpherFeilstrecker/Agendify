@@ -35,6 +35,7 @@ export default function Cadastro() {
   const [whatsapp, setWhatsapp] = useState('');
   const [plano, setPlano] = useState(planoInicial);
   const [site, setSite] = useState(false);
+  const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd'>('a');
   const [usuario, setUsuario] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -64,6 +65,7 @@ export default function Cadastro() {
           plano,
           whatsapp_telefone: whatsapp,
           site_adicional: site,
+          tema_site: temaSite,
           master: { nome_usuario: usuario, email, senha },
         }),
       });
@@ -174,6 +176,20 @@ export default function Cadastro() {
             <input type="checkbox" checked={site} onChange={(e) => setSite(e.target.checked)} />
             Quero também o site do meu salão (+R$ 9,90/mês, grátis no teste)
           </label>
+          {site && (
+            <>
+              <label>Modelo do site</label>
+              <div className="temas-site">
+                {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave'], ['d', 'Preto moderno', 'Estilo barbearia atual']] as const).map(([valor, nomeTema, desc]) => (
+                  <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${temaSite === valor ? ' selecionado' : ''}`} onClick={() => setTemaSite(valor)}>
+                    <span className="tema-site-amostra" aria-hidden="true" />
+                    <strong>{nomeTema}</strong>
+                    <small>{desc}</small>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <h3 style={{ marginTop: 20 }}>Seu acesso de admin</h3>
           <label>Nome de usuário</label>
           <input value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="Ex.: maria" required />

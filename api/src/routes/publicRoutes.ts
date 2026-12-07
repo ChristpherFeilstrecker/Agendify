@@ -30,6 +30,7 @@ router.post(
         plano: z.enum(['basico', 'intermediario', 'completo']),
         whatsapp_telefone: z.string().trim().min(1, 'Informe o WhatsApp da empresa'),
         site_adicional: z.boolean().default(false),
+        tema_site: z.enum(['a', 'c', 'd']).default('a'),
         master: z.object({
           nome_usuario: z.string().trim().min(2, 'Informe um nome de usuário'),
           email: z.string().email('E-mail inválido'),
