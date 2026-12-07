@@ -215,3 +215,5 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .check-linha input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: #7C3AED; }
 .login-card select { width: 100%; }
 .login-card h3 { margin-bottom: 6px; }
+.landing .btn { color: #fff; }
+.landing .btn-secundario { color: var(--roxo, #7C3AED); }
