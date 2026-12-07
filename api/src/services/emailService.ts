@@ -20,8 +20,10 @@ export async function enviarEmail(dados: { para: string; assunto: string; texto:
   // Reconstrói o remetente a partir do e-mail extraído: protege contra
   // espaços/caracteres invisíveis vindos do painel de variáveis.
   const bruto = (process.env.EMAIL_FROM || 'PlinWeb <onboarding@resend.dev>').trim().replace(/^["']|["']$/g, '');
-  const emailExtraido = (bruto.match(/<([^>]+)>/)?.[1] ?? bruto).trim();
-  const from = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailExtraido) ? `PlinWeb <${emailExtraido}>` : bruto;
+  // Extrai o e-mail de qualquer formato (com ou sem < >, mesmo sem o > final)
+  // e reconstrói o remetente sempre válido: "PlinWeb <email>".
+  const emailExtraido = bruto.match(/[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+/)?.[0] ?? 'onboarding@resend.dev';
+  const from = `PlinWeb <${emailExtraido}>`;
   if (!apiKey) {
     console.log(`[email:modo-teste] Para: ${dados.para} | Assunto: ${dados.assunto}\n${dados.texto}`);
     return { enviado: false };
