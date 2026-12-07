@@ -105,7 +105,7 @@ export default function Landing() {
   return (
     <div className="landing">
       <header className="landing-topo">
-        <a className="landing-logo" href="/"><img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675130523-528c4f55.png" alt="PlinWeb" /></a>
+        <a className="landing-logo" href="/"><img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675331297-5cf89d73.png" alt="PlinWeb" /></a>
         <nav className="landing-nav">
           <a href="#para-quem">Para quem é</a>
           <a href="#beneficios">Benefícios</a>

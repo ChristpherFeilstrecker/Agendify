@@ -352,7 +352,7 @@ export default function Master() {
         <div className="card login-card">
           <div className="login-topo">
             <span className="login-logo" aria-hidden="true">
-              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675133413-b4aca166.png" alt="" />
+              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675333659-cd5dad36.png" alt="" />
             </span>
             <h1>Master — PlinWeb</h1>
           </div>
@@ -504,7 +504,7 @@ export default function Master() {
       <header className="master-topo">
         <div className="master-topo-info">
           <span className="master-logo" aria-hidden="true">
-            <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675133413-b4aca166.png" alt="" />
+            <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675333659-cd5dad36.png" alt="" />
           </span>
           <div>
             <h1>Master — PlinWeb</h1>
