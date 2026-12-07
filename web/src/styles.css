@@ -285,7 +285,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .tema-c .tema-site-amostra { background: linear-gradient(135deg, #f3ead9, #d9c7a5); }
 .tema-d .tema-site-amostra { background: linear-gradient(135deg, #111827, #000); }
 
-.site-rodape-colunas { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; text-align: left; margin-bottom: 14px; }
+.site-rodape-colunas { display: flex; flex-wrap: wrap; gap: 18px 40px; justify-content: center; text-align: left; margin-bottom: 8px; }
+.site-rodape p { margin: 2px 0; }
+.site-horarios p { display: flex; justify-content: space-between; gap: 18px; margin: 1px 0; min-width: 230px; }
 .site-redes { display: flex; gap: 10px; margin-top: 10px; }
 .site-redes a { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: var(--cor-primaria); color: #fff; }
 .site-tema-d .site-redes a { background: #26262b; color: #fbbf24; }
