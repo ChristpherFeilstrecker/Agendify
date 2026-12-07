@@ -260,6 +260,7 @@ export default function SiteEmpresa() {
       <footer className="site-rodape">
         <div className="site-rodape-colunas">
           <div>
+            {conteudo?.endereco && <p><a className="site-endereco-rodape" href={`https://www.google.com/maps/search/${encodeURIComponent(conteudo.endereco)}`} target="_blank" rel="noreferrer">{conteudo.endereco}</a></p>}
             {redesSociais.length > 0 && (
               <div className="site-redes">
                 {redesSociais.map((r) => (
