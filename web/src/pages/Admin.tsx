@@ -1015,8 +1015,8 @@ export default function Admin() {
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <div className="grade-campos grade-2">
-              <CampoCor rotulo="Cor primária" valor={perfil.cor_primaria ?? '#7C3AED'} aoMudar={(hex) => setPerfil({ ...perfil, cor_primaria: hex })} />
-              <CampoCor rotulo="Cor secundária" valor={perfil.cor_secundaria ?? '#EC4899'} aoMudar={(hex) => setPerfil({ ...perfil, cor_secundaria: hex })} />
+              <CampoCor rotulo="Cor primária" valor={perfil.cor_primaria ?? '#7C3AED'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_primaria: hex }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_primaria: hex }) }, token); }, 'Cor primária salva.'); }} />
+              <CampoCor rotulo="Cor secundária" valor={perfil.cor_secundaria ?? '#EC4899'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_secundaria: hex }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_secundaria: hex }) }, token); }, 'Cor secundária salva.'); }} />
             </div>
             <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
             <p className="muted">Cadastre sua chave Pix e o sistema gera o QR Code já com o valor de cada agendamento, ou da soma de vários serviços. A cliente não digita valor nenhum. A confirmação do recebimento continua manual: marque "pago" na agenda quando o dinheiro cair.</p>
