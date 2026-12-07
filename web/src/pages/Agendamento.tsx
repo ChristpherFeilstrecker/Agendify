@@ -102,7 +102,7 @@ export default function Agendamento() {
           ))}
         </div>
         <div style={{ marginTop: 18 }} className="acoes">
-          <button className="btn" disabled={!horario || enviando} onClick={confirmar}>{enviando ? 'Confirmando…' : 'Confirmar agendamento'}</button>
+          <button className="btn" disabled={!horario || enviando} onClick={confirmar}>{enviando ? <><span className="spinner" />Confirmando…</> : 'Confirmar agendamento'}</button>
           <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Voltar</Link>
         </div>
       </div>

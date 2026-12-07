@@ -212,15 +212,20 @@ export default function Master() {
     setSessao(null);
   }
 
+  const [ocupado, setOcupado] = useState(false);
+
   async function acao(fn: () => Promise<void>, okMsg: string) {
     setErro('');
     setAviso('');
+    setOcupado(true);
     try {
       await fn();
       setAviso(okMsg);
       await carregar();
     } catch (err) {
       setErro((err as Error).message);
+    } finally {
+      setOcupado(false);
     }
   }
 
@@ -447,6 +452,7 @@ export default function Master() {
 
   return (
     <div className="container master-container">
+      {ocupado && <div className="processando" role="status"><span className="spinner" />Processando…</div>}
       <header className="master-topo">
         <div className="master-topo-info">
           <span className="master-logo" aria-hidden="true">

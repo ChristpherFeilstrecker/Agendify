@@ -290,3 +290,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-redes a { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: var(--cor-primaria); color: #fff; }
 .site-tema-d .site-redes a { background: #26262b; color: #fbbf24; }
 .site-tema-c .site-redes a { background: #b08d57; }
+
+.processando { position: fixed; left: 50%; transform: translateX(-50%); bottom: 86px; z-index: 60; display: flex; align-items: center; gap: 10px; background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px; box-shadow: 0 12px 30px rgba(31,41,55,.3); font-size: 14px; font-weight: 600; }
+.processando .spinner { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+.btn .spinner { width: 16px; height: 16px; border-width: 2px; vertical-align: -3px; margin-right: 6px; }

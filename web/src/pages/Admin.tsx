@@ -246,9 +246,12 @@ export default function Admin() {
     }
   }, [sessao, slug]);
 
+  const [ocupado, setOcupado] = useState(false);
+
   async function acao(fn: () => Promise<void>, okMsg: string) {
     setErro('');
     setAviso('');
+    setOcupado(true);
     try {
       await fn();
       setAviso(okMsg);
@@ -257,6 +260,8 @@ export default function Admin() {
       await carregarExtras();
     } catch (err) {
       setErro((err as Error).message);
+    } finally {
+      setOcupado(false);
     }
   }
 
@@ -325,6 +330,7 @@ export default function Admin() {
 
   return (
     <div className="container admin-container" style={{ '--cor-primaria': perfil.cor_primaria || empresaPublica?.cor_primaria || '#7C3AED', '--cor-secundaria': perfil.cor_secundaria || empresaPublica?.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
+      {ocupado && <div className="processando" role="status"><span className="spinner" />Processando…</div>}
       <header className="master-topo" style={{ background: `linear-gradient(135deg, ${perfil.cor_primaria || empresaPublica?.cor_primaria || '#7C3AED'}, ${perfil.cor_secundaria || empresaPublica?.cor_secundaria || '#6D28D9'})` }}>
         <div className="master-topo-info">
           {(perfil.imagem_url || empresaPublica?.imagem_url) ? (
@@ -1049,7 +1055,7 @@ export default function Admin() {
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
             <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(11) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
             <p className="muted">Depois de enviar as imagens, clique em Salvar perfil.</p>
-            <button className="btn" type="submit" disabled={!master}>Salvar perfil</button>
+            <button className="btn" type="submit" disabled={!master}>{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar perfil'}</button>
           </form>
           <h2 style={{ marginTop: 32 }}>Minha conta</h2>
           <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong>{sessao.usuario.email ? ` · E-mail: ${sessao.usuario.email}` : ''}</p>
@@ -1204,7 +1210,7 @@ export default function Admin() {
                 <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, depoimentos: [...formSite.depoimentos, { nome: '', texto: '' }] })}>Adicionar depoimento</button>
               )}
               <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin. O modelo muda só o visual, o endereço do site continua o mesmo.</p>
-              <button className="btn" type="submit">Salvar site</button>
+              <button className="btn" type="submit">{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar site'}</button>
             </form>
             </>
           )}
