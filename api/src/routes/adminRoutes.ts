@@ -186,13 +186,68 @@ router.post(
   '/:slug/profissionais',
   requireMaster,
   asyncHandler(async (req, res) => {
-    const body = profissionalSchema.parse(req.body);
+    const body = profissionalSchema
+      .extend({
+        login: z
+          .object({
+            nome_usuario: z.string().trim().min(1),
+            email: z.string().email(),
+            senha: z.string().min(6, 'Senha com pelo menos 6 caracteres'),
+            pode_ver_outros_profissionais: z.boolean().optional().default(false),
+            pode_ver_financeiro: z.boolean().optional().default(false),
+          })
+          .nullable()
+          .optional(),
+      })
+      .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const { data, error } = await db().from('profissionais').insert({ ...body, empresa_id: empresa.id }).select('*').single();
+    const { login, ...dadosProf } = body;
+    const { data, error } = await db().from('profissionais').insert({ ...dadosProf, empresa_id: empresa.id }).select('*').single();
     if (error) throw error;
-    res.status(201).json(data);
+    let usuario = null;
+    if (login) {
+      try {
+        usuario = await criarUsuarioProfissional(empresa.id, data.id, login);
+      } catch (e) {
+        // Sem o login a profissional ficaria incompleta: desfaz.
+        await db().from('profissionais').delete().eq('id', data.id);
+        throw e;
+      }
+    }
+    res.status(201).json({ ...data, usuario });
   }),
 );
+
+/** Cria o login de uma profissional, ligado a ela (script 17). */
+async function criarUsuarioProfissional(
+  empresaId: string,
+  profissionalId: string | null,
+  login: { nome_usuario: string; email: string; senha: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean },
+) {
+  const senha_hash = await bcrypt.hash(login.senha, 10);
+  const base = {
+    empresa_id: empresaId,
+    nome_usuario: login.nome_usuario,
+    email: login.email,
+    senha_hash,
+    papel: 'profissional',
+    pode_ver_outros_profissionais: login.pode_ver_outros_profissionais,
+    pode_ver_financeiro: login.pode_ver_financeiro,
+  };
+  const selectCols = 'id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em';
+  const payload: Record<string, unknown> = profissionalId ? { ...base, profissional_id: profissionalId } : { ...base };
+  let { data, error } = await db()
+    .from('usuarios_admin')
+    .insert(payload as never)
+    .select(selectCols)
+    .single();
+  if (error && (error as { code?: string }).code === '42703') {
+    // Script 17 ainda não rodado: cria sem o vínculo.
+    ({ data, error } = await db().from('usuarios_admin').insert(base).select(selectCols).single());
+  }
+  if (error) throw error;
+  return data;
+}
 
 router.put(
   '/:slug/profissionais/:id',
@@ -224,6 +279,16 @@ router.get(
   requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const primeira = await db()
+      .from('usuarios_admin')
+      .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em, profissional_id')
+      .eq('empresa_id', empresa.id)
+      .order('nome_usuario');
+    if (!primeira.error) {
+      res.json(primeira.data ?? []);
+      return;
+    }
+    if ((primeira.error as { code?: string }).code !== '42703') throw primeira.error;
     const { data, error } = await db()
       .from('usuarios_admin')
       .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
@@ -245,25 +310,60 @@ router.post(
         senha: z.string().min(6, 'Senha com pelo menos 6 caracteres'),
         pode_ver_outros_profissionais: z.boolean().optional().default(false),
         pode_ver_financeiro: z.boolean().optional().default(false),
+        profissional_id: z.string().uuid().nullable().optional(),
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const senha_hash = await bcrypt.hash(body.senha, 10);
+    const data = await criarUsuarioProfissional(empresa.id, body.profissional_id ?? null, body);
+    res.status(201).json(data);
+  }),
+);
+
+/* Ajustar as permissões do login de uma profissional. */
+router.put(
+  '/:slug/usuarios-profissionais/:id/permissoes',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        pode_ver_outros_profissionais: z.boolean(),
+        pode_ver_financeiro: z.boolean(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db()
       .from('usuarios_admin')
-      .insert({
-        empresa_id: empresa.id,
-        nome_usuario: body.nome_usuario,
-        email: body.email,
-        senha_hash,
-        papel: 'profissional',
-        pode_ver_outros_profissionais: body.pode_ver_outros_profissionais,
-        pode_ver_financeiro: body.pode_ver_financeiro,
-      })
+      .update(body)
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .eq('papel', 'profissional')
       .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
-      .single();
+      .maybeSingle();
     if (error) throw error;
-    res.status(201).json(data);
+    if (!data) throw notFound('Usuário não encontrado');
+    res.json(data);
+  }),
+);
+
+/* O master redefine a senha de uma profissional que perdeu o acesso. */
+router.put(
+  '/:slug/usuarios-profissionais/:id/senha',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({ nova_senha: z.string().min(6, 'Senha com pelo menos 6 caracteres') }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const senha_hash = await bcrypt.hash(body.nova_senha, 10);
+    const { data, error } = await db()
+      .from('usuarios_admin')
+      .update({ senha_hash })
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .eq('papel', 'profissional')
+      .select('id')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Usuário não encontrado');
+    res.json({ ok: true });
   }),
 );
 

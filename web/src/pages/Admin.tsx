@@ -100,6 +100,12 @@ export default function Admin() {
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
   const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
+  const [usuariosProf, setUsuariosProf] = useState<{ id: string; nome_usuario: string; email: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean; profissional_id?: string | null }[]>([]);
+  const [cadastroComLogin, setCadastroComLogin] = useState(true);
+  const [modalTrocarSenha, setModalTrocarSenha] = useState(false);
+  const [novaSenhaProf, setNovaSenhaProf] = useState('');
+  const [confirmarSenhaProf, setConfirmarSenhaProf] = useState('');
+  const [modalCriarLogin, setModalCriarLogin] = useState(false);
   const [modalSenha, setModalSenha] = useState(false);
 
   // Equipe: com uma única profissional (planos Básico/Intermediário),
@@ -144,7 +150,10 @@ export default function Admin() {
     setProdutos(prods);
     setHorarios(hors);
     setPerfil(emp);
-  }, [slug, token]);
+    if (sessao?.usuario.papel === 'master') {
+      setUsuariosProf(await api<typeof usuariosProf>(`/api/admin/${slug}/usuarios-profissionais`, {}, token).catch(() => []));
+    }
+  }, [slug, token, sessao?.usuario.papel]);
 
   const carregarAgenda = useCallback(async () => {
     if (!token) return;
@@ -508,19 +517,35 @@ export default function Admin() {
                 </div>
               )}
 
-              {master && (
-                <div className="card">
-                  <h2>Criar login de profissional</h2>
-                  <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais`, { method: 'POST', body: JSON.stringify(formUsuario) }, token); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); }, 'Login criado.'); }}>
-                    <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
-                    <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
-                    <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
-                    <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label><br />
-                    <label><input type="checkbox" style={{ width: 'auto' }} checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
-                    <div style={{ marginTop: 12 }}><button className="btn" type="submit">Criar login</button></div>
-                  </form>
-                </div>
-              )}
+              {master && profSelecionado && (() => {
+                const usuarioProf = usuariosProf.find((u) => u.profissional_id === profSelecionado.id);
+                return (
+                  <div className="card">
+                    <h2>Acesso ao sistema</h2>
+                    {usuarioProf ? (
+                      <>
+                        <p>Usuário: <strong>{usuarioProf.nome_usuario}</strong> ({usuarioProf.email})</p>
+                        <label className="check-linha">
+                          <input type="checkbox" checked={usuarioProf.pode_ver_outros_profissionais} onChange={(e) => void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/permissoes`, { method: 'PUT', body: JSON.stringify({ pode_ver_outros_profissionais: e.target.checked, pode_ver_financeiro: usuarioProf.pode_ver_financeiro }) }, token); }, 'Permissão atualizada.')} />
+                          Pode ver outros profissionais
+                        </label>
+                        <label className="check-linha">
+                          <input type="checkbox" checked={usuarioProf.pode_ver_financeiro} onChange={(e) => void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/permissoes`, { method: 'PUT', body: JSON.stringify({ pode_ver_outros_profissionais: usuarioProf.pode_ver_outros_profissionais, pode_ver_financeiro: e.target.checked }) }, token); }, 'Permissão atualizada.')} />
+                          Pode ver o financeiro
+                        </label>
+                        <div style={{ marginTop: 12 }}>
+                          <button className="btn btn-secundario" onClick={() => { setNovaSenhaProf(''); setConfirmarSenhaProf(''); setModalTrocarSenha(true); }}>Trocar senha</button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="muted">{profSelecionado.nome} ainda não tem login de acesso ao sistema.</p>
+                        <button className="btn" onClick={() => { setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); setModalCriarLogin(true); }}>Criar login de acesso</button>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           )}
 
@@ -530,11 +555,24 @@ export default function Admin() {
               {noLimite ? (
                 <p>Seu plano permite 1 profissional, e você já tem {profissionais[0]?.nome} cadastrada. Pra adicionar mais profissionais, mude pro plano Completo na aba Pagamento.</p>
               ) : (
-                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
+                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, foto_url: formProf.foto_url || null, login: cadastroComLogin ? formUsuario : null }) }, token); setFormProf({ nome: '', especialidade: '', foto_url: '' }); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
                   <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
                   <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
                   <CampoImagem rotulo="Foto do profissional (opcional)" valor={formProf.foto_url} aoMudar={(url) => setFormProf({ ...formProf, foto_url: url })} aoEnviar={enviarImagem} />
-                  <button className="btn" type="submit">Cadastrar profissional</button>
+                  <label className="check-linha">
+                    <input type="checkbox" checked={cadastroComLogin} onChange={(e) => setCadastroComLogin(e.target.checked)} />
+                    Criar login de acesso para esta profissional
+                  </label>
+                  {cadastroComLogin && (
+                    <>
+                      <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
+                      <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
+                      <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
+                      <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label>
+                      <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
+                    </>
+                  )}
+                  <div style={{ marginTop: 12 }}><button className="btn" type="submit">Cadastrar profissional</button></div>
                 </form>
               )}
             </div>
@@ -995,6 +1033,50 @@ export default function Admin() {
           <button className="btn" type="button" onClick={() => setModalSenha(true)}>Redefinir senha</button>
         </div>
       )}
+      {modalTrocarSenha && profSelecionado && (() => {
+        const usuarioProf = usuariosProf.find((u) => u.profissional_id === profSelecionado.id);
+        if (!usuarioProf) return null;
+        const conferem = confirmarSenhaProf.length > 0 && novaSenhaProf === confirmarSenhaProf;
+        return (
+          <div className="modal-fundo" onClick={() => setModalTrocarSenha(false)}>
+            <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+              <h2>Trocar senha de {profSelecionado.nome}</h2>
+              <p className="muted">Escreva a senha nova e passe pra ela. A senha antiga para de funcionar na hora.</p>
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/senha`, { method: 'PUT', body: JSON.stringify({ nova_senha: novaSenhaProf }) }, token); setModalTrocarSenha(false); }, `Senha de ${profSelecionado.nome} trocada.`); }}>
+                <label>Nova senha</label>
+                <CampoSenha value={novaSenhaProf} onChange={setNovaSenhaProf} required minLength={6} autoComplete="new-password" />
+                <label>Confirmar nova senha</label>
+                <CampoSenha value={confirmarSenhaProf} onChange={setConfirmarSenhaProf} required minLength={6} autoComplete="new-password" indicador={confirmarSenhaProf ? (conferem ? 'ok' : 'erro') : null} />
+                {confirmarSenhaProf && <p className={conferem ? 'ok' : 'erro'}>{conferem ? 'As senhas conferem' : 'As senhas não conferem'}</p>}
+                <div className="acoes" style={{ marginTop: 14 }}>
+                  <button className="btn" type="submit" disabled={!conferem}>Salvar nova senha</button>
+                  <button className="btn btn-secundario" type="button" onClick={() => setModalTrocarSenha(false)}>Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {modalCriarLogin && profSelecionado && (
+        <div className="modal-fundo" onClick={() => setModalCriarLogin(false)}>
+          <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+            <h2>Criar login de {profSelecionado.nome}</h2>
+            <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais`, { method: 'POST', body: JSON.stringify({ ...formUsuario, profissional_id: profSelecionado.id }) }, token); setModalCriarLogin(false); }, 'Login criado.'); }}>
+              <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
+              <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
+              <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
+              <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label>
+              <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
+              <div className="acoes" style={{ marginTop: 14 }}>
+                <button className="btn" type="submit">Criar login</button>
+                <button className="btn btn-secundario" type="button" onClick={() => setModalCriarLogin(false)}>Cancelar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <ModalRedefinirSenha
         aberto={modalSenha}
         aoFechar={() => setModalSenha(false)}
