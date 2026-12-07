@@ -1158,6 +1158,15 @@ const siteSchema = z.object({
   instagram: z.string().max(200).nullable().optional(),
   endereco: z.string().max(300).nullable().optional(),
   tema: z.enum(['a', 'c', 'd']).optional(),
+  horarios_funcionamento: z.array(z.object({
+    dia_semana: z.number().int().min(0).max(6),
+    aberto: z.boolean(),
+    abre: z.string().max(5).nullable().optional(),
+    fecha: z.string().max(5).nullable().optional(),
+  })).max(7).nullable().optional(),
+  facebook: z.string().max(200).nullable().optional(),
+  tiktok: z.string().max(200).nullable().optional(),
+  youtube: z.string().max(200).nullable().optional(),
   depoimentos: z.array(z.object({ nome: z.string().max(80), texto: z.string().max(400) })).max(6).optional(),
   avaliacao: z.string().max(20).nullable().optional(),
 });
@@ -1178,7 +1187,7 @@ router.put(
       .single();
     if (error && (error.code === '42703' || error.code === 'PGRST204')) {
       // script 19 ainda não rodado: salva sem tema/depoimentos/avaliação
-      const { tema: _t, depoimentos: _d, avaliacao: _a, ...resto } = body;
+      const { tema: _t, depoimentos: _d, avaliacao: _a, horarios_funcionamento: _h, facebook: _f, tiktok: _tk, youtube: _y, ...resto } = body;
       ({ data, error } = await db()
         .from('sites_empresa')
         .upsert({ empresa_id: empresa.id, ...resto, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })

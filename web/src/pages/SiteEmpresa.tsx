@@ -21,6 +21,10 @@ interface SitePublico {
     tema?: string | null;
     depoimentos?: { nome: string; texto: string }[] | null;
     avaliacao?: string | null;
+    horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null;
+    facebook?: string | null;
+    tiktok?: string | null;
+    youtube?: string | null;
   } | null;
   profissionais: { id: string; nome: string; especialidade: string | null; foto_url: string | null; descricao?: string | null }[];
   servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number }[];
@@ -96,7 +100,15 @@ export default function SiteEmpresa() {
     if (!hs.length) return null;
     return hs.map((h) => `${DIAS[h.dia_semana]} ${h.hora_inicio.slice(0, 5)}–${h.hora_fim.slice(0, 5)}`).join(' · ');
   };
-  const horariosGerais = (() => {
+  // Horário de funcionamento: o editável da aba Site manda; sem ele, usa os horários das profissionais.
+  const horariosPorDia: { dia: number; faixa: string }[] = (() => {
+    const editavel = conteudo?.horarios_funcionamento;
+    if (editavel && editavel.length > 0) {
+      return [1, 2, 3, 4, 5, 6, 0].map((d) => {
+        const h = editavel.find((x) => x.dia_semana === d);
+        return { dia: d, faixa: h?.aberto && h.abre && h.fecha ? `${h.abre}–${h.fecha}` : 'Fechado' };
+      });
+    }
     const porDia = new Map<number, { ini: string; fim: string }>();
     for (const h of horarios) {
       const atual = porDia.get(h.dia_semana);
@@ -106,10 +118,31 @@ export default function SiteEmpresa() {
         if (h.hora_fim > atual.fim) atual.fim = h.hora_fim;
       }
     }
-    return [1, 2, 3, 4, 5, 6, 0]
-      .filter((d) => porDia.has(d))
-      .map((d) => ({ dia: DIAS[d], faixa: `${porDia.get(d)!.ini.slice(0, 5)}–${porDia.get(d)!.fim.slice(0, 5)}` }));
+    return [1, 2, 3, 4, 5, 6, 0].map((d) => ({
+      dia: d,
+      faixa: porDia.has(d) ? `${porDia.get(d)!.ini.slice(0, 5)}–${porDia.get(d)!.fim.slice(0, 5)}` : 'Fechado',
+    }));
   })();
+  // Agrupa dias seguidos com o mesmo horário: "Segunda a sexta", "Sábado", "Domingo".
+  const horariosAgrupados: { rotulo: string; faixa: string }[] = (() => {
+    const grupos: { dias: number[]; faixa: string }[] = [];
+    for (const h of horariosPorDia) {
+      const ultimo = grupos[grupos.length - 1];
+      if (ultimo && ultimo.faixa === h.faixa) ultimo.dias.push(h.dia);
+      else grupos.push({ dias: [h.dia], faixa: h.faixa });
+    }
+    return grupos.map((g) => ({
+      rotulo: g.dias.length === 1 ? DIAS[g.dias[0]] : g.dias.length === 2 ? `${DIAS[g.dias[0]]} e ${DIAS[g.dias[1]].toLowerCase()}` : `${DIAS[g.dias[0]]} a ${DIAS[g.dias[g.dias.length - 1]].toLowerCase()}`,
+      faixa: g.faixa,
+    }));
+  })();
+  const redesSociais = [
+    conteudo?.instagram ? { nome: 'Instagram', url: `https://instagram.com/${conteudo.instagram.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg> } : null,
+    conteudo?.facebook ? { nome: 'Facebook', url: conteudo.facebook.startsWith('http') ? conteudo.facebook : `https://facebook.com/${conteudo.facebook.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14 9h3l-.5 3H14v9h-3.5v-9H8V9h2.5V7.1C10.5 4.6 12 3 14.6 3H17v3h-1.8c-.9 0-1.2.4-1.2 1.2V9Z" /></svg> } : null,
+    conteudo?.tiktok ? { nome: 'TikTok', url: `https://tiktok.com/@${conteudo.tiktok.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 3c.4 2 1.8 3.6 3.9 3.9v3c-1.5 0-2.9-.5-3.9-1.3v6.6c0 3.4-2.4 5.8-5.6 5.8A5.5 5.5 0 0 1 5.5 15c0-3.2 2.6-5.6 5.9-5.4v3.1c-1.5-.3-2.8.7-2.8 2.3 0 1.4 1.1 2.5 2.5 2.5 1.5 0 2.5-1.1 2.5-2.8V3h3Z" /></svg> } : null,
+    conteudo?.youtube ? { nome: 'YouTube', url: conteudo.youtube.startsWith('http') ? conteudo.youtube : `https://youtube.com/@${conteudo.youtube.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12s0-3.3-.4-4.8a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8c.2.9.9 1.6 1.8 1.8 1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.5.4-4.8.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z" /></svg> } : null,
+    empresa.whatsapp_telefone ? { nome: 'WhatsApp', url: `https://wa.me/${empresa.whatsapp_telefone}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z" /></svg> } : null,
+  ].filter(Boolean) as { nome: string; url: string; icone: React.ReactNode }[];
   const capasPadrao: Record<string, string> = { a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638733947-05587be0.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638736315-75219d11.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796638738247-3d4abc33.jpg' };
   const capaPadrao = capasPadrao[tema];
   const capaStyle = { backgroundImage: `linear-gradient(rgba(0,0,0,.5), rgba(0,0,0,.55)), url(${conteudo?.foto_capa_url || capaPadrao})` };
@@ -208,17 +241,6 @@ export default function SiteEmpresa() {
           </section>
         )}
 
-        {horariosGerais.length > 0 && (
-          <section>
-            <h2>Horários de funcionamento</h2>
-            <div className="site-horarios">
-              {horariosGerais.map((h) => (
-                <p key={h.dia}><span>{h.dia}</span><strong>{h.faixa}</strong></p>
-              ))}
-            </div>
-          </section>
-        )}
-
         <section className="site-contato">
           <h2>Contato</h2>
           {conteudo?.endereco && <p>{conteudo.endereco}</p>}
@@ -236,7 +258,28 @@ export default function SiteEmpresa() {
       </main>
 
       <footer className="site-rodape">
-        <p>{empresa.nome_exibicao} · Agendamento online com <a href="/">PlinWeb</a></p>
+        <div className="site-rodape-colunas">
+          <div>
+            <strong>{empresa.nome_exibicao}</strong>
+            {conteudo?.endereco && <p>{conteudo.endereco}</p>}
+            {redesSociais.length > 0 && (
+              <div className="site-redes">
+                {redesSociais.map((r) => (
+                  <a key={r.nome} href={r.url} target="_blank" rel="noreferrer" aria-label={r.nome} title={r.nome}>{r.icone}</a>
+                ))}
+              </div>
+            )}
+          </div>
+          <div>
+            <strong>Horários de funcionamento</strong>
+            <div className="site-horarios">
+              {horariosAgrupados.map((h) => (
+                <p key={h.rotulo}><span>{h.rotulo}</span><strong>{h.faixa}</strong></p>
+              ))}
+            </div>
+          </div>
+        </div>
+        <p>Agendamento online com <a href="/">PlinWeb</a></p>
       </footer>
 
       <div className="site-cta-fixo">
