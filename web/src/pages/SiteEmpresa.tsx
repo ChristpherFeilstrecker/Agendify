@@ -298,7 +298,7 @@ export default function SiteEmpresa() {
             </div>
           </div>
         </div>
-        <p>Agendamento online com <a href="/">PlinWeb</a></p>
+        <p className="site-credito">Desenvolvido por <a href="/">Plin Web</a></p>
       </footer>
 
       <div className="site-cta-fixo">
