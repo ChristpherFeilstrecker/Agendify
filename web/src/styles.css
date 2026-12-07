@@ -58,7 +58,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .landing { --roxo: #7C3AED; --rosa: #EC4899; color: #1f2937; }
 .landing a { color: var(--roxo); }
 .landing-topo { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: rgba(255,255,255,.95); border-bottom: 1px solid var(--borda); }
-.landing-logo { font-size: 24px; font-weight: 800; color: var(--roxo); text-decoration: none; }
+.landing-logo { display: inline-flex; align-items: center; text-decoration: none; }
+.landing-logo img { height: 40px; width: auto; display: block; }
 .landing-logo span { color: var(--rosa); }
 .landing-nav { display: flex; align-items: center; gap: 18px; }
 .landing-nav a { text-decoration: none; font-weight: 600; }
@@ -143,7 +144,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 /* Master — Modelo A */
 .master-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(135deg, #7C3AED, #6D28D9); color: #fff; border-radius: 20px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 8px 24px rgba(124, 58, 237, .25); }
 .master-topo-info { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.master-logo { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,.16); flex-shrink: 0; }
+.master-logo { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: #fff; flex-shrink: 0; }
+.master-logo img { width: 40px; height: 40px; object-fit: contain; }
 .master-topo h1 { margin: 0; font-size: 24px; line-height: 1.15; }
 .master-topo p { margin: 2px 0 0; font-size: 14px; opacity: .85; }
 .master-sair { background: #fff; color: #6D28D9; border: none; border-radius: 999px; padding: 8px 20px; font-size: 15px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
@@ -198,7 +200,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .login-card { width: 100%; max-width: 420px; padding: 0 24px 26px; overflow: hidden; }
 .login-topo { margin: 0 -24px 20px; padding: 26px 24px 22px; background: linear-gradient(135deg, #7C3AED, #EC4899); color: #fff; display: flex; align-items: center; gap: 14px; }
 .login-topo h1 { margin: 0; font-size: 1.45rem; color: #fff; }
-.login-logo { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,.18); color: #fff; flex: none; }
+.login-logo { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: #fff; flex: none; }
+.login-logo img { width: 40px; height: 40px; object-fit: contain; border: none; border-radius: 0; }
 .login-card .btn { width: 100%; padding: 13px; font-size: 1rem; }
 .login-esqueci { text-align: center; margin: 14px 0 0; }
 .link-texto { background: none; border: none; padding: 4px 6px; color: var(--cor-primaria, #7C3AED); font-size: .95rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

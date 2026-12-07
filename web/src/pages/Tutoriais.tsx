@@ -32,7 +32,7 @@ export default function Tutoriais() {
   return (
     <div className="landing">
       <header className="landing-topo">
-        <a className="landing-logo" href="/">Plin<span>Web</span></a>
+        <a className="landing-logo" href="/"><img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675130523-528c4f55.png" alt="PlinWeb" /></a>
         <nav className="landing-nav">
           <a href="/">Início</a>
           <a href="/#planos">Planos</a>
