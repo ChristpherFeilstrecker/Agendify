@@ -397,3 +397,4 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .lp-agenda-demo span { font-weight: 800; color: var(--roxo); min-width: 48px; }
 .lp-agenda-demo em { color: #16a34a; font-style: normal; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
 @media (max-width: 880px) { .lp-hero { grid-template-columns: 1fr; text-align: center; padding-top: 44px; } .lp-hero .landing-ctas, .lp-hero .landing-numeros { justify-content: center; } .lp-flutua-1 { right: 0; } }
+.landing-secao, .lp-faixa { scroll-margin-top: 84px; }
