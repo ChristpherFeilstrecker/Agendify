@@ -223,3 +223,17 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .subabas button:hover { background: rgba(124, 58, 237, .08); }
 .subabas button.ativa { background: var(--cor-primaria, #7C3AED); color: #fff; box-shadow: 0 4px 14px rgba(124, 58, 237, .35); }
 .site-prof-descricao { color: #4b5563; font-size: .92rem; line-height: 1.45; }
+
+/* Seletor de cor (prancheta) */
+.campo-cor { position: relative; }
+.campo-cor-botao { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: 1px solid var(--borda); border-radius: 12px; padding: 9px 12px; font-size: 15px; cursor: pointer; color: var(--texto, #111827); }
+.campo-cor-amostra { width: 30px; height: 30px; border-radius: 9px; border: 1px solid rgba(0,0,0,.12); flex: none; }
+.campo-cor-seta { margin-left: auto; color: var(--muted); }
+.campo-cor-prancheta { margin-top: 8px; background: #fff; border: 1px solid var(--borda); border-radius: 16px; box-shadow: 0 10px 30px rgba(31,41,55,.14); padding: 14px; }
+.campo-cor-titulo { margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+.campo-cor-grade { display: flex; flex-wrap: wrap; gap: 8px; }
+.campo-cor-item { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(0,0,0,.12); cursor: pointer; padding: 0; }
+.campo-cor-item:hover { transform: scale(1.08); }
+.campo-cor-item.selecionada { outline: 3px solid var(--cor-primaria, #7C3AED); outline-offset: 2px; }
+.campo-cor-manual { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: var(--muted); }
+.campo-cor-manual input[type="color"] { width: 44px; height: 34px; border: 1px solid var(--borda); border-radius: 10px; padding: 2px; background: #fff; cursor: pointer; }
