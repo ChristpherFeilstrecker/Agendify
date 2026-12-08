@@ -90,7 +90,7 @@ export default function SiteEmpresa() {
         setSite(s);
         salvarBrandingCache(slug, s.empresa);
         try { localStorage.setItem(`plinweb-site-${slug}`, JSON.stringify(s)); } catch { /* cache é opcional */ }
-        document.title = `${s.empresa.nome_exibicao} | Agendamento online`;
+        document.title = s.empresa.nome_exibicao;
         try { localStorage.setItem(`plinweb-nome-${slug}`, s.empresa.nome_exibicao); } catch { /* ignore */ }
       })
       .catch((err: Error) => { if (!site) setErro(err.message); });

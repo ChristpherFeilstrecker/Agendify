@@ -24,7 +24,7 @@ export default function LoginEmpresa() {
         setEmpresa(e);
         aplicarCores(e);
         salvarBrandingCache(slug, e);
-        document.title = `${e.nome_exibicao} | Agendamento online`;
+        document.title = e.nome_exibicao;
         try { localStorage.setItem(`plinweb-nome-${slug}`, e.nome_exibicao); } catch { /* ignore */ }
       })
       .catch((err: Error) => setErro(err.message))

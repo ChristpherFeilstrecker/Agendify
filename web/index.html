@@ -8,7 +8,7 @@
       try {
         var slugTitulo = location.pathname.split('/').filter(Boolean)[0];
         var nomeSalvo = slugTitulo && localStorage.getItem('plinweb-nome-' + slugTitulo);
-        if (nomeSalvo) document.title = nomeSalvo + ' | Agendamento online';
+        if (nomeSalvo) document.title = nomeSalvo;
       } catch (e) {}
     </script>
     <meta name="description" content="Agendamento online para salões, barbearias, manicures, massagem, pilates, quiropraxia, clínicas e mais. Seu cliente agenda sozinho pelo link, com confirmação e lembretes no WhatsApp, Pix com valor exato e financeiro completo. Teste grátis." />
