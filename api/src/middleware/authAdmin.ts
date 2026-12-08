@@ -12,7 +12,13 @@ export interface AdminToken {
   nome_usuario: string;
   pode_ver_outros_profissionais: boolean;
   pode_ver_financeiro: boolean;
+  profissional_id: string | null;
+  abas: string[];
 }
+
+/** Abas que um profissional pode receber (Pagamento e Equipe são só do master). */
+export const ABAS_PROFISSIONAL = ['agenda', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'perfil', 'suporte'] as const;
+export const ABAS_PADRAO_PROFISSIONAL = ['agenda', 'folgas', 'perfil', 'suporte'];
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -67,8 +73,19 @@ export function requireMaster(req: Request, _res: Response, next: NextFunction):
 
 export function requireFinanceiro(req: Request, _res: Response, next: NextFunction): void {
   const a = req.admin;
-  if (!a || (a.papel !== 'master' && !a.pode_ver_financeiro)) {
+  if (!a || (a.papel !== 'master' && !(a.abas ?? []).includes('financeiro') && !a.pode_ver_financeiro)) {
     return next(forbidden('Sem permissão para o financeiro'));
   }
   next();
+}
+
+/** Master passa sempre; profissional precisa ter a aba liberada pelo master. */
+export function requireAba(aba: string) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const a = req.admin;
+    if (!a) return next(unauthorized());
+    if (a.papel === 'master') return next();
+    if ((a.abas ?? []).includes(aba)) return next();
+    return next(forbidden('Sem permissão para esta aba'));
+  };
 }

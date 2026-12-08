@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
 import { buscarEmpresaPorSlug, db, siteAdicionalAtivo, siteInfo } from '../services/empresaService';
-import { assinarToken, authAdmin, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
+import { ABAS_PADRAO_PROFISSIONAL, ABAS_PROFISSIONAL, assinarToken, authAdmin, requireAba, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
 import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
@@ -27,24 +27,43 @@ router.post(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     // Aceita nome de usuário OU e-mail como login.
     const loginDigitado = body.nome_usuario.trim();
-    const { data: candidatos, error } = await db()
+    const filtroLogin = `nome_usuario.eq.${loginDigitado.replace(/[,()]/g, '')},email.ilike.${loginDigitado.replace(/[,()]/g, '')}`;
+    let consulta = await db()
       .from('usuarios_admin')
-      .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro')
+      .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro, profissional_id, abas_permitidas')
       .eq('empresa_id', empresa.id)
-      .or(`nome_usuario.eq.${loginDigitado.replace(/[,()]/g, '')},email.ilike.${loginDigitado.replace(/[,()]/g, '')}`);
+      .or(filtroLogin);
+    if (consulta.error && (consulta.error as { code?: string }).code === '42703') {
+      // Script 26 ainda não rodado: usa as abas padrão.
+      consulta = await db()
+        .from('usuarios_admin')
+        .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro')
+        .eq('empresa_id', empresa.id)
+        .or(filtroLogin) as typeof consulta;
+    }
+    const { data: candidatos, error } = consulta;
     if (error) throw error;
     let usuario = null;
     for (const candidato of candidatos ?? []) {
       if (await bcrypt.compare(body.senha, candidato.senha_hash)) { usuario = candidato; break; }
     }
     if (!usuario) throw unauthorized('Usuário ou senha inválidos');
+    const abasBrutas = (usuario as { abas_permitidas?: string[] | null }).abas_permitidas;
+    const abas = usuario.papel === 'master'
+      ? [...ABAS_PROFISSIONAL, 'profissionais', 'pagamento']
+      : (Array.isArray(abasBrutas) && abasBrutas.length > 0
+        ? abasBrutas.filter((a) => (ABAS_PROFISSIONAL as readonly string[]).includes(a))
+        : [...ABAS_PADRAO_PROFISSIONAL, ...(usuario.pode_ver_financeiro ? ['financeiro'] : [])]);
+    const profissionalId = (usuario as { profissional_id?: string | null }).profissional_id ?? null;
     const token = assinarToken({
       sub: usuario.id,
       empresa_id: empresa.id,
       papel: usuario.papel,
       nome_usuario: usuario.nome_usuario,
       pode_ver_outros_profissionais: usuario.pode_ver_outros_profissionais,
-      pode_ver_financeiro: usuario.pode_ver_financeiro,
+      pode_ver_financeiro: abas.includes('financeiro'),
+      profissional_id: profissionalId,
+      abas,
     });
     const assinatura = await situacaoAssinatura(empresa);
     res.json({
@@ -55,7 +74,9 @@ router.post(
         email: usuario.email,
         papel: usuario.papel,
         pode_ver_outros_profissionais: usuario.pode_ver_outros_profissionais,
-        pode_ver_financeiro: usuario.pode_ver_financeiro,
+        pode_ver_financeiro: abas.includes('financeiro'),
+        profissional_id: profissionalId,
+        abas,
       },
       empresa: { id: empresa.id, slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, plano: empresa.plano },
       assinatura: {
@@ -187,7 +208,12 @@ router.get(
   '/:slug/profissionais',
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const { data, error } = await db().from('profissionais').select('*').eq('empresa_id', empresa.id).order('nome');
+    let q = db().from('profissionais').select('*').eq('empresa_id', empresa.id).order('nome');
+    // Profissional restrito enxerga apenas o próprio cadastro.
+    if (req.admin?.papel !== 'master' && !req.admin?.pode_ver_outros_profissionais) {
+      q = req.admin?.profissional_id ? q.eq('id', req.admin.profissional_id) : q.eq('id', '00000000-0000-0000-0000-000000000000');
+    }
+    const { data, error } = await q;
     if (error) throw error;
     res.json(data ?? []);
   }),
@@ -206,6 +232,7 @@ router.post(
             senha: z.string().min(6, 'Senha com pelo menos 6 caracteres'),
             pode_ver_outros_profissionais: z.boolean().optional().default(false),
             pode_ver_financeiro: z.boolean().optional().default(false),
+            abas_permitidas: z.array(z.string()).optional(),
           })
           .nullable()
           .optional(),
@@ -236,9 +263,11 @@ router.post(
 async function criarUsuarioProfissional(
   empresaId: string,
   profissionalId: string | null,
-  login: { nome_usuario: string; email: string; senha: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean },
+  login: { nome_usuario: string; email: string; senha: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean; abas_permitidas?: string[] },
 ) {
   const senha_hash = await bcrypt.hash(login.senha, 10);
+  const abas = (login.abas_permitidas ?? [...ABAS_PADRAO_PROFISSIONAL, ...(login.pode_ver_financeiro ? ['financeiro'] : [])])
+    .filter((a) => (ABAS_PROFISSIONAL as readonly string[]).includes(a));
   const base = {
     empresa_id: empresaId,
     nome_usuario: login.nome_usuario,
@@ -246,21 +275,21 @@ async function criarUsuarioProfissional(
     senha_hash,
     papel: 'profissional',
     pode_ver_outros_profissionais: login.pode_ver_outros_profissionais,
-    pode_ver_financeiro: login.pode_ver_financeiro,
+    pode_ver_financeiro: abas.includes('financeiro'),
   };
   const selectCols = 'id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em';
-  const payload: Record<string, unknown> = profissionalId ? { ...base, profissional_id: profissionalId } : { ...base };
+  const payload: Record<string, unknown> = { ...base, abas_permitidas: abas, ...(profissionalId ? { profissional_id: profissionalId } : {}) };
   let { data, error } = await db()
     .from('usuarios_admin')
     .insert(payload as never)
     .select(selectCols)
     .single();
   if (error && (error as { code?: string }).code === '42703') {
-    // Script 17 ainda não rodado: cria sem o vínculo.
+    // Scripts 17/26 ainda não rodados: cria sem vínculo/abas.
     ({ data, error } = await db().from('usuarios_admin').insert(base).select(selectCols).single());
   }
   if (error) throw error;
-  return data;
+  return { ...data, abas_permitidas: abas };
 }
 
 router.put(
@@ -298,7 +327,7 @@ router.get(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const primeira = await db()
       .from('usuarios_admin')
-      .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em, profissional_id')
+      .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em, profissional_id, abas_permitidas')
       .eq('empresa_id', empresa.id)
       .order('nome_usuario');
     if (!primeira.error) {
@@ -327,6 +356,7 @@ router.post(
         senha: z.string().min(6, 'Senha com pelo menos 6 caracteres'),
         pode_ver_outros_profissionais: z.boolean().optional().default(false),
         pode_ver_financeiro: z.boolean().optional().default(false),
+        abas_permitidas: z.array(z.string()).optional(),
         profissional_id: z.string().uuid().nullable().optional(),
       })
       .parse(req.body);
@@ -344,21 +374,41 @@ router.put(
     const body = z
       .object({
         pode_ver_outros_profissionais: z.boolean(),
-        pode_ver_financeiro: z.boolean(),
+        pode_ver_financeiro: z.boolean().optional(),
+        abas_permitidas: z.array(z.string()).optional(),
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const { data, error } = await db()
+    const abas = (body.abas_permitidas ?? [...ABAS_PADRAO_PROFISSIONAL, ...(body.pode_ver_financeiro ? ['financeiro'] : [])])
+      .filter((a) => (ABAS_PROFISSIONAL as readonly string[]).includes(a));
+    const atualizacao: Record<string, unknown> = {
+      pode_ver_outros_profissionais: body.pode_ver_outros_profissionais,
+      pode_ver_financeiro: abas.includes('financeiro'),
+      abas_permitidas: abas,
+    };
+    let { data, error } = await db()
       .from('usuarios_admin')
-      .update(body)
+      .update(atualizacao as never)
       .eq('id', String(req.params.id))
       .eq('empresa_id', empresa.id)
       .eq('papel', 'profissional')
       .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
       .maybeSingle();
+    if (error && (error as { code?: string }).code === '42703') {
+      // Script 26 ainda não rodado: salva só as permissões antigas.
+      const { abas_permitidas: _a, ...semAbas } = atualizacao;
+      ({ data, error } = await db()
+        .from('usuarios_admin')
+        .update(semAbas as never)
+        .eq('id', String(req.params.id))
+        .eq('empresa_id', empresa.id)
+        .eq('papel', 'profissional')
+        .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
+        .maybeSingle());
+    }
     if (error) throw error;
     if (!data) throw notFound('Usuário não encontrado');
-    res.json(data);
+    res.json({ ...data, abas_permitidas: abas });
   }),
 );
 
@@ -442,6 +492,7 @@ async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servi
 
 router.get(
   '/:slug/servicos',
+  requireAba('servicos'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db()
@@ -560,6 +611,7 @@ const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number
 
 router.get(
   '/:slug/produtos',
+  requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db().from('produtos').select('*').eq('empresa_id', empresa.id).order('nome');
@@ -605,19 +657,29 @@ router.delete(
 );
 
 /* ---------- Agenda ---------- */
-function filtroProfissional(req: { admin?: { papel: string; pode_ver_outros_profissionais: boolean }; query: Record<string, unknown> }): string | null {
+function filtroProfissional(req: { admin?: { papel: string; pode_ver_outros_profissionais: boolean; profissional_id?: string | null }; query: Record<string, unknown> }): string | null {
   const profissionalId = typeof req.query.profissional_id === 'string' ? req.query.profissional_id : null;
   const admin = req.admin!;
   if (admin.papel === 'master' || admin.pode_ver_outros_profissionais) return profissionalId;
-  // Profissional sem a permissão: o schema atual não liga usuarios_admin a profissionais
-  // (ponto pendente da REVISAO-BANCO.md). Exigimos o profissional_id explicitamente;
-  // quando o vínculo existir, trocar por req.admin.profissional_id.
-  if (!profissionalId) throw forbidden('Informe profissional_id (vínculo usuário↔profissional ainda pendente no schema)');
-  return profissionalId;
+  // Profissional restrito: sempre e somente os próprios dados.
+  if (!admin.profissional_id) throw forbidden('Este login não está vinculado a um profissional. Peça ao responsável para vincular.');
+  return admin.profissional_id;
+}
+
+/** Profissional só altera agendamentos próprios; master altera todos. */
+async function exigirAgendamentoProprio(req: { admin?: { papel: string; profissional_id?: string | null } }, empresaId: string, agendamentoId: string): Promise<void> {
+  const admin = req.admin!;
+  if (admin.papel === 'master') return;
+  const { data } = await db().from('agendamentos').select('profissional_id').eq('id', agendamentoId).eq('empresa_id', empresaId).maybeSingle();
+  if (!data) throw notFound('Agendamento não encontrado');
+  if (!admin.profissional_id || data.profissional_id !== admin.profissional_id) {
+    throw forbidden('Você só pode alterar os seus próprios agendamentos');
+  }
 }
 
 router.get(
   '/:slug/agenda',
+  requireAba('agenda'),
   asyncHandler(async (req, res) => {
     const data = String(req.query.data ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw badRequest('Informe data=YYYY-MM-DD');
@@ -641,11 +703,13 @@ router.get(
 
 router.put(
   '/:slug/agenda/:id/status',
+  requireAba('agenda'),
   asyncHandler(async (req, res) => {
     const body = z
       .object({ status: z.enum(['agendado', 'concluido', 'cancelado', 'faltou']), comissao_valor: z.number().min(0).optional() })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
     const { data, error } = await db()
       .from('agendamentos')
       .update(body)
@@ -662,9 +726,11 @@ router.put(
 /* Marcar/desmarcar pagamento recebido (confirmação manual do Pix). */
 router.put(
   '/:slug/agenda/:id/pago',
+  requireAba('agenda'),
   asyncHandler(async (req, res) => {
     const body = z.object({ pago: z.boolean() }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
     const { data, error } = await db()
       .from('agendamentos')
       .update({ pago: body.pago, pago_em: body.pago ? new Date().toISOString() : null })
@@ -822,7 +888,7 @@ router.put(
 // como esse número está conectado (sem token em texto puro).
 router.get(
   '/:slug/whatsapp',
-  requireMaster,
+  requireAba('whatsapp'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const conexao = await buscarConexao(empresa.id);
@@ -841,7 +907,7 @@ router.get(
 
 router.get(
   '/:slug/whatsapp/uso',
-  requireMaster,
+  requireAba('whatsapp'),
   asyncHandler(async (req, res) => {
     const mes = String(req.query.mes ?? competenciaDe().slice(0, 7));
     if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
@@ -1106,14 +1172,18 @@ router.post(
 /* ---------- Suporte (historico_chat) ---------- */
 router.get(
   '/:slug/suporte',
+  requireAba('suporte'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    const { data, error } = await db()
+    let q = db()
       .from('historico_chat')
       .select('id, mensagem, resposta, criado_em, usuario_admin_id')
       .eq('empresa_id', empresa.id)
       .order('criado_em', { ascending: false })
       .limit(100);
+    // Profissional vê apenas as próprias conversas de suporte.
+    if (req.admin?.papel !== 'master') q = q.eq('usuario_admin_id', req.admin?.sub ?? '');
+    const { data, error } = await q;
     if (error) throw error;
     res.json(data ?? []);
   }),
@@ -1121,6 +1191,7 @@ router.get(
 
 router.post(
   '/:slug/suporte',
+  requireAba('suporte'),
   asyncHandler(async (req, res) => {
     const body = z.object({ mensagem: z.string().trim().min(1) }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
@@ -1141,6 +1212,7 @@ export default router;
 // ---- Site da empresa (adicional) ----
 router.get(
   '/:slug/site',
+  requireAba('site'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data } = await db().from('sites_empresa').select('*').eq('empresa_id', empresa.id).maybeSingle();
@@ -1326,12 +1398,12 @@ router.delete(
 router.get(
   '/:slug/folgas',
   authAdmin,
+  requireAba('folgas'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     let q = db().from('folgas').select('id, profissional_id, data_inicio, data_fim, hora_inicio, hora_fim, motivo, criado_em, profissionais(nome)').eq('empresa_id', empresa.id).order('data_inicio');
     if (req.admin?.papel !== 'master') {
-      const { data: usuario } = await db().from('usuarios_admin').select('profissional_id').eq('id', req.admin?.sub ?? '').maybeSingle();
-      const pid = usuario?.profissional_id as string | null | undefined;
+      const pid = req.admin?.profissional_id;
       q = pid ? q.or(`profissional_id.is.null,profissional_id.eq.${pid}`) : q.is('profissional_id', null);
     }
     const { data, error } = await q;

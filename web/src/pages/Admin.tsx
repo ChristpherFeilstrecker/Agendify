@@ -14,7 +14,7 @@ import CampoCor from '../components/CampoCor';
 
 interface Sessao {
   token: string;
-  usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean };
+  usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean; profissional_id?: string | null; abas?: string[] };
   assinatura?: { situacao: string; bloqueada: boolean; bloqueio_manual?: boolean; vencimento: string | null; tolerancia_ate?: string | null; teste_ate: string | null; primeiro_mes_pago: string };
 }
 interface AgendaItem {
@@ -37,6 +37,18 @@ interface Horario { id: string; profissional_id: string; dia_semana: number; hor
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 type Aba = 'agenda' | 'profissionais' | 'servicos' | 'folgas' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
+/** Abas que o master pode liberar para um profissional (Pagamento e Equipe são só do master). */
+const ABAS_PROFISSIONAL: { chave: Aba; rotulo: string }[] = [
+  { chave: 'agenda', rotulo: 'Agenda' },
+  { chave: 'servicos', rotulo: 'Serviços (só leitura)' },
+  { chave: 'folgas', rotulo: 'Férias e folgas (só leitura)' },
+  { chave: 'financeiro', rotulo: 'Financeiro (só o dele)' },
+  { chave: 'whatsapp', rotulo: 'WhatsApp (só leitura)' },
+  { chave: 'site', rotulo: 'Site (só leitura)' },
+  { chave: 'perfil', rotulo: 'Perfil (só o dele)' },
+  { chave: 'suporte', rotulo: 'Suporte' },
+];
+const ABAS_PADRAO_PROFISSIONAL = ['agenda', 'folgas', 'perfil', 'suporte'];
 type Folga = { id: string; profissional_id: string | null; data_inicio: string; data_fim: string; hora_inicio: string | null; hora_fim: string | null; motivo: string; profissionais?: { nome: string } | null };
 
 function hojeISO(): string {
@@ -113,8 +125,8 @@ export default function Admin() {
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
-  const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false });
-  const [usuariosProf, setUsuariosProf] = useState<{ id: string; nome_usuario: string; email: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean; profissional_id?: string | null }[]>([]);
+  const [formUsuario, setFormUsuario] = useState({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false, abas_permitidas: [...ABAS_PADRAO_PROFISSIONAL] as string[] });
+  const [usuariosProf, setUsuariosProf] = useState<{ id: string; nome_usuario: string; email: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean; profissional_id?: string | null; abas_permitidas?: string[] }[]>([]);
   const [cadastroComLogin, setCadastroComLogin] = useState(true);
   const [modalTrocarSenha, setModalTrocarSenha] = useState(false);
   const [novaSenhaProf, setNovaSenhaProf] = useState('');
@@ -137,6 +149,8 @@ export default function Admin() {
 
   const token = sessao?.token;
   const master = sessao?.usuario.papel === 'master';
+  const abasUsuario: string[] = sessao?.usuario.abas ?? [...ABAS_PADRAO_PROFISSIONAL, ...(sessao?.usuario.pode_ver_financeiro ? ['financeiro'] : [])];
+  const temAba = (a: Aba) => master || abasUsuario.includes(a);
   const assinatura = pagamento
     ? { situacao: pagamento.situacao ?? '', bloqueada: Boolean(pagamento.bloqueada), bloqueio_manual: Boolean(pagamento.bloqueio_manual), vencimento: pagamento.vencimento ?? null, tolerancia_ate: pagamento.tolerancia_ate ?? null, teste_ate: pagamento.teste_ate ?? null, primeiro_mes_pago: pagamento.primeiro_mes_pago ?? '' }
     : sessao?.assinatura;
@@ -154,8 +168,8 @@ export default function Admin() {
     if (!token) return;
     const [profs, servs, prods, hors, emp] = await Promise.all([
       api<Profissional[]>(`/api/admin/${slug}/profissionais`, {}, token),
-      api<Servico[]>(`/api/admin/${slug}/servicos`, {}, token),
-      api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token),
+      temAba('servicos') ? api<Servico[]>(`/api/admin/${slug}/servicos`, {}, token).catch(() => [] as Servico[]) : Promise.resolve([] as Servico[]),
+      master ? api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token).catch(() => [] as Produto[]) : Promise.resolve([] as Produto[]),
       api<Horario[]>(`/api/admin/${slug}/horarios`, {}, token),
       api<Empresa & { pix_qr_code_url: string | null; pix_copia_cola: string | null }>(`/api/admin/${slug}/empresa`, {}, token),
     ]);
@@ -178,15 +192,16 @@ export default function Admin() {
   const carregarExtras = useCallback(async () => {
     if (!token) return;
     setNotificacoes(await api<Notificacao[]>(`/api/admin/${slug}/notificacoes`, {}, token));
-    if (sessao?.usuario.papel === 'master') {
-      const [info, usoMes, pag] = await Promise.all([
+    if (temAba('whatsapp')) {
+      const [info, usoMes] = await Promise.all([
         api<WhatsappInfo>(`/api/admin/${slug}/whatsapp`, {}, token),
         api<UsoWhatsapp>(`/api/admin/${slug}/whatsapp/uso`, {}, token),
-        api<PagamentoInfo>(`/api/admin/${slug}/pagamento`, {}, token),
       ]);
       setWhatsappInfo(info);
       setUso(usoMes);
-      setPagamento(pag);
+    }
+    if (sessao?.usuario.papel === 'master') {
+      setPagamento(await api<PagamentoInfo>(`/api/admin/${slug}/pagamento`, {}, token));
     }
   }, [slug, token, sessao?.usuario.papel]);
 
@@ -222,8 +237,8 @@ export default function Admin() {
   }, [aba, sessao, siteCarregado, slug, token]);
 
   useEffect(() => {
-    if (bloqueada && !['pagamento', 'perfil', 'suporte'].includes(aba)) setAba('pagamento');
-  }, [bloqueada, aba]);
+    if (bloqueada && !['pagamento', 'perfil', 'suporte'].includes(aba)) setAba(master ? 'pagamento' : 'perfil');
+  }, [bloqueada, aba, master]);
 
   useEffect(() => {
     if (!token) return;
@@ -372,10 +387,14 @@ export default function Admin() {
   }
 
   const abasVisiveis = (bloqueada
-    ? (['pagamento', 'perfil', 'suporte'] as Aba[])
+    ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
       ? (['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
-      : (['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'perfil', 'suporte'] as Aba[]));
+      : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
+  useEffect(() => {
+    if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessao, bloqueada, aba]);
   const ICONES_ABA: Record<Aba, React.ReactNode> = {
     agenda: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>),
     profissionais: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>),
@@ -516,10 +535,10 @@ export default function Admin() {
                 )}
               </div>
               <div className="acoes">
-                {a.status !== 'cancelado' && (
+                {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !a.pago }) }, token); }, a.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.')}>{a.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
                 )}
-                {a.status === 'agendado' && (
+                {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status === 'agendado' && (
                   <>
                     <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); }, 'Agendamento concluído.')}>Concluir</button>
                     <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); }, 'Agendamento cancelado.')}>Cancelar</button>
@@ -614,13 +633,19 @@ export default function Admin() {
                     {usuarioProf ? (
                       <>
                         <p>Usuário: <strong>{usuarioProf.nome_usuario}</strong> ({usuarioProf.email})</p>
+                        <p className="muted">Abas que {profSelecionado.nome} pode ver:</p>
+                        {ABAS_PROFISSIONAL.map((a) => {
+                          const abasAtuais = usuarioProf.abas_permitidas ?? [...ABAS_PADRAO_PROFISSIONAL, ...(usuarioProf.pode_ver_financeiro ? ['financeiro'] : [])];
+                          return (
+                            <label className="check-linha" key={a.chave}>
+                              <input type="checkbox" checked={abasAtuais.includes(a.chave)} onChange={(e) => { const novas = e.target.checked ? [...abasAtuais, a.chave] : abasAtuais.filter((x) => x !== a.chave); void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/permissoes`, { method: 'PUT', body: JSON.stringify({ pode_ver_outros_profissionais: usuarioProf.pode_ver_outros_profissionais, abas_permitidas: novas }) }, token); }, 'Permissão atualizada.'); }} />
+                              {a.rotulo}
+                            </label>
+                          );
+                        })}
                         <label className="check-linha">
-                          <input type="checkbox" checked={usuarioProf.pode_ver_outros_profissionais} onChange={(e) => void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/permissoes`, { method: 'PUT', body: JSON.stringify({ pode_ver_outros_profissionais: e.target.checked, pode_ver_financeiro: usuarioProf.pode_ver_financeiro }) }, token); }, 'Permissão atualizada.')} />
-                          Pode ver outros profissionais
-                        </label>
-                        <label className="check-linha">
-                          <input type="checkbox" checked={usuarioProf.pode_ver_financeiro} onChange={(e) => void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/permissoes`, { method: 'PUT', body: JSON.stringify({ pode_ver_outros_profissionais: usuarioProf.pode_ver_outros_profissionais, pode_ver_financeiro: e.target.checked }) }, token); }, 'Permissão atualizada.')} />
-                          Pode ver o financeiro
+                          <input type="checkbox" checked={usuarioProf.pode_ver_outros_profissionais} onChange={(e) => { const abasAtuais = usuarioProf.abas_permitidas ?? [...ABAS_PADRAO_PROFISSIONAL, ...(usuarioProf.pode_ver_financeiro ? ['financeiro'] : [])]; void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}/permissoes`, { method: 'PUT', body: JSON.stringify({ pode_ver_outros_profissionais: e.target.checked, abas_permitidas: abasAtuais }) }, token); }, 'Permissão atualizada.'); }} />
+                          Pode ver outros profissionais (agenda e financeiro de todos)
                         </label>
                         <div style={{ marginTop: 12 }}>
                           <button className="btn btn-secundario" onClick={() => { setNovaSenhaProf(''); setConfirmarSenhaProf(''); setModalTrocarSenha(true); }}>Trocar senha</button>
@@ -629,7 +654,7 @@ export default function Admin() {
                     ) : (
                       <>
                         <p className="muted">{profSelecionado.nome} ainda não tem login de acesso ao sistema.</p>
-                        <button className="btn" onClick={() => { setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); setModalCriarLogin(true); }}>Criar login de acesso</button>
+                        <button className="btn" onClick={() => { setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false, abas_permitidas: [...ABAS_PADRAO_PROFISSIONAL] }); setModalCriarLogin(true); }}>Criar login de acesso</button>
                       </>
                     )}
                   </div>
@@ -644,7 +669,7 @@ export default function Admin() {
               {noLimite ? (
                 <p>Seu plano permite 1 profissional, e você já tem {profissionais[0]?.nome} cadastrada. Pra adicionar mais profissionais, mude pro plano Completo na aba Pagamento.</p>
               ) : (
-                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, descricao: formProf.descricao || null, foto_url: formProf.foto_url || null, login: cadastroComLogin ? formUsuario : null }) }, token); setFormProf({ nome: '', especialidade: '', descricao: '', foto_url: '' }); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
+                <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, descricao: formProf.descricao || null, foto_url: formProf.foto_url || null, login: cadastroComLogin ? formUsuario : null }) }, token); setFormProf({ nome: '', especialidade: '', descricao: '', foto_url: '' }); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false, abas_permitidas: [...ABAS_PADRAO_PROFISSIONAL] }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
                   <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
                   <label>Especialidade</label><input value={formProf.especialidade} onChange={(e) => setFormProf({ ...formProf, especialidade: e.target.value })} />
                   <label>Descrição (opcional, aparece no site do salão)</label><textarea value={formProf.descricao} onChange={(e) => setFormProf({ ...formProf, descricao: e.target.value })} placeholder="Ex.: 10 anos de experiência com coloração e cortes modernos." rows={3} />
@@ -658,8 +683,11 @@ export default function Admin() {
                       <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
                       <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
                       <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
-                      <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label>
-                      <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
+                      <p className="muted">Abas que ela pode ver:</p>
+                      {ABAS_PROFISSIONAL.map((a) => (
+                        <label className="check-linha" key={a.chave}><input type="checkbox" checked={formUsuario.abas_permitidas.includes(a.chave)} onChange={(e) => setFormUsuario({ ...formUsuario, abas_permitidas: e.target.checked ? [...formUsuario.abas_permitidas, a.chave] : formUsuario.abas_permitidas.filter((x) => x !== a.chave) })} /> {a.rotulo}</label>
+                      ))}
+                      <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais (agenda e financeiro de todos)</label>
                     </>
                   )}
                   <div style={{ marginTop: 12 }}><button className="btn" type="submit">Cadastrar profissional</button></div>
@@ -672,8 +700,11 @@ export default function Admin() {
       })()}
 
       {aba === 'servicos' && (() => {
-        const servicosFiltrados = filtroProfissionalServico
-          ? servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === filtroProfissionalServico))
+        const filtroEfetivoServico = (!master && !sessao.usuario.pode_ver_outros_profissionais)
+          ? (sessao.usuario.profissional_id ?? '__sem_vinculo__')
+          : filtroProfissionalServico;
+        const servicosFiltrados = filtroEfetivoServico
+          ? servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === filtroEfetivoServico))
           : servicos;
         const camposServico = (
           <>
@@ -816,7 +847,7 @@ export default function Admin() {
                   <strong>{s.nome}</strong>
                   {s.ativo === false && <div className="muted">inativo</div>}
                   {(s.profissional_servicos ?? [])
-                    .filter((v) => !filtroProfissionalServico || v.profissional_id === filtroProfissionalServico)
+                    .filter((v) => !filtroEfetivoServico || v.profissional_id === filtroEfetivoServico)
                     .map((v) => {
                       const prof = profissionais.find((p) => p.id === v.profissional_id);
                       if (!prof) return null;
@@ -1019,7 +1050,7 @@ export default function Admin() {
               <input
                 type="checkbox"
                 style={{ width: 'auto' }}
-                disabled={!whatsappInfo?.lembretes_permitidos}
+                disabled={!master || !whatsappInfo?.lembretes_permitidos}
                 checked={Boolean(whatsappInfo?.lembrete_1_dia_ativo)}
                 onChange={(e) =>
                   acao(async () => {
@@ -1035,7 +1066,7 @@ export default function Admin() {
               <input
                 type="checkbox"
                 style={{ width: 'auto' }}
-                disabled={!whatsappInfo?.lembretes_permitidos}
+                disabled={!master || !whatsappInfo?.lembretes_permitidos}
                 checked={Boolean(whatsappInfo?.lembrete_manha_ativo)}
                 onChange={(e) =>
                   acao(async () => {
@@ -1179,6 +1210,7 @@ export default function Admin() {
 
       {aba === 'perfil' && (
         <div className="card">
+          {master && (<>
           <h2>Perfil da empresa</h2>
           <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
@@ -1200,7 +1232,8 @@ export default function Admin() {
             <p className="muted">Depois de enviar as imagens, clique em Salvar perfil.</p>
             <button className="btn" type="submit" disabled={!master}>{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar perfil'}</button>
           </form>
-          <h2 style={{ marginTop: 32 }}>Minha conta</h2>
+          </>)}
+          <h2 style={{ marginTop: master ? 32 : 0 }}>Minha conta</h2>
           <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong>{sessao.usuario.email ? ` · E-mail: ${sessao.usuario.email}` : ''}</p>
           <button className="btn" type="button" onClick={() => setModalSenha(true)}>Redefinir senha</button>
         </div>
@@ -1238,8 +1271,11 @@ export default function Admin() {
               <label>Nome de usuário</label><input value={formUsuario.nome_usuario} onChange={(e) => setFormUsuario({ ...formUsuario, nome_usuario: e.target.value })} required />
               <label>E-mail</label><input type="email" value={formUsuario.email} onChange={(e) => setFormUsuario({ ...formUsuario, email: e.target.value })} required />
               <label>Senha inicial</label><CampoSenha value={formUsuario.senha} onChange={(v) => setFormUsuario({ ...formUsuario, senha: v })} required autoComplete="new-password" />
-              <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais</label>
-              <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_financeiro} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_financeiro: e.target.checked })} /> Pode ver o financeiro</label>
+              <p className="muted">Abas que ela pode ver:</p>
+              {ABAS_PROFISSIONAL.map((a) => (
+                <label className="check-linha" key={a.chave}><input type="checkbox" checked={formUsuario.abas_permitidas.includes(a.chave)} onChange={(e) => setFormUsuario({ ...formUsuario, abas_permitidas: e.target.checked ? [...formUsuario.abas_permitidas, a.chave] : formUsuario.abas_permitidas.filter((x) => x !== a.chave) })} /> {a.rotulo}</label>
+              ))}
+              <label className="check-linha"><input type="checkbox" checked={formUsuario.pode_ver_outros_profissionais} onChange={(e) => setFormUsuario({ ...formUsuario, pode_ver_outros_profissionais: e.target.checked })} /> Pode ver outros profissionais (agenda e financeiro de todos)</label>
               <div className="acoes" style={{ marginTop: 14 }}>
                 <button className="btn" type="submit">Criar login</button>
                 <button className="btn btn-secundario" type="button" onClick={() => setModalCriarLogin(false)}>Cancelar</button>
@@ -1263,7 +1299,23 @@ export default function Admin() {
         }}
       />
 
-      {aba === 'site' && (
+      {aba === 'site' && !master && (
+        <div className="card">
+          <h2>Site do salão</h2>
+          {!siteCarregado ? (
+            <p className="muted">Carregando…</p>
+          ) : !siteAtivo ? (
+            <p className="muted">Este salão ainda não tem site ativo.</p>
+          ) : (
+            <>
+              <p>Endereço do site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver o site</a></p>
+              <p className="muted">Modelo atual: {formSite.tema === 'c' ? 'Minimalista' : formSite.tema === 'd' ? 'Preto moderno' : 'Elegante'}. A edição do site é feita pelo responsável do salão.</p>
+            </>
+          )}
+        </div>
+      )}
+
+      {aba === 'site' && master && (
         <div className="card">
           <h2>Site do salão</h2>
           {!siteCarregado ? (
