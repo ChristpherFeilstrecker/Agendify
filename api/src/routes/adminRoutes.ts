@@ -292,8 +292,13 @@ async function criarUsuarioProfissional(
     .select(selectCols)
     .single();
   if (error && ['42703', 'PGRST204'].includes((error as { code?: string }).code ?? '')) {
-    // Scripts 17/26 ainda não rodados: cria sem vínculo/abas.
-    ({ data, error } = await db().from('usuarios_admin').insert(base).select(selectCols).single());
+    // Script 26 ainda não rodado: cria com o vínculo, sem as abas.
+    const semAbas: Record<string, unknown> = { ...base, ...(profissionalId ? { profissional_id: profissionalId } : {}) };
+    ({ data, error } = await db().from('usuarios_admin').insert(semAbas as never).select(selectCols).single());
+    if (error && ['42703', 'PGRST204'].includes((error as { code?: string }).code ?? '')) {
+      // Script 17 também não rodado: cria sem o vínculo.
+      ({ data, error } = await db().from('usuarios_admin').insert(base).select(selectCols).single());
+    }
   }
   if (error) throw error;
   return { ...data, abas_permitidas: abas };
