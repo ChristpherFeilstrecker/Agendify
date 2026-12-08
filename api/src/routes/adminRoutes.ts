@@ -33,7 +33,7 @@ router.post(
       .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro, profissional_id, abas_permitidas')
       .eq('empresa_id', empresa.id)
       .or(filtroLogin);
-    if (consulta.error && (consulta.error as { code?: string }).code === '42703') {
+    if (consulta.error && ['42703', 'PGRST204'].includes((consulta.error as { code?: string }).code ?? '')) {
       // Script 26 ainda não rodado: usa as abas padrão.
       consulta = await db()
         .from('usuarios_admin')
@@ -284,7 +284,7 @@ async function criarUsuarioProfissional(
     .insert(payload as never)
     .select(selectCols)
     .single();
-  if (error && (error as { code?: string }).code === '42703') {
+  if (error && ['42703', 'PGRST204'].includes((error as { code?: string }).code ?? '')) {
     // Scripts 17/26 ainda não rodados: cria sem vínculo/abas.
     ({ data, error } = await db().from('usuarios_admin').insert(base).select(selectCols).single());
   }
@@ -394,7 +394,7 @@ router.put(
       .eq('papel', 'profissional')
       .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em')
       .maybeSingle();
-    if (error && (error as { code?: string }).code === '42703') {
+    if (error && ['42703', 'PGRST204'].includes((error as { code?: string }).code ?? '')) {
       // Script 26 ainda não rodado: salva só as permissões antigas.
       const { abas_permitidas: _a, ...semAbas } = atualizacao;
       ({ data, error } = await db()
