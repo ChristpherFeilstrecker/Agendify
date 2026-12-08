@@ -59,7 +59,9 @@ export async function registrarMensagemCliente(empresaId: string, telefoneClient
       },
       { onConflict: 'empresa_id,telefone_cliente' },
     );
-  if (error) throw error;
+  // Registrar a janela é importante, mas nunca pode derrubar o
+  // processamento da mensagem (resposta automática, cliques em botões).
+  if (error) console.error('[whatsapp] falha ao registrar conversa', error);
 }
 
 /** A janela de 24h desse cliente está aberta agora? */

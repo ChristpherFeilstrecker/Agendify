@@ -122,7 +122,14 @@ export async function ofertarVagaLiberada(
         },
         agendado_para: new Date().toISOString(),
       });
-      if (mError) throw mError;
+      if (mError) {
+        // Sem mensagem, a oferta não vale: volta para a fila.
+        await db()
+          .from('lista_espera')
+          .update({ status: 'aguardando', oferta_inicio: null, oferta_fim: null, oferta_expira_em: null, atualizado_em: new Date().toISOString() })
+          .eq('id', entrada.id);
+        throw mError;
+      }
       await processarFilaEmpresa(empresa.id).catch(() => undefined);
       return;
     }
