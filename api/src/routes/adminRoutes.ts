@@ -3,11 +3,12 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { z } from 'zod';
 import { buscarEmpresaPorSlug, db, siteAdicionalAtivo, siteInfo } from '../services/empresaService';
-import { ABAS_PADRAO_PROFISSIONAL, ABAS_PROFISSIONAL, assinarToken, authAdmin, requireAba, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
+import { ABAS_PADRAO_PROFISSIONAL, ABAS_PROFISSIONAL, assinarToken, authAdmin, requireAba, requireAlgumaAba, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
-import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp } from '../utils/phoneDates';
-import { buscarConexao, custoWhatsappPeriodo, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
+import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp, somenteDigitos, telefoneValido } from '../utils/phoneDates';
+import { buscarConexao, custoWhatsappPeriodo, enfileirarMensagensAgendamento, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
+import { garantirSemColisao } from '../services/disponibilidadeService';
 import { planoDe } from '../config/planos';
 import { buscarConfigPlataforma, competenciaDe, limiteAbsorcaoWhatsappTeste, listarMesesAssinatura } from '../services/pagamentoService';
 import { situacaoAssinatura } from '../services/assinaturaService';
@@ -521,7 +522,7 @@ async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servi
 
 router.get(
   '/:slug/servicos',
-  requireAba('servicos'),
+  requireAlgumaAba('servicos', 'agenda'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db()
@@ -727,6 +728,84 @@ router.get(
     const { data: rows, error } = await query;
     if (error) throw error;
     res.json(rows ?? []);
+  }),
+);
+
+/* Agendamento manual: o salão cadastra direto na agenda (cliente que marcou pelo WhatsApp/telefone). */
+router.post(
+  '/:slug/agenda',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        cliente_nome: z.string().trim().min(1),
+        cliente_telefone: z.string().min(1),
+        profissional_id: z.string().uuid(),
+        servico_id: z.string().uuid(),
+        data_hora_inicio: z.string().min(1),
+        enviar_confirmacao: z.boolean().optional(),
+      })
+      .parse(req.body);
+    const inicio = new Date(body.data_hora_inicio);
+    if (Number.isNaN(inicio.getTime())) throw badRequest('data_hora_inicio inválida');
+    const digitos = somenteDigitos(body.cliente_telefone);
+    if (!telefoneValido(digitos)) throw badRequest('Informe um telefone válido com DDD');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const admin = (req as never as { admin: { papel: string; profissional_id?: string | null } }).admin;
+    if (admin.papel !== 'master' && admin.profissional_id !== body.profissional_id) {
+      throw forbidden('Você só pode agendar para você');
+    }
+    const supabase = db();
+    const [{ data: profissional }, { data: servico }, { data: vinculo }, { data: clienteExistente }] = await Promise.all([
+      supabase.from('profissionais').select('id, nome').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id, nome, preco, duracao_minutos').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('profissional_servicos').select('profissional_id, preco, duracao_minutos').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
+      supabase.from('clientes').select('id, nome, telefone').eq('empresa_id', empresa.id).eq('telefone', digitos).maybeSingle(),
+    ]);
+    if (!profissional) throw notFound('Profissional não encontrado');
+    if (!servico) throw notFound('Serviço não encontrado');
+    if (!vinculo) throw badRequest('Este profissional não realiza este serviço');
+    // Telefone é a chave do cliente: se já existe, reaproveita o cadastro.
+    let cliente = clienteExistente;
+    if (!cliente) {
+      const { data: novo, error: erroCliente } = await supabase
+        .from('clientes')
+        .insert({ empresa_id: empresa.id, nome: body.cliente_nome, telefone: digitos })
+        .select('id, nome, telefone')
+        .single();
+      if (erroCliente) throw erroCliente;
+      cliente = novo;
+    }
+    const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
+    const fim = adicionarMinutos(inicio, duracao);
+    await garantirSemColisao(body.profissional_id, inicio, fim, empresa.id);
+    const { data: criado, error } = await supabase
+      .from('agendamentos')
+      .insert({
+        empresa_id: empresa.id,
+        cliente_id: cliente.id,
+        profissional_id: body.profissional_id,
+        servico_id: body.servico_id,
+        data_hora_inicio: inicio.toISOString(),
+        data_hora_fim: fim.toISOString(),
+        status: 'agendado',
+        preco_cobrado: vinculo.preco ?? servico.preco,
+      })
+      .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
+      .single();
+    if (error) throw error;
+    if (body.enviar_confirmacao !== false) {
+      await enfileirarMensagensAgendamento(empresa, {
+        agendamentoId: criado.id,
+        clienteId: cliente.id,
+        clienteNome: cliente.nome,
+        clienteTelefone: cliente.telefone,
+        servicoNome: servico.nome,
+        profissionalNome: profissional.nome,
+        inicioISO: inicio.toISOString(),
+      });
+    }
+    res.status(201).json(criado);
   }),
 );
 

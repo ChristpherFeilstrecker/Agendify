@@ -89,3 +89,14 @@ export function requireAba(aba: string) {
     return next(forbidden('Sem permissão para esta aba'));
   };
 }
+
+/** Igual ao requireAba, mas aceita qualquer uma das abas (ex.: serviços são lidos também pela Agenda). */
+export function requireAlgumaAba(...abas: string[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const a = req.admin;
+    if (!a) return next(unauthorized());
+    if (a.papel === 'master') return next();
+    if (abas.some((aba) => (a.abas ?? []).includes(aba))) return next();
+    return next(forbidden('Sem permissão para esta aba'));
+  };
+}

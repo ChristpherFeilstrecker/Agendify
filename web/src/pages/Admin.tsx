@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
+import { api, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 
 function formatarMesAno(anoMes: string): string {
   const [ano, mes] = anoMes.split('-');
@@ -109,6 +109,10 @@ export default function Admin() {
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
+  const [mostrarNovoAgendamento, setMostrarNovoAgendamento] = useState(false);
+  const [formNovoAgendamento, setFormNovoAgendamento] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO(), horario: '', enviar_confirmacao: true });
+  const [horariosLivres, setHorariosLivres] = useState<{ inicio: string; fim: string }[]>([]);
+  const [carregandoHorarios, setCarregandoHorarios] = useState(false);
   const [siteAtivo, setSiteAtivo] = useState(false);
   const [siteBloqueado, setSiteBloqueado] = useState(false);
   const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd', depoimentos: [] as { nome: string; texto: string; foto_url?: string }[], avaliacao: '',
@@ -168,7 +172,7 @@ export default function Admin() {
     if (!token) return;
     const [profs, servs, prods, hors, emp] = await Promise.all([
       api<Profissional[]>(`/api/admin/${slug}/profissionais`, {}, token),
-      temAba('servicos') ? api<Servico[]>(`/api/admin/${slug}/servicos`, {}, token).catch(() => [] as Servico[]) : Promise.resolve([] as Servico[]),
+      temAba('servicos') || temAba('agenda') ? api<Servico[]>(`/api/admin/${slug}/servicos`, {}, token).catch(() => [] as Servico[]) : Promise.resolve([] as Servico[]),
       master ? api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token).catch(() => [] as Produto[]) : Promise.resolve([] as Produto[]),
       api<Horario[]>(`/api/admin/${slug}/horarios`, {}, token),
       api<Empresa & { pix_qr_code_url: string | null; pix_copia_cola: string | null }>(`/api/admin/${slug}/empresa`, {}, token),
@@ -246,6 +250,41 @@ export default function Admin() {
     carregarAgenda().catch((e: Error) => setErro(e.message));
     carregarExtras().catch((e: Error) => setErro(e.message));
   }, [token, carregarBase, carregarAgenda, carregarExtras]);
+
+  /* Horários livres do agendamento manual (mesma disponibilidade do link público). */
+  useEffect(() => {
+    const { profissional_id, servico_id, data } = formNovoAgendamento;
+    if (!mostrarNovoAgendamento || !profissional_id || !servico_id || !data) { setHorariosLivres([]); return; }
+    setCarregandoHorarios(true);
+    api<{ horarios: { inicio: string; fim: string }[] }>(`/api/${slug}/disponibilidade?profissional_id=${profissional_id}&servico_id=${servico_id}&data=${data}`)
+      .then((r) => setHorariosLivres(r.horarios))
+      .catch(() => setHorariosLivres([]))
+      .finally(() => setCarregandoHorarios(false));
+  }, [mostrarNovoAgendamento, formNovoAgendamento.profissional_id, formNovoAgendamento.servico_id, formNovoAgendamento.data, slug]);
+
+  function abrirNovoAgendamento() {
+    const profissionalPadrao = master ? (profissionais.length === 1 ? profissionais[0].id : '') : (sessao?.usuario.profissional_id ?? '');
+    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true });
+    setMostrarNovoAgendamento(true);
+  }
+
+  async function salvarNovoAgendamento() {
+    await acao(async () => {
+      await api(`/api/admin/${slug}/agenda`, {
+        method: 'POST',
+        body: JSON.stringify({
+          cliente_nome: formNovoAgendamento.nome,
+          cliente_telefone: formNovoAgendamento.telefone,
+          profissional_id: formNovoAgendamento.profissional_id,
+          servico_id: formNovoAgendamento.servico_id,
+          data_hora_inicio: formNovoAgendamento.horario,
+          enviar_confirmacao: formNovoAgendamento.enviar_confirmacao,
+        }),
+      }, token);
+      setDataAgenda(formNovoAgendamento.data);
+      setMostrarNovoAgendamento(false);
+    }, 'Agendamento criado.');
+  }
 
   async function recarregarComponentesSite() {
     const r = await api<{ promocoes?: typeof promocoesSite; combos?: typeof combosSite; destaques?: typeof destaquesSite }>(`/api/admin/${slug}/site`, {}, token);
@@ -519,6 +558,9 @@ export default function Admin() {
               </div>
             )}
           </div>
+          <div className="acoes" style={{ margin: '12px 0' }}>
+            <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
+          </div>
           {agenda.filter((a) => !filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
           {agenda.filter((a) => !filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda).map((a) => (
             <div className="linha" key={a.id}>
@@ -547,6 +589,52 @@ export default function Admin() {
               </div>
             </div>
           ))}
+          {mostrarNovoAgendamento && (
+            <div className="modal-fundo">
+              <div className="modal">
+                <h2>Novo agendamento</h2>
+                <p className="muted">Para cliente que marcou pelo WhatsApp ou telefone.</p>
+                <label>Nome do cliente</label>
+                <input value={formNovoAgendamento.nome} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, nome: e.target.value })} placeholder="Nome" />
+                <label>WhatsApp do cliente</label>
+                <input value={formNovoAgendamento.telefone} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, telefone: mascaraTelefone(e.target.value) })} placeholder="(51) 99999-9999" inputMode="tel" />
+                {master && profissionais.length > 1 && (
+                  <>
+                    <label>Profissional</label>
+                    <select value={formNovoAgendamento.profissional_id} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, profissional_id: e.target.value, servico_id: '', horario: '' })}>
+                      <option value="">Selecione</option>
+                      {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                    </select>
+                  </>
+                )}
+                <label>Serviço</label>
+                <select value={formNovoAgendamento.servico_id} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, servico_id: e.target.value, horario: '' })} disabled={!formNovoAgendamento.profissional_id}>
+                  <option value="">Selecione</option>
+                  {servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === formNovoAgendamento.profissional_id)).map((s) => {
+                    const vinculo = (s.profissional_servicos ?? []).find((v) => v.profissional_id === formNovoAgendamento.profissional_id);
+                    return <option key={s.id} value={s.id}>{s.nome} · {formatarPreco(vinculo?.preco ?? s.preco)}</option>;
+                  })}
+                </select>
+                <label>Dia</label>
+                <input type="date" value={formNovoAgendamento.data} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, data: e.target.value, horario: '' })} />
+                <label>Horário</label>
+                {carregandoHorarios ? <p className="muted">Buscando horários livres…</p> : (
+                  <select value={formNovoAgendamento.horario} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, horario: e.target.value })} disabled={!formNovoAgendamento.servico_id}>
+                    <option value="">{formNovoAgendamento.servico_id ? (horariosLivres.length ? 'Selecione' : 'Nenhum horário livre neste dia') : 'Escolha o serviço primeiro'}</option>
+                    {horariosLivres.map((h) => <option key={h.inicio} value={h.inicio}>{new Date(h.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</option>)}
+                  </select>
+                )}
+                <label className="checkbox-linha">
+                  <input type="checkbox" checked={formNovoAgendamento.enviar_confirmacao} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, enviar_confirmacao: e.target.checked })} />
+                  Enviar confirmação no WhatsApp do cliente
+                </label>
+                <div className="acoes" style={{ marginTop: 16 }}>
+                  <button className="btn" disabled={!formNovoAgendamento.nome.trim() || !formNovoAgendamento.telefone || !formNovoAgendamento.horario} onClick={salvarNovoAgendamento}>Agendar</button>
+                  <button className="btn btn-secundario" onClick={() => setMostrarNovoAgendamento(false)}>Voltar</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
