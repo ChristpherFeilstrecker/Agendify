@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { db } from './empresaService';
+import { env } from '../config/env';
 import { badRequest } from '../utils/errors';
 import { normalizarWhatsapp } from '../utils/phoneDates';
 import { primeiroMesPagoCalculado } from './assinaturaService';
@@ -85,6 +86,31 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
       .from('sites_empresa')
       .upsert({ empresa_id: empresa.id, tema: dados.tema_site ?? 'a', atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' });
     if (erroTema && erroTema.code !== '42703' && erroTema.code !== 'PGRST204') throw erroTema;
+  }
+  // Boas-vindas no WhatsApp da empresa (além do e-mail): confirma o cadastro
+  // e manda os links de acesso pelo número da plataforma. Best-effort: se a
+  // fila da plataforma ainda não existir (script 27), o cadastro segue normal.
+  try {
+    const telefone = (empresa.whatsapp_telefone ?? '').replace(/\D/g, '');
+    if (telefone) {
+      await db().from('plataforma_mensagens').insert({
+        empresa_id: empresa.id,
+        tipo: 'boas_vindas',
+        competencia: 'cadastro',
+        telefone_destino: telefone,
+        template_nome: 'boas_vindas_plinweb',
+        parametros: {
+          valores: [
+            empresa.nome_exibicao,
+            master.nome_usuario,
+            `${env.publicWebUrl}/admin/${slug}`,
+            `${env.publicWebUrl}/${slug}`,
+          ],
+        },
+      });
+    }
+  } catch (err) {
+    console.error('[cadastro] falha ao enfileirar boas-vindas WhatsApp', slug, err);
   }
   return { empresa, master, slug };
 }

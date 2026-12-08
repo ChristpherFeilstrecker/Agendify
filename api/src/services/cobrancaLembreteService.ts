@@ -116,17 +116,18 @@ export async function processarFilaPlataforma(): Promise<{ enviadas: number; fal
       // Se a empresa pagou ou enviou comprovante depois do enfileiramento,
       // o aviso não sai mais.
       const { data: empresaRow } = await db().from('empresas').select('*').eq('id', msg.empresa_id).maybeSingle();
-      if (empresaRow) {
+      if (empresaRow && msg.tipo !== 'boas_vindas') {
         const assinatura = await situacaoAssinatura(empresaRow as Empresa);
         if (assinatura.situacao !== 'pendente') {
           await db().from('plataforma_mensagens').update({ status: 'cancelada' }).eq('id', msg.id);
           continue;
         }
       }
-      const parametros = (msg.parametros ?? {}) as Record<string, string>;
-      const valores = [parametros.empresa, parametros.valor, parametros.link]
-        .filter((v): v is string => Boolean(v))
-        .map((text) => ({ type: 'text', text }));
+      const parametros = (msg.parametros ?? {}) as Record<string, unknown>;
+      const lista = Array.isArray(parametros.valores)
+        ? (parametros.valores as string[])
+        : [parametros.empresa, parametros.valor, parametros.link].filter((v): v is string => Boolean(v));
+      const valores = lista.map((text) => ({ type: 'text', text }));
       const resp = await fetch(`https://graph.facebook.com/${env.whatsappGraphVersion}/${phoneNumberId}/messages`, {
         method: 'POST',
         headers: {
