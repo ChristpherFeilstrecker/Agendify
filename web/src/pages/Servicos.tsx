@@ -90,6 +90,7 @@ export default function Servicos() {
         <div className="grid">
           {profissionais.map((p) => (
             <button key={p.id} className={`opcao ${profissional?.id === p.id ? 'selecionada' : ''}`} onClick={() => escolherProfissional(p)}>
+              {p.foto_url && <img className="prof-foto" src={p.foto_url} alt={p.nome} loading="lazy" />}
               <strong>{p.nome}</strong>
               {p.especialidade && <div className="muted">{p.especialidade}</div>}
             </button>

@@ -1288,20 +1288,26 @@ router.put(
       throw forbidden('O site é um adicional de R$ 9,90/mês. Fale com o suporte para ativar.');
     }
     const body = siteSchema.parse(req.body);
-    let { data, error } = await db()
+    // Se alguma coluna nova ainda não existir no banco (script pendente),
+    // remove só a coluna citada no erro e tenta de novo — sem descartar as demais.
+    const dados: Record<string, unknown> = { ...body };
+    let resultado = await db()
       .from('sites_empresa')
-      .upsert({ empresa_id: empresa.id, ...body, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
+      .upsert({ empresa_id: empresa.id, ...dados, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
       .select('*')
       .single();
-    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
-      // script 19 ainda não rodado: salva sem tema/depoimentos/avaliação
-      const { tema: _t, depoimentos: _d, avaliacao: _a, horarios_funcionamento: _h, facebook: _f, tiktok: _tk, youtube: _y, sobre_titulo: _st, foto_fachada_url: _ff, email_contato: _ec, promocoes_ativo: _pa, combos_ativo: _ca, destaques_ativo: _da, ...resto } = body;
-      ({ data, error } = await db()
+    for (let tentativa = 0; tentativa < 8 && resultado.error && (resultado.error.code === '42703' || resultado.error.code === 'PGRST204'); tentativa++) {
+      const coluna = /'([^']+)' column|column "([^"]+)"/.exec(resultado.error.message ?? '');
+      const nome = coluna?.[1] ?? coluna?.[2];
+      if (!nome || !(nome in dados)) break;
+      delete dados[nome];
+      resultado = await db()
         .from('sites_empresa')
-        .upsert({ empresa_id: empresa.id, ...resto, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
+        .upsert({ empresa_id: empresa.id, ...dados, atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' })
         .select('*')
-        .single());
+        .single();
     }
+    const { data, error } = resultado;
     if (error) throw error;
     res.json(data);
   }),
