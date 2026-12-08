@@ -458,3 +458,13 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .tutoriais-figura { margin: 16px 0 4px; }
 .tutoriais-figura img { width: 100%; border-radius: 14px; border: 1px solid var(--borda); display: block; }
 .tutoriais-figura figcaption { color: #6b7280; font-size: 13px; text-align: center; margin-top: 6px; }
+.tutoriais-secao { display: flex; gap: 22px; align-items: flex-start; margin-top: 26px; }
+.tutoriais-secao.invertida { flex-direction: row-reverse; }
+.tutoriais-secao-texto { flex: 1 1 52%; min-width: 0; }
+.tutoriais-secao-texto h4 { margin: 2px 0 8px; font-size: 17px; }
+.tutoriais-secao-texto p { line-height: 1.6; margin: 0; }
+.tutoriais-secao .tutoriais-figura { flex: 1 1 48%; margin: 0; min-width: 0; }
+@media (max-width: 640px) {
+  .tutoriais-secao, .tutoriais-secao.invertida { flex-direction: column; }
+  .tutoriais-secao .tutoriais-figura { width: 100%; }
+}

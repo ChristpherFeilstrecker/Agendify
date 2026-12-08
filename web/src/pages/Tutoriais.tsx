@@ -5,140 +5,101 @@ import { api } from '../api';
 type Tutorial = { chave: string; titulo: string; descricao: string; video_url: string | null; ordem: number };
 
 /** Guias escritos de cada aba (complementam os vídeos). */
-const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string; imagem?: string; legenda?: string }> = {
+const GUIAS: Record<string, { intro: string; secoes: { titulo: string; texto: string; imagem?: string; legenda?: string }[]; dica?: string }> = {
   comecando: {
     intro: 'Bem-vindo ao PlinWeb! Você tem dois links: o de agendamento (para suas clientes) e o do painel (para você). O painel é onde você cadastra tudo; a cliente só usa o link de agendamento.',
-    passos: [
-      'Cadastre quem atende em Equipe: nome, foto, especialidade e os horários de trabalho de cada profissional.',
-      'Cadastre os serviços em Serviços, com preço e duração para cada profissional que faz aquele serviço.',
-      'Em Perfil, coloque o nome do salão, a logo, as cores e o WhatsApp da empresa. É isso que a cliente vê ao abrir seu link.',
-      'Compartilhe seu link de agendamento (pw.tec.br/seu-salao) no Instagram, no WhatsApp e onde mais quiser. A cliente entra só com nome e telefone, escolhe profissional, serviço e horário — sem baixar aplicativo e sem criar senha.',
-      'Quando a cliente agenda, ela recebe a confirmação no WhatsApp e o horário aparece na sua Agenda.',
+    secoes: [
+      { titulo: 'Cadastre sua equipe e seus serviços', texto: 'No painel, cadastre quem atende em Equipe (nome, foto, especialidade e horários de trabalho) e o que o salão oferece em Serviços, com preço e duração para cada profissional.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692082952-37d96bef.jpg', legenda: 'A aba Equipe, onde você cadastra as profissionais e os horários delas.' },
+      { titulo: 'Deixe o salão com a sua cara', texto: 'Em Perfil, coloque o nome do salão, a logo, as cores e o WhatsApp da empresa. É isso que a cliente vê ao abrir seu link.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692485471-9b32d737.jpg', legenda: 'O Perfil da empresa: nome, logo e cores do salão.' },
+      { titulo: 'Compartilhe seu link de agendamento', texto: 'Seu link é pw.tec.br/seu-salao. Coloque no Instagram, no WhatsApp e onde mais quiser. A cliente entra só com nome e telefone — sem baixar aplicativo e sem criar senha.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692430063-cfca1ebb.jpg', legenda: 'A tela que a cliente vê ao abrir seu link: só nome e telefone.' },
+      { titulo: 'A cliente agenda sozinha', texto: 'Ela escolhe a profissional, o serviço e o horário livre. Ao confirmar, recebe a confirmação no WhatsApp e o horário aparece na sua Agenda.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692431691-981538ae.jpg', legenda: 'A cliente escolhe profissional e serviço, com preço e duração.' },
     ],
     dica: 'Você tem 2 meses grátis para testar tudo com calma. Nesse período, só o uso de WhatsApp acima de R$ 5,00 no mês é cobrado.',
   },
   agenda: {
     intro: 'A Agenda mostra todos os agendamentos do dia, com serviço, cliente, telefone e valor. É aqui que você acompanha o movimento do salão.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692080827-9bf69c89.jpg',
-    legenda: 'A Agenda do dia, com os botões Marcar pago, Concluir e Cancelar.',
-    passos: [
-      'Use o campo Dia para ver qualquer data. Se tiver mais de uma profissional, filtre pelo nome dela.',
-      'Quando o atendimento terminar, toque em Concluir. Só serviços concluídos entram no Financeiro.',
-      'Se a cliente pagou por Pix, toque em Marcar pago quando o dinheiro cair na sua conta. Ela vê o "✓ Pago" no agendamento dela.',
-      'Se precisar desmarcar, toque em Cancelar: o horário volta a ficar livre para outra cliente.',
-      '"✓ Presença confirmada" significa que a cliente respondeu confirmando pelo WhatsApp.',
-      'Se aparecer "telefone incorreto", a pessoa daquele número avisou que não fez o agendamento — o horário já foi liberado.',
+    secoes: [
+      { titulo: 'Veja o dia todo de uma vez', texto: 'Use o campo Dia para ver qualquer data. Se tiver mais de uma profissional, filtre pelo nome dela para ver só os horários dela.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692477187-1764f041.jpg', legenda: 'A Agenda do dia, com todos os agendamentos e os botões de ação.' },
+      { titulo: 'Conclua o atendimento', texto: 'Quando o atendimento terminar, toque em Concluir. Só serviços concluídos entram no Financeiro — é assim que o lucro fica certo.' },
+      { titulo: 'Marque o pagamento', texto: 'Se a cliente pagou por Pix, toque em Marcar pago quando o dinheiro cair na sua conta. Ela vê o "✓ Pago" no agendamento dela.' },
+      { titulo: 'Cancele quando precisar', texto: 'Toque em Cancelar e o horário volta a ficar livre para outra cliente. "✓ Presença confirmada" significa que a cliente confirmou pelo WhatsApp. Se aparecer "telefone incorreto", aquela pessoa avisou que não fez o agendamento e o horário já foi liberado.' },
     ],
     dica: 'Profissional com login próprio vê só a própria agenda (a menos que você libere ver as outras em Equipe).',
   },
   equipe: {
     intro: 'Em Equipe você cadastra as profissionais do salão, os horários de cada uma e quem pode entrar no sistema.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692082952-37d96bef.jpg',
-    legenda: 'Horários de trabalho da profissional e o card Acesso ao sistema, onde você cria o login dela.',
-    passos: [
-      'Em Cadastrar profissional, preencha nome, especialidade, uma descrição curta e a foto. A foto e a descrição aparecem no site do salão.',
-      'Selecione a profissional e cadastre os Horários de trabalho dela (dia da semana, início e fim). Só os horários dentro dessa grade ficam disponíveis para agendar.',
-      'Para dar acesso ao sistema, abra Acesso ao sistema e toque em Criar login de acesso: defina usuário e senha inicial e marque as abas que ela pode ver.',
-      'As abas marcadas valem na hora. Pagamento e Equipe nunca aparecem para profissionais. Serviços, WhatsApp e Site são só leitura para elas.',
-      '"Pode ver outros profissionais" libera a agenda e o financeiro de todas; sem isso, ela só enxerga os próprios números.',
-      'Esqueceu a senha? Use Trocar senha. Saiu da empresa? Use Excluir login.',
+    secoes: [
+      { titulo: 'Cadastre a profissional', texto: 'Em Cadastrar profissional, preencha nome, especialidade, uma descrição curta e a foto. A foto e a descrição aparecem no site do salão, então capriche.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692479328-791cf004.jpg', legenda: 'O formulário de cadastro da profissional: nome, especialidade, descrição e foto.' },
+      { titulo: 'Cadastre os horários de trabalho', texto: 'Selecione a profissional e cadastre os horários dela (dia da semana, início e fim). Só os horários dentro dessa grade ficam disponíveis para a cliente agendar.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692082952-37d96bef.jpg', legenda: 'A grade de horários da profissional e o card de acesso ao sistema.' },
+      { titulo: 'Crie o login dela', texto: 'No card Acesso ao sistema, toque em Criar login de acesso: defina o usuário e a senha inicial e marque as abas que ela pode ver. Pagamento e Equipe nunca aparecem para profissionais; Serviços, WhatsApp e Site são só leitura.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692488649-cd248144.jpg', legenda: 'Ao criar o login, você marca exatamente quais abas ela pode ver.' },
+      { titulo: 'Controle o que ela enxerga', texto: '"Pode ver outros profissionais" libera a agenda e o financeiro de todas; sem isso, ela só enxerga os próprios números. Esqueceu a senha? Use Trocar senha. Saiu da empresa? Use Excluir login.' },
     ],
     dica: 'Nos planos Básico e Intermediário é 1 profissional; no Completo, quantas precisar.',
   },
   servicos: {
     intro: 'Em Serviços você cadastra o que o salão oferece. Cada serviço pode ter preço e duração diferentes para cada profissional.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692084879-6f3cf4e4.jpg',
-    legenda: 'A lista de serviços, com preço e duração de cada profissional.',
-    passos: [
-      'Em Cadastrar serviço, escreva o nome e uma descrição curta (ela aparece para a cliente).',
-      'Selecione quem faz esse serviço e informe o preço e a duração de cada profissional. O tempo bloqueado na agenda é exatamente essa duração.',
-      'Se o serviço gasta produto (tintura, por exemplo), marque Adicionar produto e informe o valor: esse custo é descontado no Financeiro para você saber o lucro real.',
-      'Na Consulta, você vê todos os serviços e pode Editar ou Excluir quando precisar.',
-      'Serviço que você não quer mais oferecer? Exclua ou deixe sem profissional vinculado: ele some das opções da cliente.',
+    secoes: [
+      { titulo: 'Cadastre o serviço', texto: 'Em Cadastrar serviço, escreva o nome e uma descrição curta — ela aparece para a cliente na hora de agendar.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692480712-e28502cf.jpg', legenda: 'O formulário do serviço: nome, descrição, profissionais e produto.' },
+      { titulo: 'Preço e duração por profissional', texto: 'Selecione quem faz esse serviço e informe o preço e a duração de cada profissional. O tempo bloqueado na agenda é exatamente essa duração: serviço de 45 minutos bloqueia 45 minutos.' },
+      { titulo: 'Desconte o custo do produto', texto: 'Se o serviço gasta produto (tintura, por exemplo), marque Adicionar produto e informe o valor. Esse custo é descontado no Financeiro, para você saber o lucro real de cada serviço.' },
+      { titulo: 'Confira a lista', texto: 'Na Consulta você vê todos os serviços com preço e duração, e pode Editar ou Excluir quando precisar. Serviço sem profissional vinculado some das opções da cliente.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692084879-6f3cf4e4.jpg', legenda: 'A lista de serviços do salão, com preço e duração por profissional.' },
     ],
     dica: 'Preço por profissional é ótimo quando uma profissional experiente cobra mais pelo mesmo serviço.',
   },
   financeiro: {
     intro: 'O Financeiro soma só os serviços concluídos e mostra quanto entrou, quanto custou e quanto sobrou. Disponível no plano Completo.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692086327-ea6c9629.jpg',
-    legenda: 'O Financeiro do período: receita, custos, comissão, WhatsApp e lucro.',
-    passos: [
-      'Escolha o período (De e Até) e toque em Consultar.',
-      'Receita é a soma dos serviços concluídos. Custo de produtos vem dos produtos cadastrados em cada serviço.',
-      'Comissão é o valor que você combinou com profissionais terceirizadas, registrado ao concluir o atendimento.',
-      'WhatsApp (Meta) é o custo das mensagens entregues no período, já descontado do lucro.',
-      'A tabela mostra o resultado dia a dia, para você enxergar os dias fortes e fracos do salão.',
-      'Profissional com acesso ao Financeiro vê somente os próprios números.',
+    secoes: [
+      { titulo: 'Escolha o período', texto: 'Informe De e Até e toque em Consultar. O resultado aparece na hora, com o detalhamento dia a dia.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692086327-ea6c9629.jpg', legenda: 'O Financeiro do período: receita, custos, comissão, WhatsApp e lucro.' },
+      { titulo: 'Entenda os números', texto: 'Receita é a soma dos serviços concluídos. Custo de produtos vem dos produtos cadastrados em cada serviço. Comissão é o valor combinado com profissionais terceirizadas. WhatsApp (Meta) é o custo das mensagens entregues no período, já descontado do lucro.' },
+      { titulo: 'Cada uma vê só os próprios números', texto: 'Profissional com acesso ao Financeiro enxerga somente os próprios atendimentos e valores. Os números do salão inteiro são só seus.' },
     ],
     dica: 'Para o lucro ficar certo, lembre de concluir os atendimentos na Agenda e cadastrar os produtos dos serviços.',
   },
   whatsapp: {
     intro: 'As mensagens saem pelo WhatsApp da sua empresa: a confirmação logo após o agendamento e, nos planos Intermediário e Completo, os lembretes.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692088185-9992bcb3.jpg',
-    legenda: 'A aba WhatsApp: custos explicados, lembretes automáticos e o contador do mês.',
-    passos: [
-      'Cadastre o número do salão em Perfil (WhatsApp da empresa). É por ele que as clientes recebem as mensagens.',
-      'A confirmação é enviada assim que a cliente agenda. Ela pode tocar em "Confirmar presença" na própria conversa.',
-      'Lembrete 1 dia antes e Lembrete na manhã do dia: ligue ou desligue quando quiser. Eles ajudam a reduzir faltas.',
-      'Custos, sem complicação: mensagem da cliente é grátis; sua resposta automática logo em seguida é grátis até 1.000 por mês; só o lembrete em outro dia custa 4 centavos por mensagem entregue.',
-      'O contador do mês mostra quantas mensagens já foram e quanto ainda resta da franquia grátis.',
+    secoes: [
+      { titulo: 'Seu número envia as mensagens', texto: 'Cadastre o número do salão em Perfil (WhatsApp da empresa). A confirmação é enviada assim que a cliente agenda, e ela pode tocar em "Confirmar presença" na própria conversa.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692088185-9992bcb3.jpg', legenda: 'A aba WhatsApp: custos explicados, lembretes e o contador do mês.' },
+      { titulo: 'Ligue os lembretes', texto: 'Lembrete 1 dia antes e Lembrete na manhã do dia: ligue ou desligue quando quiser. Eles ajudam a reduzir as faltas, porque a cliente pode confirmar ou cancelar com um toque.' },
+      { titulo: 'Custos, sem complicação', texto: 'Mensagem da cliente é grátis. Sua resposta automática logo em seguida é grátis até 1.000 por mês. Só o lembrete em outro dia custa 4 centavos por mensagem entregue. O contador do mês mostra quantas mensagens já foram e quanto resta da franquia grátis.' },
     ],
     dica: 'Responder manualmente pelo aplicativo WhatsApp Business nunca custa nada.',
   },
   site: {
     intro: 'O Site é a página completa do seu salão (pw.tec.br/seu-salao/site), com fotos, serviços, preços e botão de agendar. É um adicional de R$ 9,90/mês em qualquer plano.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692090032-a2801f8d.jpg',
-    legenda: 'A aba Site: escolha do modelo e os textos da página do salão.',
-    passos: [
-      'Escolha o modelo: Elegante, Minimalista ou Preto moderno. Tocou, salvou — pode trocar quando quiser.',
-      'Preencha a frase da capa, o Sobre nós e as fotos: fachada, capa e até 8 fotos do seu trabalho.',
-      'Promoções: escolha serviços com preço especial; a cliente agenda direto pelo botão e paga o preço promocional.',
-      'Combos especiais: junte serviços com preço fechado; o botão abre o WhatsApp do salão para fechar o pacote.',
-      'Destaques do Instagram: suba as fotos dos seus melhores trabalhos com legenda e link do post.',
-      'Depoimentos: cadastre avaliações de clientes (com foto, se quiser). Serviços, equipe e horários entram automaticamente do seu cadastro.',
-      'Quer seu próprio domínio (ex.: seusalao.com.br)? Fale com o suporte: a gente registra e configura por R$ 40/ano; se você já tem o domínio, apontar é grátis.',
+    secoes: [
+      { titulo: 'Escolha o modelo', texto: 'Elegante, Minimalista ou Preto moderno. Tocou, salvou — pode trocar quando quiser. Depois preencha a frase da capa, o Sobre nós e as fotos: fachada, capa e até 8 fotos do seu trabalho.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692090032-a2801f8d.jpg', legenda: 'A aba Site: escolha do modelo e os textos da página do salão.' },
+      { titulo: 'Promoções que vendem', texto: 'Escolha serviços com preço especial: o site mostra o preço normal riscado e o promocional, e a cliente agenda direto pelo botão pagando o preço da promoção.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692482157-259baba2.jpg', legenda: 'As promoções do site, com preço especial e agendamento direto.' },
+      { titulo: 'Combos, Instagram e depoimentos', texto: 'Monte combos com preço fechado, suba as fotos dos seus melhores trabalhos como Destaques do Instagram e cadastre depoimentos de clientes. Serviços, equipe e horários entram automaticamente do seu cadastro.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692483868-ba625c14.jpg', legenda: 'Os depoimentos de clientes que aparecem no site.' },
+      { titulo: 'Seu próprio domínio', texto: 'Quer um endereço só seu (ex.: seusalao.com.br)? Fale com o suporte: a gente registra e configura por R$ 40/ano. Se você já tem o domínio, apontar para o site é grátis.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692433163-b4d2a685.jpg', legenda: 'O site do salão como a cliente vê, com botão de agendar.' },
     ],
     dica: 'Coloque o link do site na bio do Instagram: a cliente vê seu trabalho e já agenda dali.',
   },
   pagamento: {
     intro: 'Aqui você paga a mensalidade do PlinWeb e acompanha o histórico. A mensalidade vence todo dia 10.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692091708-824ef98f.jpg',
-    legenda: 'A aba Pagamento: situação do teste e o histórico de mensalidades.',
-    passos: [
-      'O valor do mês aparece com o QR Code Pix e o código copia e cola, já com o valor exato (plano + site, se tiver + WhatsApp do mês anterior).',
-      'Pague pelo app do seu banco e envie o comprovante aqui na aba. Seu acesso continua liberado enquanto confirmamos.',
-      'Tem tolerância até o dia 17. A partir do dia 18 sem pagamento nem comprovante, os agendamentos pausam até regularizar — suas clientes veem um aviso com botão para o seu WhatsApp.',
-      'No período de teste o plano é grátis; só o WhatsApp acima de R$ 5,00 no mês é cobrado, com fatura no dia 1º.',
-      'O histórico mostra mês a mês o que já foi pago e o que está aberto.',
+    secoes: [
+      { titulo: 'Pague pelo Pix', texto: 'O valor do mês aparece com o QR Code Pix e o código copia e cola, já com o valor exato (plano + site, se tiver + WhatsApp do mês anterior). Pague pelo app do seu banco e envie o comprovante aqui na aba.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692091708-824ef98f.jpg', legenda: 'A aba Pagamento: situação do teste e o histórico de mensalidades.' },
+      { titulo: 'Tolerância e bloqueio', texto: 'Tem tolerância até o dia 17. A partir do dia 18 sem pagamento nem comprovante, os agendamentos pausam até regularizar — suas clientes veem um aviso com botão para o seu WhatsApp. Pagou, volta tudo na hora.' },
+      { titulo: 'No teste, só o WhatsApp', texto: 'No período de teste o plano é grátis; só o uso de WhatsApp acima de R$ 5,00 no mês é cobrado, com fatura no dia 1º. O histórico mostra mês a mês o que já foi pago e o que está aberto.' },
     ],
     dica: 'Não precisa pagar adiantado: a fatura de cada mês abre no dia 1º.',
   },
   perfil: {
     intro: 'O Perfil é a identidade do salão: é o que a cliente vê ao abrir seu link de agendamento e no site.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692093240-aba1efd5.jpg',
-    legenda: 'O Perfil da empresa: nome, logo, cores e o Pix com valor exato.',
-    passos: [
-      'Nome de exibição, logo e cores: aparecem na tela de login da cliente e no site, deixando tudo com a cara do seu salão.',
-      'Pix com valor exato: cadastre sua chave Pix e a cidade do recebedor. O sistema gera o QR já com o valor do serviço — a cliente não digita valor nenhum.',
-      'Se a cliente juntar dois serviços (manicure + pedicure), o sistema gera um Pix único com a soma.',
-      'WhatsApp da empresa: o número que envia confirmações e lembretes. Mantenha atualizado.',
-      'Em Minha conta, você troca seu usuário, e-mail e senha quando quiser.',
+    secoes: [
+      { titulo: 'Nome, logo e cores', texto: 'O nome de exibição, a logo e as cores aparecem na tela de entrada da cliente e no site, deixando tudo com a cara do seu salão.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692485471-9b32d737.jpg', legenda: 'O Perfil da empresa: nome de exibição, logo e cores.' },
+      { titulo: 'Pix com valor exato', texto: 'Cadastre sua chave Pix e a cidade do recebedor. O sistema gera o QR já com o valor do serviço — a cliente não digita valor nenhum. Se ela juntar dois serviços (manicure + pedicure), sai um Pix único com a soma.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692486896-46c08173.jpg', legenda: 'O cadastro do Pix com valor exato: chave e cidade do recebedor.' },
+      { titulo: 'WhatsApp e sua conta', texto: 'Mantenha o WhatsApp da empresa atualizado: é o número que envia confirmações e lembretes. Em Minha conta, você troca seu usuário, e-mail e senha quando quiser.' },
     ],
     dica: 'Depois de trocar logo ou cores, abra seu link de agendamento para conferir como ficou para a cliente.',
   },
   folgas: {
     intro: 'Férias e folgas bloqueiam horários sem mexer na grade fixa de trabalho. Perfeito para feriado, férias ou aquela saída mais cedo.',
-    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692094819-56e10b21.jpg',
-    legenda: 'A aba Férias e folgas: bloqueie dias inteiros ou só algumas horas.',
-    passos: [
-      'Escolha se a folga é da empresa inteira ou de uma profissional.',
-      'Para dias inteiros, informe a data de início e de fim (férias, por exemplo).',
-      'Para sair mais cedo num dia, marque só aquele dia e informe o horário de início e fim do bloqueio.',
-      'Os horários bloqueados somem da agenda da cliente na hora, e ninguém consegue agendar neles.',
-      'Se já houver agendamentos no período, o sistema avisa quantos são — mas não cancela nada sozinho; você decide o que fazer com eles.',
-      'Para liberar de novo, é só remover a folga da lista.',
+    secoes: [
+      { titulo: 'Marque a folga', texto: 'Escolha se é da empresa inteira ou de uma profissional. Para dias inteiros, informe a data de início e de fim. Para sair mais cedo num dia, bloqueie só algumas horas daquele dia.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692094819-56e10b21.jpg', legenda: 'O formulário de folga: para quem, tipo e datas.' },
+      { titulo: 'Os horários somem na hora', texto: 'Os horários bloqueados desaparecem da agenda da cliente imediatamente, e ninguém consegue agendar neles. Se já houver agendamentos no período, o sistema avisa quantos são — mas não cancela nada sozinho.' },
+      { titulo: 'Libere quando voltar', texto: 'Para liberar de novo, é só remover a folga da lista. Profissionais veem as próprias folgas e as da empresa, mas só o responsável marca e remove.' },
     ],
-    dica: 'Profissionais veem as próprias folgas e as da empresa, mas só o responsável marca e remove.',
+    dica: 'Marque as férias com antecedência: assim nenhuma cliente agenda num dia que você não vai estar.',
   },
 };
 
@@ -216,15 +177,20 @@ export default function Tutoriais() {
                   <div className="tutoriais-guia">
                     <h3>Guia escrito: {atual.titulo}</h3>
                     <p>{GUIAS[atual.chave].intro}</p>
-                    {GUIAS[atual.chave].imagem && (
-                      <figure className="tutoriais-figura">
-                        <img src={GUIAS[atual.chave].imagem} alt={GUIAS[atual.chave].legenda ?? atual.titulo} loading="lazy" />
-                        {GUIAS[atual.chave].legenda && <figcaption>{GUIAS[atual.chave].legenda}</figcaption>}
-                      </figure>
-                    )}
-                    <ol>
-                      {GUIAS[atual.chave].passos.map((p, i) => <li key={i}>{p}</li>)}
-                    </ol>
+                    {GUIAS[atual.chave].secoes.map((s, i) => (
+                      <div key={i} className={i % 2 === 1 ? 'tutoriais-secao invertida' : 'tutoriais-secao'}>
+                        <div className="tutoriais-secao-texto">
+                          <h4>{i + 1}. {s.titulo}</h4>
+                          <p>{s.texto}</p>
+                        </div>
+                        {s.imagem && (
+                          <figure className="tutoriais-figura">
+                            <img src={s.imagem} alt={s.legenda ?? s.titulo} loading="lazy" />
+                            {s.legenda && <figcaption>{s.legenda}</figcaption>}
+                          </figure>
+                        )}
+                      </div>
+                    ))}
                     {GUIAS[atual.chave].dica && <p className="tutoriais-dica"><strong>Dica:</strong> {GUIAS[atual.chave].dica}</p>}
                   </div>
                 )}
