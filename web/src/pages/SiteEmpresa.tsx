@@ -363,7 +363,7 @@ export default function SiteEmpresa() {
 
         {depoimentos.length > 0 && (
           <section>
-            <h2>O que dizem nossas clientes</h2>
+            <h2>O que dizem os clientes</h2>
             <div className="site-grade">
               {depoimentos.map((d, i) => (
                 <article className="site-card site-depoimento" key={i}>
