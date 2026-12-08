@@ -717,15 +717,23 @@ router.get(
     const profissionalId = filtroProfissional(req as never);
     const inicio = instanteDeDataHora(data, '00:00');
     const fim = adicionarMinutos(inicio, 24 * 60);
-    let query = db()
-      .from('agendamentos')
-      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)')
-      .eq('empresa_id', empresa.id)
-      .gte('data_hora_inicio', inicio.toISOString())
-      .lt('data_hora_inicio', fim.toISOString())
-      .order('data_hora_inicio');
-    if (profissionalId) query = query.eq('profissional_id', profissionalId);
-    const { data: rows, error } = await query;
+    const colunasBase = 'id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)';
+    const montarQuery = (colunas: string) => {
+      let query = db()
+        .from('agendamentos')
+        .select(colunas)
+        .eq('empresa_id', empresa.id)
+        .gte('data_hora_inicio', inicio.toISOString())
+        .lt('data_hora_inicio', fim.toISOString())
+        .order('data_hora_inicio');
+      if (profissionalId) query = query.eq('profissional_id', profissionalId);
+      return query;
+    };
+    // retorno_id existe a partir do script 28; sem ele, a agenda segue sem o agrupamento.
+    let { data: rows, error } = await montarQuery(`${colunasBase}, retorno_id`);
+    if (error && /retorno_id/.test(error.message)) {
+      ({ data: rows, error } = await montarQuery(colunasBase));
+    }
     if (error) throw error;
     res.json(rows ?? []);
   }),
@@ -797,6 +805,9 @@ router.post(
     }
     const criados: Record<string, unknown>[] = [];
     const pulados: { data_hora_inicio: string; motivo: string }[] = [];
+    // Agrupa a série do retorno (coluna retorno_id, script 28); sem a coluna, segue sem agrupar.
+    const retornoId = inicios.length > 1 ? crypto.randomUUID() : null;
+    let retornoSuportado = retornoId !== null;
     for (const [indice, ini] of inicios.entries()) {
       const fim = adicionarMinutos(ini, duracao);
       try {
@@ -807,22 +818,25 @@ router.post(
         pulados.push({ data_hora_inicio: ini.toISOString(), motivo: (err as Error).message });
         continue;
       }
-      const { data: criado, error } = await supabase
-        .from('agendamentos')
-        .insert({
-          empresa_id: empresa.id,
-          cliente_id: cliente.id,
-          profissional_id: body.profissional_id,
-          servico_id: body.servico_id,
-          data_hora_inicio: ini.toISOString(),
-          data_hora_fim: fim.toISOString(),
-          status: 'agendado',
-          preco_cobrado: vinculo.preco ?? servico.preco,
-        })
-        .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
-        .single();
-      if (error) {
-        if (inicios.length === 1) throw error;
+      const linha: Record<string, unknown> = {
+        empresa_id: empresa.id,
+        cliente_id: cliente.id,
+        profissional_id: body.profissional_id,
+        servico_id: body.servico_id,
+        data_hora_inicio: ini.toISOString(),
+        data_hora_fim: fim.toISOString(),
+        status: 'agendado',
+        preco_cobrado: vinculo.preco ?? servico.preco,
+      };
+      if (retornoSuportado) linha.retorno_id = retornoId;
+      let { data: criado, error } = await supabase.from('agendamentos').insert(linha).select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em').single();
+      if (error && retornoSuportado && /retorno_id/.test(error.message)) {
+        retornoSuportado = false;
+        delete linha.retorno_id;
+        ({ data: criado, error } = await supabase.from('agendamentos').insert(linha).select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em').single());
+      }
+      if (error || !criado) {
+        if (inicios.length === 1) throw error ?? new Error('Falha ao criar agendamento');
         pulados.push({ data_hora_inicio: ini.toISOString(), motivo: 'Horário já ocupado' });
         continue;
       }
@@ -862,7 +876,58 @@ router.put(
       .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Agendamento não encontrado');
+    if (body.status === 'cancelado') {
+      // Lembrete de agendamento cancelado não pode sair.
+      await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('agendamento_id', String(req.params.id)).eq('status', 'pendente');
+    }
     res.json(data);
+  }),
+);
+
+/* Cancela este agendamento e todos os próximos do mesmo retorno. */
+router.put(
+  '/:slug/agenda/:id/cancelar-retorno',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
+    const supabase = db();
+    let { data: base, error: erroBase } = await supabase
+      .from('agendamentos')
+      .select('id, cliente_id, profissional_id, servico_id, data_hora_inicio, retorno_id')
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .maybeSingle();
+    if (erroBase && /retorno_id/.test(erroBase.message)) {
+      ({ data: base, error: erroBase } = await supabase
+        .from('agendamentos')
+        .select('id, cliente_id, profissional_id, servico_id, data_hora_inicio')
+        .eq('id', String(req.params.id))
+        .eq('empresa_id', empresa.id)
+        .maybeSingle());
+    }
+    if (erroBase) throw erroBase;
+    if (!base) throw notFound('Agendamento não encontrado');
+    const agora = new Date().toISOString();
+    let query = supabase
+      .from('agendamentos')
+      .update({ status: 'cancelado', cancelado_motivo: 'retorno_cancelado', cancelado_em: agora })
+      .eq('empresa_id', empresa.id)
+      .eq('status', 'agendado')
+      .gte('data_hora_inicio', base.data_hora_inicio);
+    if (base.retorno_id) {
+      query = query.eq('retorno_id', base.retorno_id);
+    } else {
+      // Séries criadas antes do script 28: mesmo cliente/profissional/serviço e mesmo horário.
+      query = query.eq('cliente_id', base.cliente_id).eq('profissional_id', base.profissional_id).eq('servico_id', base.servico_id);
+    }
+    const { data: cancelados, error } = await query.select('id, data_hora_inicio');
+    if (error) throw error;
+    const ids = (cancelados ?? []).map((c) => c.id);
+    if (ids.length > 0) {
+      await supabase.from('whatsapp_mensagens').update({ status: 'cancelada' }).in('agendamento_id', ids).eq('status', 'pendente');
+    }
+    res.json({ cancelados: ids.length });
   }),
 );
 

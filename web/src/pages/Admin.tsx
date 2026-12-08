@@ -25,6 +25,7 @@ interface AgendaItem {
   profissional_id: string;
   presenca_confirmada?: boolean;
   pago?: boolean;
+  retorno_id?: string | null;
   cancelado_motivo?: string | null;
   clientes?: { nome: string; telefone: string } | null;
   profissionais?: { nome: string } | null;
@@ -577,6 +578,7 @@ export default function Admin() {
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
+                {a.retorno_id && <span className="muted"> · Retorno</span>}
                 {a.presenca_confirmada && a.status === 'agendado' && <span className="ok"> · ✓ Presença confirmada</span>}
                 {a.pago && <span className="ok"> · ✓ Pago</span>}
                 <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
@@ -595,6 +597,17 @@ export default function Admin() {
                   <>
                     <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); }, 'Agendamento concluído.')}>Concluir</button>
                     <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); }, 'Agendamento cancelado.')}>Cancelar</button>
+                    {a.retorno_id && (
+                      <button className="btn btn-perigo" onClick={async () => {
+                        if (!window.confirm(`Cancelar este e todos os próximos retornos de ${a.clientes?.nome ?? 'este cliente'}?`)) return;
+                        setErro(''); setAviso(''); setOcupado(true);
+                        try {
+                          const r = await api<{ cancelados: number }>(`/api/admin/${slug}/agenda/${a.id}/cancelar-retorno`, { method: 'PUT' }, token);
+                          setAviso(`Retorno cancelado: ${r.cancelados} agendamento(s) removido(s).`);
+                          await carregarAgenda();
+                        } catch (err) { setErro((err as Error).message); } finally { setOcupado(false); }
+                      }}>Cancelar retorno</button>
+                    )}
                   </>
                 )}
               </div>
