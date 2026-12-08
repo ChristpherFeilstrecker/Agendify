@@ -414,7 +414,7 @@ export default function SiteEmpresa() {
           <div className="site-rodape-contato">
             <strong>Contato</strong>
             {empresa.whatsapp_telefone && <p><span>Telefone</span><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
-            {(conteudo.email_contato || empresa.email) && <p><span>E-mail</span><a className="site-endereco-rodape" href={`mailto:${conteudo.email_contato || empresa.email}`}>{conteudo.email_contato || empresa.email}</a></p>}
+            {(conteudo?.email_contato || empresa.email) && <p><span>E-mail</span><a className="site-endereco-rodape" href={`mailto:${conteudo?.email_contato || empresa.email}`}>{conteudo?.email_contato || empresa.email}</a></p>}
           </div>
           <div>
             <strong>Horários de funcionamento</strong>
