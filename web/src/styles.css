@@ -451,3 +451,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .tutoriais-video { width: 100%; border-radius: 14px; background: #000; aspect-ratio: 16/9; }
 .tutoriais-em-breve { border: 2px dashed var(--borda); border-radius: 14px; padding: 44px 20px; text-align: center; }
 .tutoriais-play { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--roxo); color: #fff; font-size: 24px; margin-bottom: 12px; }
+.tutoriais-guia { margin-top: 26px; text-align: left; }
+.tutoriais-guia h3 { margin-bottom: 8px; }
+.tutoriais-guia ol { padding-left: 22px; display: grid; gap: 8px; line-height: 1.55; }
+.tutoriais-dica { margin-top: 16px; background: #F5F3FF; border: 1px solid #DDD6FE; border-radius: 12px; padding: 12px 14px; }
