@@ -308,10 +308,12 @@ export default function SiteEmpresa() {
               {profissionais.map((p) => (
                 <article className="site-card site-prof" key={p.id}>
                   {p.foto_url ? <img src={p.foto_url} alt={p.nome} /> : <span className="site-prof-inicial" aria-hidden="true">{p.nome.charAt(0)}</span>}
-                  <h3>{p.nome}</h3>
-                  {p.especialidade && <p>{p.especialidade}</p>}
-                  {p.descricao && <p className="site-prof-descricao">{p.descricao}</p>}
-                  <Link className="btn" to={`/${slug}`}>Agendar com {p.nome.split(' ')[0]}</Link>
+                  <div className="site-prof-texto">
+                    <h3>{p.nome}</h3>
+                    {p.especialidade && <p>{p.especialidade}</p>}
+                    {p.descricao && <p className="site-prof-descricao">{p.descricao}</p>}
+                    <Link className="btn" to={`/${slug}`}>Agendar com {p.nome.split(' ')[0]}</Link>
+                  </div>
                 </article>
               ))}
             </div>
