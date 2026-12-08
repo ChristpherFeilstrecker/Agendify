@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PlinWeb | Agendamento online para negócios com horário marcado</title>
+    <script>
+      try {
+        var slugTitulo = location.pathname.split('/').filter(Boolean)[0];
+        var nomeSalvo = slugTitulo && localStorage.getItem('plinweb-nome-' + slugTitulo);
+        if (nomeSalvo) document.title = nomeSalvo + ' | Agendamento online';
+      } catch (e) {}
+    </script>
     <meta name="description" content="Agendamento online para salões, barbearias, manicures, massagem, pilates, quiropraxia, clínicas e mais. Seu cliente agenda sozinho pelo link, com confirmação e lembretes no WhatsApp, Pix com valor exato e financeiro completo. Teste grátis." />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://pw.tec.br/" />
