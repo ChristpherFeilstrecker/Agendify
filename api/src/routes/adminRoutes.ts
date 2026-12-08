@@ -793,14 +793,22 @@ router.post(
       const total = body.repeticao === 'semanal' ? 52 : 26;
       for (let i = 1; i < total; i++) inicios.push(adicionarMinutos(inicio, i * passoDias * 24 * 60));
     } else if (body.repeticao === 'mensal') {
+      // Todo mês no mesmo dia da semana e na mesma semana do mês
+      // (ex.: primeira sexta-feira do mês, sempre às 18:00).
+      const local = new Date(inicio.getTime() - 3 * 60 * 60_000); // America/Sao_Paulo (UTC-3)
+      const diaSemana = local.getUTCDay();
+      const semanaDoMes = Math.ceil(local.getUTCDate() / 7);
+      const horaLocal = local.getUTCHours();
+      const minutoLocal = local.getUTCMinutes();
       for (let i = 1; i < 12; i++) {
-        const d = new Date(inicio);
-        const dia = d.getUTCDate();
-        d.setUTCDate(1);
-        d.setUTCMonth(d.getUTCMonth() + i);
-        const ultimoDia = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-        d.setUTCDate(Math.min(dia, ultimoDia));
-        inicios.push(d);
+        const alvo = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + i, 1));
+        const ano = alvo.getUTCFullYear();
+        const mes = alvo.getUTCMonth();
+        const primeiroDiaSemana = new Date(Date.UTC(ano, mes, 1)).getUTCDay();
+        let dia = 1 + ((diaSemana - primeiroDiaSemana + 7) % 7) + (semanaDoMes - 1) * 7;
+        const ultimoDia = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+        if (dia > ultimoDia) dia -= 7; // 5ª semana inexistente: usa a última ocorrência
+        inicios.push(new Date(Date.UTC(ano, mes, dia, horaLocal + 3, minutoLocal)));
       }
     }
     const criados: Record<string, unknown>[] = [];
