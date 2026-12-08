@@ -57,11 +57,13 @@ router.post(
     }
     if (!usuario) throw unauthorized('Usuário ou senha inválidos');
     const abasBrutas = (usuario as { abas_permitidas?: string[] | null }).abas_permitidas;
-    const abas = usuario.papel === 'master'
+    const abasBase = usuario.papel === 'master'
       ? [...ABAS_PROFISSIONAL, 'profissionais', 'pagamento']
       : (Array.isArray(abasBrutas) && abasBrutas.length > 0
         ? abasBrutas.filter((a) => (ABAS_PROFISSIONAL as readonly string[]).includes(a))
         : [...ABAS_PADRAO_PROFISSIONAL, ...(usuario.pode_ver_financeiro ? ['financeiro'] : [])]);
+    // Financeiro só existe nos planos Intermediário e Completo.
+    const abas = planoDe(empresa.plano).financeiro ? abasBase : abasBase.filter((a) => a !== 'financeiro');
     const profissionalId = (usuario as { profissional_id?: string | null }).profissional_id ?? null;
     const token = assinarToken({
       sub: usuario.id,
@@ -969,6 +971,9 @@ router.get(
     const ate = String(req.query.ate ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) throw badRequest('Informe de=YYYY-MM-DD e ate=YYYY-MM-DD');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (!planoDe(empresa.plano).financeiro) {
+      throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+    }
     const profissionalId = filtroProfissional(req as never);
     const inicio = instanteDeDataHora(de, '00:00');
     const fim = adicionarMinutos(instanteDeDataHora(ate, '00:00'), 24 * 60);

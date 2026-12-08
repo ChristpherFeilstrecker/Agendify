@@ -6,9 +6,9 @@
  * - Básico: só agendamento + confirmação no WhatsApp após agendar.
  *   Sem lembretes, 1 profissional.
  * - Intermediário: + lembretes de WhatsApp (1 dia antes e na manhã
- *   do dia, cada um com toggle ligar/desligar no admin).
- * - Completo: + financeiro completo, produtos/custos e vários
- *   profissionais.
+ *   do dia, cada um com toggle ligar/desligar no admin) e financeiro.
+ * - Completo: + produtos/custos e vários profissionais.
+ * (Financeiro no Intermediário: decisão do Christopher em 2026-12-08.)
  */
 
 export type PlanoId = 'basico' | 'intermediario' | 'completo';
@@ -36,7 +36,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     nome: 'Intermediário',
     precoMensal: 29.9,
     lembretesWhatsapp: true,
-    financeiro: false,
+    financeiro: true,
     maxProfissionais: 1,
   },
   completo: {

@@ -66,14 +66,14 @@ const planos = [
     nome: 'Intermediário',
     preco: '29,90',
     resumo: 'Para reduzir faltas e organizar a rotina.',
-    itens: ['Tudo do plano Básico', 'Lembrete no WhatsApp 1 dia antes', 'Lembrete na manhã do atendimento', 'Botão para o cliente confirmar presença', 'Cancelamento pelo WhatsApp com horário liberado'],
+    itens: ['Tudo do plano Básico', 'Lembrete no WhatsApp 1 dia antes', 'Lembrete na manhã do atendimento', 'Financeiro: receita, custos e lucro', 'Botão para o cliente confirmar presença', 'Cancelamento pelo WhatsApp com horário liberado'],
     destaque: true,
   },
   {
     nome: 'Completo',
     preco: '49,00',
     resumo: 'Para negócios com equipe e controle total.',
-    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Financeiro completo: receita, custos e lucro', 'Custo de produto por serviço e comissões', 'Acesso individual para cada profissional'],
+    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Custo de produto por serviço e comissões', 'Acesso individual para cada profissional'],
     destaque: false,
   },
 ];

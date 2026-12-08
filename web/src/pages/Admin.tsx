@@ -440,7 +440,7 @@ export default function Admin() {
   const abasVisiveis = (bloqueada
     ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
-      ? (['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
+      ? ((['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => a !== 'financeiro' || abasUsuario.includes('financeiro')))
       : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
   useEffect(() => {
     if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
