@@ -495,3 +495,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .privacidade p, .privacidade li { font-size: 15px; line-height: 1.6; }
 .privacidade ul { padding-left: 20px; }
 .privacidade a { color: #7c3aed; }
+.site-tema-d .site-prof-descricao { color: #f3f4f6; }
+.site-tema-d .site-rodape { color: #f3f4f6; }
+.site-tema-d .site-rodape .site-credito, .site-tema-d .site-rodape .site-credito a { color: #f3f4f6; }
