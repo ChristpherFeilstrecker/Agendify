@@ -1,5 +1,6 @@
 const WHATSAPP = '5551989477910';
 const EMAIL = 'contato@pw.tec.br';
+const FACEBOOK = 'https://www.facebook.com/profile.php?id=100092973304466';
 const linkWhats = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
 
 const segmentos = [
@@ -293,7 +294,7 @@ export default function Landing() {
 
       <footer className="landing-rodape">
         <p><strong>PlinWeb</strong> — sistema de agendamento online para negócios que trabalham com horário marcado.</p>
-        <p>Contato: <a href={linkWhats('Olá! Vim pelo site do PlinWeb.')} target="_blank" rel="noreferrer">WhatsApp (51) 98947-7910</a> · <a href={`mailto:${EMAIL}`}>{EMAIL}</a> · <a href="/tutoriais">Tutoriais</a></p>
+        <p>Contato: <a href={linkWhats('Olá! Vim pelo site do PlinWeb.')} target="_blank" rel="noreferrer">WhatsApp (51) 98947-7910</a> · <a href={`mailto:${EMAIL}`}>{EMAIL}</a> · <a href={FACEBOOK} target="_blank" rel="noreferrer">Facebook</a> · <a href="/tutoriais">Tutoriais</a></p>
         <p className="muted">Plin Web · pw.tec.br</p>
       </footer>
 
