@@ -889,6 +889,13 @@ router.put(
     if (body.status === 'cancelado') {
       // Lembrete de agendamento cancelado não pode sair.
       await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('agendamento_id', String(req.params.id)).eq('status', 'pendente');
+      // Lista de espera (Completo): oferece a vaga liberada.
+      const { ofertarVagaLiberada } = await import('../services/listaEsperaService');
+      await ofertarVagaLiberada(empresa, {
+        profissionalId: String((data as { profissional_id: string }).profissional_id),
+        inicio: new Date(String((data as { data_hora_inicio: string }).data_hora_inicio)),
+        fim: new Date(String((data as { data_hora_fim: string }).data_hora_fim)),
+      });
     }
     res.json(data);
   }),
@@ -938,6 +945,100 @@ router.put(
       await supabase.from('whatsapp_mensagens').update({ status: 'cancelada' }).in('agendamento_id', ids).eq('status', 'pendente');
     }
     res.json({ cancelados: ids.length });
+  }),
+);
+
+/* ---------- Lista de espera (plano Completo) ---------- */
+function exigirListaEspera(empresa: { plano: string }): void {
+  if (!planoDe(empresa.plano).listaEspera) {
+    throw forbidden('A lista de espera está disponível no plano Completo. Faça upgrade na aba Pagamento.');
+  }
+}
+
+router.get(
+  '/:slug/lista-espera',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirListaEspera(empresa);
+    const { data, error } = await db()
+      .from('lista_espera')
+      .select('id, data_desejada, status, oferta_inicio, oferta_expira_em, criado_em, clientes(nome, telefone), profissionais(nome), servicos(nome)')
+      .eq('empresa_id', empresa.id)
+      .in('status', ['aguardando', 'ofertado'])
+      .order('criado_em');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/lista-espera',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        cliente_nome: z.string().trim().min(2),
+        cliente_telefone: z.string().trim().min(8),
+        profissional_id: z.string().uuid(),
+        servico_id: z.string().uuid(),
+        data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirListaEspera(empresa);
+    const telefone = body.cliente_telefone.replace(/\D/g, '');
+    if (telefone.length < 10) throw badRequest('WhatsApp inválido');
+    const supabase = db();
+    const [{ data: profissional }, { data: servico }] = await Promise.all([
+      supabase.from('profissionais').select('id').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+    ]);
+    if (!profissional) throw notFound('Profissional não encontrado');
+    if (!servico) throw notFound('Serviço não encontrado');
+    let { data: cliente } = await supabase.from('clientes').select('id').eq('empresa_id', empresa.id).eq('telefone', telefone).maybeSingle();
+    if (!cliente) {
+      const { data: criado, error } = await supabase.from('clientes').insert({ empresa_id: empresa.id, nome: body.cliente_nome, telefone }).select('id').single();
+      if (error) throw error;
+      cliente = criado;
+    }
+    const { data: existente } = await supabase
+      .from('lista_espera')
+      .select('id')
+      .eq('empresa_id', empresa.id)
+      .eq('cliente_id', cliente.id)
+      .eq('profissional_id', body.profissional_id)
+      .eq('servico_id', body.servico_id)
+      .eq('data_desejada', body.data)
+      .in('status', ['aguardando', 'ofertado'])
+      .maybeSingle();
+    if (existente) {
+      res.status(200).json(existente);
+      return;
+    }
+    const { data: entrada, error } = await supabase
+      .from('lista_espera')
+      .insert({ empresa_id: empresa.id, cliente_id: cliente.id, profissional_id: body.profissional_id, servico_id: body.servico_id, data_desejada: body.data })
+      .select('id, data_desejada, status')
+      .single();
+    if (error) throw error;
+    res.status(201).json(entrada);
+  }),
+);
+
+router.delete(
+  '/:slug/lista-espera/:id',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirListaEspera(empresa);
+    const { error } = await db()
+      .from('lista_espera')
+      .update({ status: 'cancelado', atualizado_em: new Date().toISOString() })
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
   }),
 );
 

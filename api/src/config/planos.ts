@@ -7,7 +7,8 @@
  *   Sem lembretes, 1 profissional.
  * - Intermediário: + lembretes de WhatsApp (1 dia antes e na manhã
  *   do dia, cada um com toggle ligar/desligar no admin) e financeiro.
- * - Completo: + produtos/custos e vários profissionais.
+ * - Completo: + produtos/custos, vários profissionais e lista de espera
+ *   com oferta automática da vaga cancelada (decisão 2026-12-08).
  * (Financeiro no Intermediário: decisão do Christopher em 2026-12-08.)
  */
 
@@ -19,6 +20,7 @@ export interface Plano {
   precoMensal: number;
   lembretesWhatsapp: boolean;
   financeiro: boolean;
+  listaEspera: boolean;
   maxProfissionais: number | null; // null = sem limite definido
 }
 
@@ -29,6 +31,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     precoMensal: 19.9,
     lembretesWhatsapp: false,
     financeiro: false,
+    listaEspera: false,
     maxProfissionais: 1,
   },
   intermediario: {
@@ -37,6 +40,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     precoMensal: 29.9,
     lembretesWhatsapp: true,
     financeiro: true,
+    listaEspera: false,
     maxProfissionais: 1,
   },
   completo: {
@@ -45,6 +49,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     precoMensal: 49.0,
     lembretesWhatsapp: true,
     financeiro: true,
+    listaEspera: true,
     maxProfissionais: null,
   },
 };

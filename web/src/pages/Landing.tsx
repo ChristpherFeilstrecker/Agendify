@@ -73,7 +73,7 @@ const planos = [
     nome: 'Completo',
     preco: '49,00',
     resumo: 'Para negócios com equipe e controle total.',
-    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Custo de produto por serviço e comissões', 'Acesso individual para cada profissional'],
+    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Lista de espera que preenche cancelamentos sozinha', 'Custo de produto por serviço e comissões', 'Acesso individual para cada profissional'],
     destaque: false,
   },
 ];

@@ -23,6 +23,8 @@ export default function Agendamento() {
   const [confirmado, setConfirmado] = useState<AgendamentoCriado | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [promocao, setPromocao] = useState<{ id: string; titulo: string; preco_promocional: number } | null>(null);
+  const [listaEsperaDisponivel, setListaEsperaDisponivel] = useState(false);
+  const [naListaEspera, setNaListaEspera] = useState(false);
 
   useEffect(() => {
     const cache = lerBrandingCache(slug);
@@ -55,10 +57,28 @@ export default function Agendamento() {
     if (!profissional || !servico || !data) return;
     setHorario(null);
     setErro('');
-    api<{ horarios: Slot[] }>(`/api/${slug}/disponibilidade?profissional_id=${profissional.id}&servico_id=${servico.id}&data=${data}`)
-      .then((r) => setHorarios(r.horarios))
+    setNaListaEspera(false);
+    api<{ horarios: Slot[]; lista_espera_disponivel?: boolean }>(`/api/${slug}/disponibilidade?profissional_id=${profissional.id}&servico_id=${servico.id}&data=${data}`)
+      .then((r) => { setHorarios(r.horarios); setListaEsperaDisponivel(Boolean(r.lista_espera_disponivel)); })
       .catch((err: Error) => setErro(err.message));
   }, [slug, profissional, servico, data]);
+
+  async function entrarListaEspera() {
+    if (!cliente || !profissional || !servico) return;
+    setEnviando(true);
+    setErro('');
+    try {
+      await api(`/api/${slug}/lista-espera`, {
+        method: 'POST',
+        body: JSON.stringify({ cliente_id: cliente.id, profissional_id: profissional.id, servico_id: servico.id, data }),
+      });
+      setNaListaEspera(true);
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   async function confirmar() {
     if (!cliente || !profissional || !servico || !horario) return;
@@ -104,7 +124,13 @@ export default function Agendamento() {
         <label htmlFor="data">Dia</label>
         <input id="data" type="date" value={data} min={hojeISO()} onChange={(e) => setData(e.target.value)} />
         {erro && <p className="erro">{erro}</p>}
-        {horarios.length === 0 && !erro && <p className="muted">Sem horários livres neste dia. Tente outro dia.</p>}
+        {horarios.length === 0 && !erro && !naListaEspera && <p className="muted">Sem horários livres neste dia. Tente outro dia{listaEsperaDisponivel ? ' ou entre na lista de espera: se alguém cancelar, te chamamos no WhatsApp.' : '.'}</p>}
+        {naListaEspera && <p className="ok">Você entrou na lista de espera deste dia. Se abrir um horário, te chamamos no WhatsApp.</p>}
+        {horarios.length === 0 && listaEsperaDisponivel && !naListaEspera && (
+          <div className="acoes">
+            <button className="btn" disabled={enviando} onClick={entrarListaEspera}>{enviando ? <><span className="spinner" />Entrando…</> : 'Entrar na lista de espera'}</button>
+          </div>
+        )}
         <div className="horarios">
           {horarios.map((h) => (
             <button key={h.inicio} className={`horario ${horario?.inicio === h.inicio ? 'selecionado' : ''}`} onClick={() => setHorario(h)}>

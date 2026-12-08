@@ -89,6 +89,9 @@ function montarTextoServico(tipo: string, p: Record<string, string>): string {
   if (tipo === 'confirmacao') {
     return `Agendamento confirmado! ${p.servico ?? 'Seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. Te esperamos! — ${p.empresa ?? ''}`.trim();
   }
+  if (tipo === 'oferta_vaga') {
+    return `Oi, ${p.cliente ?? ''}! Abriu um horário: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. Quer ficar com ele? Responda em até 30 minutos. — ${p.empresa ?? ''}`.trim();
+  }
   return `Lembrete: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. — ${p.empresa ?? ''}`.trim();
 }
 
@@ -102,14 +105,24 @@ function montarTextoServico(tipo: string, p: Record<string, string>): string {
  * isso "Não fui eu" em vez de "Não fiz este agendamento".
  * Payload de cada botão: "<acao>:<agendamento_id>".
  */
-export type AcaoBotao = 'confirmar_presenca' | 'nao_fui_eu' | 'cancelar_agendamento';
+export type AcaoBotao = 'confirmar_presenca' | 'nao_fui_eu' | 'cancelar_agendamento' | 'aceitar_vaga' | 'recusar_vaga';
 
 export interface BotaoWhatsapp {
   id: string;
   titulo: string;
 }
 
-export function botoesParaMensagem(tipo: string, agendamentoId: string | null | undefined): BotaoWhatsapp[] {
+export function botoesParaMensagem(
+  tipo: string,
+  agendamentoId: string | null | undefined,
+  parametros?: Record<string, string>,
+): BotaoWhatsapp[] {
+  if (tipo === 'oferta_vaga' && parametros?.lista_id) {
+    return [
+      { id: `aceitar_vaga:${parametros.lista_id}`, titulo: 'Quero esse horário' },
+      { id: `recusar_vaga:${parametros.lista_id}`, titulo: 'Não quero' },
+    ];
+  }
   if (!agendamentoId) return [];
   if (tipo === 'confirmacao') {
     return [
@@ -129,7 +142,7 @@ export function botoesParaMensagem(tipo: string, agendamentoId: string | null | 
 /** Lê o payload de um botão ("<acao>:<agendamento_id>"). */
 export function parsePayloadBotao(payload: string): { acao: AcaoBotao; agendamentoId: string } | null {
   const [acao, agendamentoId] = String(payload ?? '').split(':');
-  if (acao !== 'confirmar_presenca' && acao !== 'nao_fui_eu' && acao !== 'cancelar_agendamento') return null;
+  if (acao !== 'confirmar_presenca' && acao !== 'nao_fui_eu' && acao !== 'cancelar_agendamento' && acao !== 'aceitar_vaga' && acao !== 'recusar_vaga') return null;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(agendamentoId ?? '')) return null;
   return { acao, agendamentoId };
 }
@@ -453,7 +466,7 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
         await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('id', msg.id);
         continue;
       }
-      const botoes = botoesParaMensagem(tipo, msg.agendamento_id ? String(msg.agendamento_id) : null);
+      const botoes = botoesParaMensagem(tipo, msg.agendamento_id ? String(msg.agendamento_id) : null, parametros);
       // Dentro da janela de 24h: texto livre/interativo (serviço,
       // grátis até 1.000/mês). Fora dela: template de utilidade
       // (R$ 0,04) com os mesmos botões. É isso que faz, na
@@ -555,10 +568,16 @@ export async function processarCliqueBotao(
 ): Promise<{ resultado: string }> {
   const parsed = parsePayloadBotao(payload);
   if (!parsed) return { resultado: 'payload_invalido' };
+  if (parsed.acao === 'aceitar_vaga' || parsed.acao === 'recusar_vaga') {
+    const { data: empresaCompleta } = await db().from('empresas').select('*').eq('id', empresa.id).maybeSingle();
+    if (!empresaCompleta) return { resultado: 'empresa_nao_encontrada' };
+    const { processarCliqueOferta } = await import('./listaEsperaService');
+    return processarCliqueOferta(empresaCompleta as Empresa, telefoneRemetente, parsed.acao, parsed.agendamentoId);
+  }
   const { data: agendamento, error } = await db()
     .from('agendamentos')
     .select(
-      'id, status, presenca_confirmada, cliente_id, data_hora_inicio, clientes(nome, telefone), servicos(nome), profissionais(nome)',
+      'id, status, presenca_confirmada, cliente_id, profissional_id, data_hora_inicio, data_hora_fim, clientes(nome, telefone), servicos(nome), profissionais(nome)',
     )
     .eq('id', parsed.agendamentoId)
     .eq('empresa_id', empresa.id)
@@ -570,7 +589,9 @@ export async function processarCliqueBotao(
     status: string;
     presenca_confirmada: boolean;
     cliente_id: string;
+    profissional_id: string;
     data_hora_inicio: string;
+    data_hora_fim: string;
     clientes: { nome: string; telefone: string } | { nome: string; telefone: string }[] | null;
     servicos: { nome: string } | { nome: string }[] | null;
     profissionais: { nome: string } | { nome: string }[] | null;
@@ -620,6 +641,16 @@ export async function processarCliqueBotao(
       .eq('status', 'pendente');
     if (cError) throw cError;
   }
+  async function ofertarVaga(): Promise<void> {
+    const { data: empresaCompleta } = await db().from('empresas').select('*').eq('id', empresa.id).maybeSingle();
+    if (!empresaCompleta) return;
+    const { ofertarVagaLiberada } = await import('./listaEsperaService');
+    await ofertarVagaLiberada(empresaCompleta as Empresa, {
+      profissionalId: ag.profissional_id,
+      inicio: new Date(ag.data_hora_inicio),
+      fim: new Date(ag.data_hora_fim),
+    });
+  }
 
   if (parsed.acao === 'confirmar_presenca') {
     const { error: uError } = await db()
@@ -647,6 +678,7 @@ export async function processarCliqueBotao(
     await responder(
       `Pedimos desculpas pelo engano! Cancelamos este agendamento e você não receberá mais mensagens sobre ele. — ${empresa.nome_exibicao}`,
     );
+    await ofertarVaga();
     return { resultado: 'cancelado_telefone_incorreto' };
   }
 
@@ -663,6 +695,7 @@ export async function processarCliqueBotao(
     `${clienteNome} cancelou pelo WhatsApp: ${descricao}. O horário foi liberado.`,
   );
   await responder(`Seu agendamento foi cancelado: ${descricao}. Quando quiser, é só agendar novamente. — ${empresa.nome_exibicao}`);
+  await ofertarVaga();
   return { resultado: 'cancelado_pelo_cliente' };
 }
 

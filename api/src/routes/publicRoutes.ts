@@ -10,6 +10,7 @@ import { gerarPixComValor } from '../services/pixService';
 import { situacaoAssinatura } from '../services/assinaturaService';
 import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
 import { enviarEmail } from '../services/emailService';
+import { planoDe } from '../config/planos';
 
 const router = Router();
 
@@ -196,7 +197,59 @@ router.get(
     if (error) throw error;
     if (!profissional) throw notFound('Profissional não encontrado');
     const slots = await calcularDisponibilidade({ empresaId: empresa.id, profissionalId, servicoId, data });
-    res.json({ data, horarios: slots });
+    res.json({ data, horarios: slots, lista_espera_disponivel: planoDe(empresa.plano).listaEspera });
+  }),
+);
+
+router.post(
+  '/:slug/lista-espera',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        cliente_id: z.string().uuid(),
+        profissional_id: z.string().uuid(),
+        servico_id: z.string().uuid(),
+        data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    if (!planoDe(empresa.plano).listaEspera) {
+      throw badRequest('A lista de espera não está disponível para este negócio.');
+    }
+    const assinatura = await situacaoAssinatura(empresa);
+    if (assinatura.bloqueada) {
+      throw badRequest('O agendamento online desta empresa está temporariamente indisponível. Fale com o salão pelo WhatsApp.');
+    }
+    const supabase = db();
+    const [{ data: cliente }, { data: profissional }, { data: servico }] = await Promise.all([
+      supabase.from('clientes').select('id').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle(),
+      supabase.from('profissionais').select('id').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+    ]);
+    if (!cliente) throw notFound('Cliente não encontrado');
+    if (!profissional) throw notFound('Profissional não encontrado');
+    if (!servico) throw notFound('Serviço não encontrado');
+    const { data: existente } = await supabase
+      .from('lista_espera')
+      .select('id, status')
+      .eq('empresa_id', empresa.id)
+      .eq('cliente_id', body.cliente_id)
+      .eq('profissional_id', body.profissional_id)
+      .eq('servico_id', body.servico_id)
+      .eq('data_desejada', body.data)
+      .in('status', ['aguardando', 'ofertado'])
+      .maybeSingle();
+    if (existente) {
+      res.status(200).json(existente);
+      return;
+    }
+    const { data: entrada, error } = await supabase
+      .from('lista_espera')
+      .insert({ empresa_id: empresa.id, cliente_id: body.cliente_id, profissional_id: body.profissional_id, servico_id: body.servico_id, data_desejada: body.data })
+      .select('id, status')
+      .single();
+    if (error) throw error;
+    res.status(201).json(entrada);
   }),
 );
 

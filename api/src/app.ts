@@ -47,6 +47,8 @@ if (require.main === module) {
       try {
         const { processarFilaTodasEmpresas } = await import('./services/whatsappService');
         const resultado = await processarFilaTodasEmpresas();
+        const { processarOfertasExpiradas } = await import('./services/listaEsperaService');
+        await processarOfertasExpiradas();
         // Lembretes de cobrança da plataforma (dia 8 e dia 15):
         // desligados até COBRANCA_LEMBRETE_ATIVO=true + número da Meta.
         const cobranca = await import('./services/cobrancaLembreteService');

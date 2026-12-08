@@ -17,6 +17,16 @@ interface Sessao {
   usuario: { nome_usuario: string; email?: string; papel: string; pode_ver_outros_profissionais: boolean; pode_ver_financeiro: boolean; profissional_id?: string | null; abas?: string[] };
   assinatura?: { situacao: string; bloqueada: boolean; bloqueio_manual?: boolean; vencimento: string | null; tolerancia_ate?: string | null; teste_ate: string | null; primeiro_mes_pago: string };
 }
+interface EntradaEspera {
+  id: string;
+  data_desejada: string;
+  status: string;
+  oferta_inicio?: string | null;
+  clientes?: { nome: string; telefone: string } | null;
+  profissionais?: { nome: string } | null;
+  servicos?: { nome: string } | null;
+}
+
 interface AgendaItem {
   id: string;
   data_hora_inicio: string;
@@ -75,6 +85,9 @@ export default function Admin() {
   const [folgasErro, setFolgasErro] = useState('');
   const [formFolga, setFormFolga] = useState({ profissional_id: '', data_inicio: hojeISO(), data_fim: hojeISO(), parcial: false, hora_inicio: '12:00', hora_fim: '18:00', motivo: '' });
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+  const [listaEspera, setListaEspera] = useState<EntradaEspera[]>([]);
+  const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
+  const [formListaEspera, setFormListaEspera] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO() });
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
@@ -192,7 +205,10 @@ export default function Admin() {
   const carregarAgenda = useCallback(async () => {
     if (!token) return;
     setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
-  }, [slug, token, dataAgenda]);
+    if (perfil?.plano === 'completo') {
+      setListaEspera(await api<EntradaEspera[]>(`/api/admin/${slug}/lista-espera`, {}, token).catch(() => []));
+    }
+  }, [slug, token, dataAgenda, perfil?.plano]);
 
   const carregarExtras = useCallback(async () => {
     if (!token) return;
@@ -613,6 +629,56 @@ export default function Admin() {
               </div>
             </div>
           ))}
+          {perfil?.plano === 'completo' && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <div className="linha">
+                <h2>Lista de espera</h2>
+                <button className="btn btn-secundario" onClick={() => { setFormListaEspera({ nome: '', telefone: '', profissional_id: master ? '' : (sessao.usuario.profissional_id ?? ''), servico_id: '', data: dataAgenda }); setMostrarListaEspera(true); }}>＋ Adicionar</button>
+              </div>
+              <p className="muted">Quando um horário é cancelado, o sistema oferece a vaga pelo WhatsApp ao primeiro da lista que cabe nela.</p>
+              {listaEspera.length === 0 && <p className="muted">Ninguém esperando no momento.</p>}
+              {listaEspera.map((e) => (
+                <div key={e.id} className="linha">
+                  <div>
+                    <strong>{e.clientes?.nome}</strong> ({e.clientes?.telefone}) — {e.servicos?.nome} com {e.profissionais?.nome}
+                    <div className="muted">Dia {e.data_desejada.split('-').reverse().join('/')}{e.status === 'ofertado' && e.oferta_inicio ? ` · vaga ofertada para ${formatarDataHora(e.oferta_inicio)}` : ''}</div>
+                  </div>
+                  <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/lista-espera/${e.id}`, { method: 'DELETE' }, token); }, 'Removido da lista de espera.')}>Remover</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {mostrarListaEspera && (
+            <div className="modal-fundo">
+              <div className="modal">
+                <h2>Adicionar à lista de espera</h2>
+                <label>Nome do cliente</label>
+                <input value={formListaEspera.nome} onChange={(e) => setFormListaEspera({ ...formListaEspera, nome: e.target.value })} placeholder="Nome" />
+                <label>WhatsApp do cliente</label>
+                <input value={formListaEspera.telefone} onChange={(e) => setFormListaEspera({ ...formListaEspera, telefone: mascaraTelefone(e.target.value) })} placeholder="(51) 99999-9999" inputMode="tel" />
+                {master && profissionais.length > 1 && (
+                  <>
+                    <label>Profissional</label>
+                    <select value={formListaEspera.profissional_id} onChange={(e) => setFormListaEspera({ ...formListaEspera, profissional_id: e.target.value, servico_id: '' })}>
+                      <option value="">Selecione</option>
+                      {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                    </select>
+                  </>
+                )}
+                <label>Serviço</label>
+                <select value={formListaEspera.servico_id} onChange={(e) => setFormListaEspera({ ...formListaEspera, servico_id: e.target.value })} disabled={!formListaEspera.profissional_id}>
+                  <option value="">Selecione</option>
+                  {servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === formListaEspera.profissional_id)).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+                </select>
+                <label>Dia desejado</label>
+                <input type="date" value={formListaEspera.data} onChange={(e) => setFormListaEspera({ ...formListaEspera, data: e.target.value })} />
+                <div className="acoes">
+                  <button className="btn btn-secundario" onClick={() => setMostrarListaEspera(false)}>Voltar</button>
+                  <button className="btn" disabled={ocupado || !formListaEspera.nome || !formListaEspera.telefone || !formListaEspera.profissional_id || !formListaEspera.servico_id} onClick={() => acao(async () => { await api(`/api/admin/${slug}/lista-espera`, { method: 'POST', body: JSON.stringify({ cliente_nome: formListaEspera.nome, cliente_telefone: formListaEspera.telefone, profissional_id: formListaEspera.profissional_id, servico_id: formListaEspera.servico_id, data: formListaEspera.data }) }, token); setMostrarListaEspera(false); }, 'Cliente adicionado à lista de espera.')}>{ocupado ? <><span className="spinner" />Salvando…</> : 'Adicionar'}</button>
+                </div>
+              </div>
+            </div>
+          )}
           {mostrarNovoAgendamento && (
             <div className="modal-fundo">
               <div className="modal">
