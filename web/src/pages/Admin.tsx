@@ -601,8 +601,8 @@ export default function Admin() {
           <div className="acoes" style={{ margin: '12px 0' }}>
             <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
           </div>
-          {agenda.filter((a) => !filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
-          {agenda.filter((a) => !filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda).map((a) => (
+          {agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
+          {agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
@@ -641,6 +641,25 @@ export default function Admin() {
               </div>
             </div>
           ))}
+          {agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length > 0 && (
+            <>
+              <h3 style={{ marginTop: 20 }}>Cancelados</h3>
+              {agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
+                <div className="linha" key={a.id}>
+                  <div>
+                    <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone}) <span className="erro" style={{ fontWeight: 700 }}>Cancelado</span>
+                    <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {formatarPreco(a.preco_cobrado)}</div>
+                    {a.cancelado_motivo === 'telefone_incorreto' && (
+                      <div className="erro">O número informou que não fez este agendamento (telefone incorreto). Horário liberado.</div>
+                    )}
+                    {a.cancelado_motivo === 'cancelado_pelo_cliente' && (
+                      <div className="muted">Cancelado pelo cliente no WhatsApp. Horário liberado.</div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
           {perfil?.plano === 'completo' && (
             <div className="card" style={{ marginTop: 16 }}>
               <div className="linha">
