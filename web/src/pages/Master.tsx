@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, apiForm, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
+import { api, ApiError, apiForm, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
 import CampoImagem from '../components/CampoImagem';
@@ -184,9 +184,21 @@ export default function Master() {
     });
   }, [token, filtroStatus, mesRelatorio]);
 
+  // Token expirado/inválido: volta ao login sem mostrar erro.
+  function tratarErro(err: unknown) {
+    if (err instanceof ApiError && err.status === 401) {
+      localStorage.removeItem(chaveMaster());
+      setSessao(null);
+      setErro('');
+      return;
+    }
+    setErro((err as Error).message);
+  }
+
   useEffect(() => {
     if (!token) return;
-    carregar().catch((e: Error) => setErro(e.message));
+    carregar().catch(tratarErro);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, carregar]);
 
   useEffect(() => {
@@ -225,7 +237,7 @@ export default function Master() {
       setAviso(okMsg);
       await carregar();
     } catch (err) {
-      setErro((err as Error).message);
+      tratarErro(err);
     } finally {
       setOcupado(false);
     }
@@ -342,7 +354,7 @@ export default function Master() {
       setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '' });
       await carregar();
     } catch (err) {
-      setErro((err as Error).message);
+      tratarErro(err);
     }
   }
 

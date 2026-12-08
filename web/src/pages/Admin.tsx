@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
+import { api, ApiError, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 
 function formatarMesAno(anoMes: string): string {
   const [ano, mes] = anoMes.split('-');
@@ -261,11 +261,23 @@ export default function Admin() {
     if (bloqueada && !['pagamento', 'perfil', 'suporte'].includes(aba)) setAba(master ? 'pagamento' : 'perfil');
   }, [bloqueada, aba, master]);
 
+  // Token expirado/inválido: volta ao login sem mostrar erro.
+  function tratarErro(err: unknown) {
+    if (err instanceof ApiError && err.status === 401) {
+      localStorage.removeItem(chaveAdmin(slug));
+      setSessao(null);
+      setErro('');
+      return;
+    }
+    tratarErro(err);
+  }
+
   useEffect(() => {
     if (!token) return;
-    carregarBase().catch((e: Error) => setErro(e.message));
-    carregarAgenda().catch((e: Error) => setErro(e.message));
-    carregarExtras().catch((e: Error) => setErro(e.message));
+    carregarBase().catch(tratarErro);
+    carregarAgenda().catch(tratarErro);
+    carregarExtras().catch(tratarErro);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, carregarBase, carregarAgenda, carregarExtras]);
 
   /* Horários livres do agendamento manual (mesma disponibilidade do link público). */
@@ -308,7 +320,7 @@ export default function Admin() {
       setAviso(r.criados > 1 ? `Retorno criado: ${r.criados} agendamentos no ano.${puladosTxt}` : 'Agendamento criado.');
       await carregarAgenda();
     } catch (err) {
-      setErro((err as Error).message);
+      tratarErro(err);
     } finally {
       setOcupado(false);
     }
@@ -401,7 +413,7 @@ export default function Admin() {
       await carregarAgenda();
       await carregarExtras();
     } catch (err) {
-      setErro((err as Error).message);
+      tratarErro(err);
     } finally {
       setOcupado(false);
     }
@@ -621,7 +633,7 @@ export default function Admin() {
                           const r = await api<{ cancelados: number }>(`/api/admin/${slug}/agenda/${a.id}/cancelar-retorno`, { method: 'PUT' }, token);
                           setAviso(`Retorno cancelado: ${r.cancelados} agendamento(s) removido(s).`);
                           await carregarAgenda();
-                        } catch (err) { setErro((err as Error).message); } finally { setOcupado(false); }
+                        } catch (err) { tratarErro(err); } finally { setOcupado(false); }
                       }}>Cancelar retorno</button>
                     )}
                   </>
