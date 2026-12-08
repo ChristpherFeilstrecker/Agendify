@@ -934,6 +934,7 @@ export default function Admin() {
               );
             })}
             {Object.keys(formServ.profissionais).length === 0 && <p className="muted">Selecione pelo menos uma profissional acima.</p>}
+            {perfil?.plano !== 'basico' && (<>
             <label>
               <input
                 type="checkbox"
@@ -984,6 +985,7 @@ export default function Admin() {
                 </div>
               </>
             )}
+            </>)}
           </>
         );
         const salvarServico = async () => {

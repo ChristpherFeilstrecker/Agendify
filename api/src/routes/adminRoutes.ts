@@ -487,7 +487,7 @@ const servicoSchema = z.object({
   produtos: z.array(z.object({ produto_id: z.string().uuid(), quantidade: z.number().positive() })).optional(),
 });
 
-async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servicoSchema>): Promise<void> {
+async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servicoSchema>, planoEmpresa: string): Promise<void> {
   const supabase = db();
   if (body.profissionais) {
     await supabase.from('profissional_servicos').delete().eq('servico_id', servicoId);
@@ -511,7 +511,8 @@ async function sincronizarVinculos(servicoId: string, body: z.infer<typeof servi
       if (error) throw error;
     }
   }
-  if (body.produtos) {
+  // Produtos/custos só existem com o financeiro (Intermediário e Completo).
+  if (body.produtos && planoDe(planoEmpresa).financeiro) {
     await supabase.from('servico_produtos').delete().eq('servico_id', servicoId);
     if (body.produtos.length > 0) {
       const { error } = await supabase
@@ -546,7 +547,7 @@ router.post(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const { data, error } = await db().from('servicos').insert({ ...campos, empresa_id: empresa.id }).select('*').single();
     if (error) throw error;
-    await sincronizarVinculos(data.id, body);
+    await sincronizarVinculos(data.id, body, empresa.plano);
     res.status(201).json(data);
   }),
 );
@@ -561,7 +562,7 @@ router.put(
     const { data, error } = await db().from('servicos').update(campos).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Serviço não encontrado');
-    await sincronizarVinculos(data.id, body as z.infer<typeof servicoSchema>);
+    await sincronizarVinculos(data.id, body as z.infer<typeof servicoSchema>, empresa.plano);
     res.json(data);
   }),
 );
@@ -638,8 +639,14 @@ router.delete(
   }),
 );
 
-/* ---------- Produtos ---------- */
+/* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
 const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0) });
+
+function exigirProdutos(empresa: { plano: string }): void {
+  if (!planoDe(empresa.plano).financeiro) {
+    throw forbidden('Produtos e custos estão disponíveis nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+  }
+}
 
 router.get(
   '/:slug/produtos',
@@ -658,6 +665,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = produtoSchema.parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
     const { data, error } = await db().from('produtos').insert({ ...body, empresa_id: empresa.id }).select('*').single();
     if (error) throw error;
     res.status(201).json(data);
@@ -670,6 +678,7 @@ router.put(
   asyncHandler(async (req, res) => {
     const body = produtoSchema.partial().parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
     const { data, error } = await db().from('produtos').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Produto não encontrado');
@@ -682,6 +691,7 @@ router.delete(
   requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
     const { error } = await db().from('produtos').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
     if (error) throw error;
     res.status(204).send();
