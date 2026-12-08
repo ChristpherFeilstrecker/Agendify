@@ -126,7 +126,7 @@ router.post('/webhook', async (req, res) => {
         if (!empresaId) continue;
         const { data: empresa } = await db()
           .from('empresas')
-          .select('id, slug, nome_exibicao')
+          .select('*')
           .eq('id', empresaId)
           .maybeSingle();
         if (!empresa) continue;
@@ -188,6 +188,11 @@ router.post('/webhook', async (req, res) => {
             .update({ ultima_resposta_automatica_em: new Date().toISOString() })
             .eq('empresa_id', empresa.id)
             .eq('telefone_cliente', telefone);
+          // Envia já, sem esperar o ciclo de 1 minuto da fila.
+          const { processarFilaEmpresa } = await import('../services/whatsappService');
+          await processarFilaEmpresa(empresa.id).catch((err) =>
+            console.error('[whatsapp webhook] falha ao processar fila', err),
+          );
         }
       }
     }
