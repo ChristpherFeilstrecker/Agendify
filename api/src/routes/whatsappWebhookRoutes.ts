@@ -158,16 +158,19 @@ router.post('/webhook', async (req, res) => {
           }
           // Resposta automática com o link (1x por dia por cliente,
           // para não repetir o link no meio de uma conversa).
-          const { data: conversa } = await db()
+          // A vaga de 24h é "reivindicada" com um update condicional:
+          // se dois eventos chegarem ao mesmo tempo (a Meta pode
+          // entregar a mesma mensagem mais de uma vez), só o primeiro
+          // update afeta a linha e só ele envia o link.
+          const limite24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+          const { data: reivindicada } = await db()
             .from('whatsapp_conversas')
-            .select('ultima_resposta_automatica_em')
+            .update({ ultima_resposta_automatica_em: new Date().toISOString() })
             .eq('empresa_id', empresa.id)
             .eq('telefone_cliente', telefone)
-            .maybeSingle();
-          const ultima = conversa?.ultima_resposta_automatica_em
-            ? new Date(conversa.ultima_resposta_automatica_em).getTime()
-            : 0;
-          if (Date.now() - ultima < 24 * 60 * 60_000) continue;
+            .or(`ultima_resposta_automatica_em.is.null,ultima_resposta_automatica_em.lt.${limite24h}`)
+            .select('id');
+          if (!reivindicada?.length) continue;
           // Empresa bloqueada: responde que o agendamento está
           // temporariamente indisponível, sem enviar o link.
           const { situacaoAssinatura } = await import('../services/assinaturaService');
@@ -184,11 +187,6 @@ router.post('/webhook', async (req, res) => {
             custo_estimado: 0,
             agendado_para: new Date().toISOString(),
           });
-          await db()
-            .from('whatsapp_conversas')
-            .update({ ultima_resposta_automatica_em: new Date().toISOString() })
-            .eq('empresa_id', empresa.id)
-            .eq('telefone_cliente', telefone);
           // Envia já, sem esperar o ciclo de 1 minuto da fila.
           const { processarFilaEmpresa } = await import('../services/whatsappService');
           await processarFilaEmpresa(empresa.id).catch((err) =>

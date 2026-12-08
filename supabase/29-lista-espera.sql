@@ -25,3 +25,6 @@ create index if not exists lista_espera_busca_idx
 create index if not exists lista_espera_ofertas_idx
   on public.lista_espera (status, oferta_expira_em)
   where status = 'ofertado';
+
+alter table public.lista_espera enable row level security;
+-- Sem políticas públicas: só a API (service role) acessa, como nas demais tabelas.
