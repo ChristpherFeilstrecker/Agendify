@@ -371,7 +371,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-filtro.ativo { background: var(--cor-primaria); border-color: var(--cor-primaria); color: #fff; }
 .site-tema-d .site-filtro { background: #151518; border-color: #26262b; }
 .site-tema-d .site-filtro.ativo { background: #fbbf24; border-color: #fbbf24; color: #111827; }
-.site-destaques { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 320px)); gap: 14px; }
+.site-destaques { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+@media (min-width: 720px) { .site-destaques { grid-template-columns: repeat(3, 1fr); } }
 .site-destaque { margin: 0; display: block; text-decoration: none; color: inherit; border: 1px solid var(--borda); border-radius: 14px; overflow: hidden; background: #fff; }
 .site-tema-d .site-destaque { background: #151518; border-color: #26262b; }
 .site-destaque img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
