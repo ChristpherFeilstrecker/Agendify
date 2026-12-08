@@ -102,8 +102,8 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
         parametros: {
           valores: [
             empresa.nome_exibicao,
-            master.nome_usuario,
             `${env.publicWebUrl}/admin/${slug}`,
+            master.nome_usuario,
             `${env.publicWebUrl}/${slug}`,
           ],
         },
