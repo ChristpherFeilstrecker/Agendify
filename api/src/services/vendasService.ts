@@ -1,0 +1,160 @@
+import { db } from './empresaService';
+import { telefoneCanonicoMeta } from '../utils/phoneDates';
+import { enviarTextoServicoMetaCloud, enviarVideoMetaCloud, type ConexaoWhatsapp } from './whatsappService';
+import {
+  criarConversa,
+  gerarFollowUp,
+  processarMensagemVendas,
+  type ConversaVendas,
+} from './salesBot';
+
+/**
+ * Integração do bot de vendas (Lia) com o WhatsApp oficial.
+ * Roda no número comercial da PlinWeb (VENDAS_META_PHONE_NUMBER_ID),
+ * separado do número da plataforma e dos números dos salões.
+ * Desligado até SALES_BOT_ENABLED=true no servidor.
+ */
+
+const VIDEO_APRESENTACAO =
+  process.env.VENDAS_VIDEO_URL ??
+  'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/comecando/1796682567735-4b412cd4.mp4';
+
+function conexaoVendas(): ConexaoWhatsapp | null {
+  const id = process.env.VENDAS_META_PHONE_NUMBER_ID;
+  if (!id) return null;
+  return { meta_phone_number_id: id } as ConexaoWhatsapp;
+}
+
+export function ehNumeroDeVendas(phoneNumberId: string): boolean {
+  return Boolean(process.env.VENDAS_META_PHONE_NUMBER_ID) && phoneNumberId === process.env.VENDAS_META_PHONE_NUMBER_ID;
+}
+
+async function carregarConversa(telefone: string): Promise<{ conversa: ConversaVendas; ultimaMensagemEm: string | null }> {
+  const { data } = await db()
+    .from('vendas_conversas')
+    .select('conversa, ultima_mensagem_em')
+    .eq('telefone', telefone)
+    .maybeSingle();
+  if (data?.conversa) {
+    return { conversa: data.conversa as ConversaVendas, ultimaMensagemEm: data.ultima_mensagem_em as string };
+  }
+  return { conversa: criarConversa(), ultimaMensagemEm: null };
+}
+
+async function salvarConversa(
+  telefone: string,
+  conversa: ConversaVendas,
+  opcoes: { followupEm?: string | null; marcarMensagem?: boolean } = {},
+): Promise<void> {
+  const agora = new Date().toISOString();
+  const { error } = await db()
+    .from('vendas_conversas')
+    .upsert(
+      {
+        telefone,
+        conversa,
+        ...(opcoes.marcarMensagem ? { ultima_mensagem_em: agora } : {}),
+        ...(opcoes.followupEm !== undefined ? { followup_em: opcoes.followupEm } : {}),
+        atualizado_em: agora,
+      },
+      { onConflict: 'telefone' },
+    );
+  if (error) console.error('[vendas] falha ao salvar conversa', error);
+}
+
+async function alertarChristopher(telefone: string, conversa: ConversaVendas): Promise<void> {
+  // Alerta por e-mail (o número da plataforma é o próprio WhatsApp
+  // do Christopher; ele não pode mandar mensagem para si mesmo).
+  try {
+    const { enviarEmail } = await import('./emailService');
+    await enviarEmail({
+      para: 'contato@pw.tec.br',
+      assunto: `Lia: um lead pediu atendimento humano (${telefone})`,
+      texto: [
+        'Um lead da Lia pediu para falar com uma pessoa.',
+        '',
+        `Telefone: ${telefone}`,
+        `Segmento: ${conversa.segmento ?? 'não informado'}`,
+        `Profissionais: ${conversa.profissionais ?? 'não informado'}`,
+        `Motivo: ${conversa.motivoHandoff ?? 'pediu atendimento humano'}`,
+        '',
+        'Chame a pessoa pelo número comercial da PlinWeb (o mesmo da Lia).',
+      ].join('\n'),
+    });
+  } catch (err) {
+    console.error('[vendas] falha ao alertar Christopher', err);
+  }
+}
+
+/** Processa uma mensagem recebida no número de vendas. */
+export async function processarMensagemDeVendas(telefoneBruto: string, texto: string): Promise<void> {
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
+  const { conversa } = await carregarConversa(telefone);
+  const resultado = processarMensagemVendas(conversa, texto);
+  if (!resultado) {
+    // Bot desligado: só registra o contato, sem responder.
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    return;
+  }
+  const { respostas, acoes, conversa: atualizada } = resultado;
+  let followupEm: string | null | undefined;
+  for (const resposta of respostas) {
+    await enviarTextoServicoMetaCloud(conexao, telefone, resposta).catch((err) =>
+      console.error('[vendas] falha ao enviar resposta', err),
+    );
+  }
+  for (const acao of acoes) {
+    if (acao === 'enviar_video') {
+      await enviarVideoMetaCloud(conexao, telefone, VIDEO_APRESENTACAO, 'Vídeo rapidinho mostrando a PlinWeb 🎬').catch((err) =>
+        console.error('[vendas] falha ao enviar vídeo', err),
+      );
+    } else if (acao === 'agendar_followup') {
+      followupEm = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+    } else if (acao === 'escalar_christopher') {
+      await alertarChristopher(telefone, atualizada);
+    } else if (acao === 'registrar_optout') {
+      followupEm = null;
+    }
+  }
+  if (atualizada.estado === 'encerrado' || atualizada.estado === 'handoff' || atualizada.optOut) {
+    followupEm = null;
+  }
+  await salvarConversa(telefone, atualizada, { marcarMensagem: true, followupEm });
+}
+
+/**
+ * Follow-ups vencidos: só envia dentro da janela de 24h do lead.
+ * Fora da janela, espera o template de acompanhamento aprovado
+ * (lia_acompanhamento) — enquanto ele não existe, não envia nada
+ * fora da janela, para não violar a política da Meta.
+ */
+export async function processarFollowUpsVendas(): Promise<void> {
+  const conexao = conexaoVendas();
+  if (!conexao || process.env.SALES_BOT_ENABLED !== 'true') return;
+  const { data } = await db()
+    .from('vendas_conversas')
+    .select('telefone, conversa, ultima_mensagem_em')
+    .not('followup_em', 'is', null)
+    .lte('followup_em', new Date().toISOString())
+    .limit(20);
+  for (const linha of data ?? []) {
+    const telefone = String(linha.telefone);
+    const conversa = linha.conversa as ConversaVendas;
+    const ultima = linha.ultima_mensagem_em ? new Date(linha.ultima_mensagem_em as string).getTime() : 0;
+    const dentroDaJanela = Date.now() - ultima < 24 * 60 * 60_000;
+    if (!dentroDaJanela) continue; // aguarda template aprovado
+    const followUp = gerarFollowUp(conversa);
+    if (!followUp) {
+      await salvarConversa(telefone, conversa, { followupEm: null });
+      continue;
+    }
+    await enviarTextoServicoMetaCloud(conexao, telefone, followUp.texto).catch((err) =>
+      console.error('[vendas] falha ao enviar follow-up', err),
+    );
+    const proximo =
+      followUp.conversa.followUpsEnviados >= 2 ? null : new Date(Date.now() + 72 * 60 * 60_000).toISOString();
+    await salvarConversa(telefone, followUp.conversa, { followupEm: proximo });
+  }
+}

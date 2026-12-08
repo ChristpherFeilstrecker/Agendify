@@ -258,8 +258,46 @@ export async function enviarTextoServicoMetaCloud(
   return corpo.messages?.[0]?.id ?? '';
 }
 
-function formatarDataHoraBR(iso: string): string {
-  return new Intl.DateTimeFormat('pt-BR', {
+/** Envia um vídeo por link público (mensagem de serviço, dentro da janela). */
+export async function enviarVideoMetaCloud(
+  conexao: ConexaoWhatsapp,
+  destino: string,
+  videoUrl: string,
+  legenda?: string,
+): Promise<string> {
+  if (!env.whatsappMetaAccessToken) {
+    throw unavailable('WhatsApp oficial não configurado no servidor (WHATSAPP_META_ACCESS_TOKEN)');
+  }
+  if (!conexao.meta_phone_number_id) {
+    throw unavailable('Empresa sem número conectado na API oficial (meta_phone_number_id)');
+  }
+  const resp = await fetch(
+    `https://graph.facebook.com/${env.whatsappGraphVersion}/${conexao.meta_phone_number_id}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: destino,
+        type: 'video',
+        video: { link: videoUrl, ...(legenda ? { caption: legenda } : {}) },
+      }),
+    },
+  );
+  const corpo = (await resp.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string };
+  };
+  if (!resp.ok) {
+    throw new Error(corpo.error?.message ?? `Meta respondeu ${resp.status}`);
+  }
+  return corpo.messages?.[0]?.id ?? '';
+}
+
+function formatarDataHoraBR(iso: string): string {  return new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',

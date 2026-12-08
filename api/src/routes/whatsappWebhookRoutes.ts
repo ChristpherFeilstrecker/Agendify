@@ -89,6 +89,20 @@ router.post('/webhook', async (req, res) => {
         }
         const messages = (value.messages ?? []) as Array<Record<string, unknown>>;
         if (!phoneNumberId || messages.length === 0) continue;
+        // Número comercial de vendas (Lia): fluxo próprio, sem empresa.
+        const { ehNumeroDeVendas, processarMensagemDeVendas } = await import('../services/vendasService');
+        if (ehNumeroDeVendas(phoneNumberId)) {
+          for (const message of messages) {
+            const from = String(message.from ?? '').replace(/\D/g, '');
+            if (!from) continue;
+            const textoMsg = (message.text ?? {}) as Record<string, unknown>;
+            const texto = message.type === 'text' ? String(textoMsg.body ?? '') : '';
+            await processarMensagemDeVendas(from, texto).catch((err) =>
+              console.error('[vendas] erro ao processar mensagem', err),
+            );
+          }
+          continue;
+        }
         const { data: conexao } = await db()
           .from('whatsapp_conexoes')
           .select('empresa_id')

@@ -49,6 +49,8 @@ if (require.main === module) {
         const resultado = await processarFilaTodasEmpresas();
         const { processarOfertasExpiradas } = await import('./services/listaEsperaService');
         await processarOfertasExpiradas();
+        const { processarFollowUpsVendas } = await import('./services/vendasService');
+        await processarFollowUpsVendas();
         // Lembretes de cobrança da plataforma (dia 8 e dia 15):
         // desligados até COBRANCA_LEMBRETE_ATIVO=true + número da Meta.
         const cobranca = await import('./services/cobrancaLembreteService');
