@@ -131,8 +131,12 @@ router.post('/webhook', async (req, res) => {
           .maybeSingle();
         if (!empresa) continue;
         for (const message of messages) {
-          const telefone = String(message.from ?? '').replace(/\D/g, '');
-          if (!telefone) continue;
+          const telefoneBruto = String(message.from ?? '').replace(/\D/g, '');
+          if (!telefoneBruto) continue;
+          // Forma canônica da Meta (sem o 9 do DDD), para casar com
+          // a janela de 24h e com o telefone cadastrado no site.
+          const { telefoneCanonicoMeta } = await import('../utils/phoneDates');
+          const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
           await registrarMensagemCliente(empresa.id, telefone);
           // Clique em botão: interativo (janela aberta) ou
           // quick-reply de template. O clique também abre a

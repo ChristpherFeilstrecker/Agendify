@@ -1,7 +1,7 @@
 import { env } from '../config/env';
 import { planoDe, WHATSAPP_CUSTOS } from '../config/planos';
 import { db, type Empresa } from './empresaService';
-import { normalizarWhatsapp } from '../utils/phoneDates';
+import { normalizarWhatsapp, telefoneCanonicoMeta } from '../utils/phoneDates';
 import { unavailable } from '../utils/errors';
 
 /**
@@ -46,13 +46,14 @@ export async function buscarConexao(empresaId: string): Promise<ConexaoWhatsapp 
  * a janela; mensagem da empresa não abre nem estica.
  */
 export async function registrarMensagemCliente(empresaId: string, telefoneCliente: string): Promise<void> {
+  const telefone = telefoneCanonicoMeta(telefoneCliente) ?? telefoneCliente;
   const agora = new Date();
   const { error } = await db()
     .from('whatsapp_conversas')
     .upsert(
       {
         empresa_id: empresaId,
-        telefone_cliente: telefoneCliente,
+        telefone_cliente: telefone,
         ultima_mensagem_cliente_em: agora.toISOString(),
         janela_ate: new Date(agora.getTime() + 24 * 60 * 60_000).toISOString(),
         atualizado_em: agora.toISOString(),
@@ -71,7 +72,7 @@ export async function janelaAberta(empresaId: string, telefoneCliente: string): 
       .from('whatsapp_conversas')
       .select('janela_ate')
       .eq('empresa_id', empresaId)
-      .eq('telefone_cliente', telefoneCliente)
+      .eq('telefone_cliente', telefoneCanonicoMeta(telefoneCliente) ?? telefoneCliente)
       .maybeSingle();
     if (error || !data) return false;
     return new Date(data.janela_ate) > new Date();
@@ -302,7 +303,7 @@ interface DadosAgendamento {
  */
 export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: DadosAgendamento): Promise<void> {
   try {
-    const destino = normalizarWhatsapp(dados.clienteTelefone);
+    const destino = telefoneCanonicoMeta(dados.clienteTelefone) ?? normalizarWhatsapp(dados.clienteTelefone);
     if (!destino) return;
     const inicio = new Date(dados.inicioISO);
     const agora = new Date();
@@ -602,8 +603,8 @@ export async function processarCliqueBotao(
   const cliente = primeiro(ag.clientes);
   const servico = primeiro(ag.servicos);
   const profissional = primeiro(ag.profissionais);
-  const telefoneCliente = cliente ? normalizarWhatsapp(cliente.telefone) : null;
-  if (!telefoneCliente || telefoneCliente !== telefoneRemetente) {
+  const telefoneCliente = cliente ? telefoneCanonicoMeta(cliente.telefone) : null;
+  if (!telefoneCliente || telefoneCliente !== (telefoneCanonicoMeta(telefoneRemetente) ?? telefoneRemetente)) {
     return { resultado: 'telefone_nao_confere' };
   }
   const avaliacao = avaliarClique(

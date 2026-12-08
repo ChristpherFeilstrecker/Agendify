@@ -1,6 +1,6 @@
 import { planoDe, WHATSAPP_CUSTOS } from '../config/planos';
 import { db, type Empresa } from './empresaService';
-import { adicionarMinutos, normalizarWhatsapp } from '../utils/phoneDates';
+import { adicionarMinutos, normalizarWhatsapp, telefoneCanonicoMeta } from '../utils/phoneDates';
 import { garantirSemColisao } from './disponibilidadeService';
 import { enfileirarMensagensAgendamento, processarFilaEmpresa } from './whatsappService';
 
@@ -89,7 +89,7 @@ export async function ofertarVagaLiberada(
         db().from('profissionais').select('nome').eq('id', entrada.profissional_id).maybeSingle(),
       ]);
       if (!cliente || !profissional) continue;
-      const destino = normalizarWhatsapp(cliente.telefone);
+      const destino = telefoneCanonicoMeta(cliente.telefone) ?? normalizarWhatsapp(cliente.telefone);
       if (!destino) continue;
       const expira = adicionarMinutos(new Date(), OFERTA_MINUTOS);
       const { error: uError } = await db()
@@ -207,7 +207,7 @@ export async function processarCliqueOferta(
   if (!entrada) return { resultado: 'oferta_nao_encontrada' };
   const e = entrada as EntradaEspera;
   const { data: cliente } = await db().from('clientes').select('id, nome, telefone').eq('id', e.cliente_id).maybeSingle();
-  if (!cliente || normalizarWhatsapp(cliente.telefone) !== telefoneRemetente) {
+  if (!cliente || telefoneCanonicoMeta(cliente.telefone) !== (telefoneCanonicoMeta(telefoneRemetente) ?? telefoneRemetente)) {
     return { resultado: 'telefone_nao_confere' };
   }
   if (e.status !== 'ofertado' || !e.oferta_inicio || !e.oferta_fim) {

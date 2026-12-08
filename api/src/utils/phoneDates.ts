@@ -18,6 +18,22 @@ export function normalizarWhatsapp(valor: string): string | null {
   return null;
 }
 
+/**
+ * Forma canônica do telefone no WhatsApp/Meta (wa_id): celulares
+ * brasileiros aparecem SEM o 9 extra do DDD (ex.: o cliente digita
+ * 51 99472-8205 no site, mas a Meta entrega 555194728205). Toda
+ * comparação/gravação do lado WhatsApp usa esta forma, senão a
+ * janela de 24h e os cliques em botões não casam com o cadastro.
+ */
+export function telefoneCanonicoMeta(valor: string): string | null {
+  const normalizado = normalizarWhatsapp(valor);
+  if (!normalizado) return null;
+  if (normalizado.length === 13 && normalizado[4] === '9') {
+    return normalizado.slice(0, 4) + normalizado.slice(5);
+  }
+  return normalizado;
+}
+
 /** Horários são montados no fuso de Brasília (UTC-03:00, sem horário de verão). */
 export const OFFSET_BRASILIA = '-03:00';
 
