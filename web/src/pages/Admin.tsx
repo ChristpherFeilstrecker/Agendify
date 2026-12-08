@@ -606,8 +606,8 @@ export default function Admin() {
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
+                {a.presenca_confirmada && a.status === 'agendado' && <> <span className="selo-status selo-ok">✓ Confirmou presença</span></>}
                 {a.retorno_id && <span className="muted"> · Retorno</span>}
-                {a.presenca_confirmada && a.status === 'agendado' && <span className="ok"> · ✓ Presença confirmada</span>}
                 {a.pago && <span className="ok"> · ✓ Pago</span>}
                 <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
                 {a.status === 'cancelado' && a.cancelado_motivo === 'telefone_incorreto' && (
