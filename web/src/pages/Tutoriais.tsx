@@ -5,7 +5,7 @@ import { api } from '../api';
 type Tutorial = { chave: string; titulo: string; descricao: string; video_url: string | null; ordem: number };
 
 /** Guias escritos de cada aba (complementam os vídeos). */
-const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> = {
+const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string; imagem?: string; legenda?: string }> = {
   comecando: {
     intro: 'Bem-vindo ao PlinWeb! Você tem dois links: o de agendamento (para suas clientes) e o do painel (para você). O painel é onde você cadastra tudo; a cliente só usa o link de agendamento.',
     passos: [
@@ -19,6 +19,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   agenda: {
     intro: 'A Agenda mostra todos os agendamentos do dia, com serviço, cliente, telefone e valor. É aqui que você acompanha o movimento do salão.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692080827-9bf69c89.jpg',
+    legenda: 'A Agenda do dia, com os botões Marcar pago, Concluir e Cancelar.',
     passos: [
       'Use o campo Dia para ver qualquer data. Se tiver mais de uma profissional, filtre pelo nome dela.',
       'Quando o atendimento terminar, toque em Concluir. Só serviços concluídos entram no Financeiro.',
@@ -31,6 +33,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   equipe: {
     intro: 'Em Equipe você cadastra as profissionais do salão, os horários de cada uma e quem pode entrar no sistema.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692082952-37d96bef.jpg',
+    legenda: 'Horários de trabalho da profissional e o card Acesso ao sistema, onde você cria o login dela.',
     passos: [
       'Em Cadastrar profissional, preencha nome, especialidade, uma descrição curta e a foto. A foto e a descrição aparecem no site do salão.',
       'Selecione a profissional e cadastre os Horários de trabalho dela (dia da semana, início e fim). Só os horários dentro dessa grade ficam disponíveis para agendar.',
@@ -43,6 +47,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   servicos: {
     intro: 'Em Serviços você cadastra o que o salão oferece. Cada serviço pode ter preço e duração diferentes para cada profissional.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692084879-6f3cf4e4.jpg',
+    legenda: 'A lista de serviços, com preço e duração de cada profissional.',
     passos: [
       'Em Cadastrar serviço, escreva o nome e uma descrição curta (ela aparece para a cliente).',
       'Selecione quem faz esse serviço e informe o preço e a duração de cada profissional. O tempo bloqueado na agenda é exatamente essa duração.',
@@ -54,6 +60,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   financeiro: {
     intro: 'O Financeiro soma só os serviços concluídos e mostra quanto entrou, quanto custou e quanto sobrou. Disponível no plano Completo.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692086327-ea6c9629.jpg',
+    legenda: 'O Financeiro do período: receita, custos, comissão, WhatsApp e lucro.',
     passos: [
       'Escolha o período (De e Até) e toque em Consultar.',
       'Receita é a soma dos serviços concluídos. Custo de produtos vem dos produtos cadastrados em cada serviço.',
@@ -66,6 +74,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   whatsapp: {
     intro: 'As mensagens saem pelo WhatsApp da sua empresa: a confirmação logo após o agendamento e, nos planos Intermediário e Completo, os lembretes.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692088185-9992bcb3.jpg',
+    legenda: 'A aba WhatsApp: custos explicados, lembretes automáticos e o contador do mês.',
     passos: [
       'Cadastre o número do salão em Perfil (WhatsApp da empresa). É por ele que as clientes recebem as mensagens.',
       'A confirmação é enviada assim que a cliente agenda. Ela pode tocar em "Confirmar presença" na própria conversa.',
@@ -77,6 +87,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   site: {
     intro: 'O Site é a página completa do seu salão (pw.tec.br/seu-salao/site), com fotos, serviços, preços e botão de agendar. É um adicional de R$ 9,90/mês em qualquer plano.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692090032-a2801f8d.jpg',
+    legenda: 'A aba Site: escolha do modelo e os textos da página do salão.',
     passos: [
       'Escolha o modelo: Elegante, Minimalista ou Preto moderno. Tocou, salvou — pode trocar quando quiser.',
       'Preencha a frase da capa, o Sobre nós e as fotos: fachada, capa e até 8 fotos do seu trabalho.',
@@ -90,6 +102,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   pagamento: {
     intro: 'Aqui você paga a mensalidade do PlinWeb e acompanha o histórico. A mensalidade vence todo dia 10.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692091708-824ef98f.jpg',
+    legenda: 'A aba Pagamento: situação do teste e o histórico de mensalidades.',
     passos: [
       'O valor do mês aparece com o QR Code Pix e o código copia e cola, já com o valor exato (plano + site, se tiver + WhatsApp do mês anterior).',
       'Pague pelo app do seu banco e envie o comprovante aqui na aba. Seu acesso continua liberado enquanto confirmamos.',
@@ -101,6 +115,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   perfil: {
     intro: 'O Perfil é a identidade do salão: é o que a cliente vê ao abrir seu link de agendamento e no site.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692093240-aba1efd5.jpg',
+    legenda: 'O Perfil da empresa: nome, logo, cores e o Pix com valor exato.',
     passos: [
       'Nome de exibição, logo e cores: aparecem na tela de login da cliente e no site, deixando tudo com a cara do seu salão.',
       'Pix com valor exato: cadastre sua chave Pix e a cidade do recebedor. O sistema gera o QR já com o valor do serviço — a cliente não digita valor nenhum.',
@@ -112,6 +128,8 @@ const GUIAS: Record<string, { intro: string; passos: string[]; dica?: string }> 
   },
   folgas: {
     intro: 'Férias e folgas bloqueiam horários sem mexer na grade fixa de trabalho. Perfeito para feriado, férias ou aquela saída mais cedo.',
+    imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692094819-56e10b21.jpg',
+    legenda: 'A aba Férias e folgas: bloqueie dias inteiros ou só algumas horas.',
     passos: [
       'Escolha se a folga é da empresa inteira ou de uma profissional.',
       'Para dias inteiros, informe a data de início e de fim (férias, por exemplo).',
@@ -198,6 +216,12 @@ export default function Tutoriais() {
                   <div className="tutoriais-guia">
                     <h3>Guia escrito: {atual.titulo}</h3>
                     <p>{GUIAS[atual.chave].intro}</p>
+                    {GUIAS[atual.chave].imagem && (
+                      <figure className="tutoriais-figura">
+                        <img src={GUIAS[atual.chave].imagem} alt={GUIAS[atual.chave].legenda ?? atual.titulo} loading="lazy" />
+                        {GUIAS[atual.chave].legenda && <figcaption>{GUIAS[atual.chave].legenda}</figcaption>}
+                      </figure>
+                    )}
                     <ol>
                       {GUIAS[atual.chave].passos.map((p, i) => <li key={i}>{p}</li>)}
                     </ol>

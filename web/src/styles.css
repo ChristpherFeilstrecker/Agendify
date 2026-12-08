@@ -455,3 +455,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .tutoriais-guia h3 { margin-bottom: 8px; }
 .tutoriais-guia ol { padding-left: 22px; display: grid; gap: 8px; line-height: 1.55; }
 .tutoriais-dica { margin-top: 16px; background: #F5F3FF; border: 1px solid #DDD6FE; border-radius: 12px; padding: 12px 14px; }
+.tutoriais-figura { margin: 16px 0 4px; }
+.tutoriais-figura img { width: 100%; border-radius: 14px; border: 1px solid var(--borda); display: block; }
+.tutoriais-figura figcaption { color: #6b7280; font-size: 13px; text-align: center; margin-top: 6px; }
