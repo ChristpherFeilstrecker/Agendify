@@ -34,12 +34,19 @@ router.post(
       .eq('empresa_id', empresa.id)
       .or(filtroLogin);
     if (consulta.error && ['42703', 'PGRST204'].includes((consulta.error as { code?: string }).code ?? '')) {
-      // Script 26 ainda não rodado: usa as abas padrão.
+      // Script 26 ainda não rodado: mantém o vínculo, usa as abas padrão.
       consulta = await db()
         .from('usuarios_admin')
-        .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro')
+        .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro, profissional_id')
         .eq('empresa_id', empresa.id)
         .or(filtroLogin) as typeof consulta;
+      if (consulta.error && ['42703', 'PGRST204'].includes((consulta.error as { code?: string }).code ?? '')) {
+        consulta = await db()
+          .from('usuarios_admin')
+          .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro')
+          .eq('empresa_id', empresa.id)
+          .or(filtroLogin) as typeof consulta;
+      }
     }
     const { data: candidatos, error } = consulta;
     if (error) throw error;
