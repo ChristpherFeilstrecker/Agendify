@@ -265,11 +265,12 @@ export default function SiteEmpresa() {
               <div className="site-grade">
                 {servicos.map((s) => (
                   <article className="site-card" key={s.id}>
-                    <h3>{s.nome}</h3>
+                    <h3 className="site-servico-titulo">{s.nome} <small className="muted">{duracaoDe(s.id, Number(s.duracao_minutos))} min</small></h3>
                     {s.descricao && <p>{s.descricao}</p>}
-                    <p className="site-preco">a partir de {formatarPreco(precoDe(s.id, Number(s.preco)))}</p>
-                    <p className="muted">{duracaoDe(s.id, Number(s.duracao_minutos))} min</p>
-                    <Link className="btn" to={`/${slug}`}>Agendar</Link>
+                    <div className="site-servico-rodape">
+                      <p className="site-preco">a partir de {formatarPreco(precoDe(s.id, Number(s.preco)))}</p>
+                      <Link className="btn" to={`/${slug}`}>Agendar</Link>
+                    </div>
                   </article>
                 ))}
               </div>

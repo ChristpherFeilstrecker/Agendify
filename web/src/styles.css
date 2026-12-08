@@ -344,6 +344,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-card .btn { margin-top: auto; align-self: flex-start; }
 .site-card .site-preco { margin-top: auto; }
 .site-card .site-preco + .btn { margin-top: 10px; }
+.site-servico-titulo small { font-size: 13px; font-weight: 400; margin-left: 6px; white-space: nowrap; }
+.site-servico-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 10px; }
+.site-servico-rodape .site-preco { margin: 0; }
+.site-servico-rodape .btn { margin-top: 0; align-self: center; flex-shrink: 0; }
 .site-tema-c .site-preco { color: #8a6a35; }
 .site-tema-c .btn { background: #a17c3f; }
 .site-tema-a .site-preco { color: #1f2937; }
