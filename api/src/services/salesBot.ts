@@ -1,0 +1,703 @@
+/**
+ * Chatbot de vendas da PlinWeb — motor de conversa (protótipo).
+ *
+ * Desenho combinado com Christopher (2026-12-07):
+ * - NUNCA abordagem fria. O bot só conversa com quem respondeu SIM à
+ *   primeira mensagem manual de Christopher (opt-in).
+ * - O bot é a vendedora (persona); Christopher é o técnico e entra no
+ *   handoff (visita, negociação, dúvida técnica, reclamação).
+ * - Follow-up só para opt-in, no máximo 2, e para na hora no opt-out.
+ *
+ * Este arquivo é um motor PURO e testável: não envia nada pela Meta,
+ * não grava em banco e não altera o comportamento atual do sistema.
+ * Para ligar no futuro, o webhook de vendas chama
+ * `processarMensagemVendas` apenas se SALES_BOT_ENABLED=true
+ * (padrão: desligado) e envia as respostas pelo whatsappService.
+ *
+ * Roteiro completo e textos aprovados:
+ * goals/multi-tenant-beauty-booking-website/files/chatbot-vendas-roteiro.md
+ */
+
+export const SALES_BOT_ENABLED = process.env.SALES_BOT_ENABLED === 'true';
+
+/** Nome provisório da persona; Christopher escolhe o definitivo. */
+export const PERSONA_NOME = process.env.SALES_BOT_NOME?.trim() || 'Lia';
+
+export type EstadoBot =
+  | 'inicio'
+  | 'qualificacao'
+  | 'apresentacao'
+  | 'duvidas'
+  | 'fechamento'
+  | 'handoff'
+  | 'encerrado';
+
+export type AcaoBot =
+  | 'enviar_video'
+  | 'enviar_demo'
+  | 'enviar_cadastro'
+  | 'agendar_followup'
+  | 'escalar_christopher'
+  | 'registrar_optout';
+
+export interface ConversaVendas {
+  estado: EstadoBot;
+  /** Etapa da qualificação: segmento → agenda_hoje → profissionais → dor. */
+  etapaQualificacao: 'segmento' | 'agenda_hoje' | 'profissionais' | 'dor' | 'concluida';
+  segmento: string | null;
+  comoAgendaHoje: 'caderno' | 'whatsapp' | 'sistema' | 'outro' | null;
+  sistemaAtual: string | null;
+  profissionais: number | null;
+  dor: 'faltas' | 'tempo' | 'organizacao' | 'outra' | null;
+  viuApresentacao: boolean;
+  followUpsEnviados: number;
+  /** Quantas vezes seguidas o bot não entendeu (2 = oferece handoff). */
+  naoEntendeuSeguidas: number;
+  optOut: boolean;
+  motivoHandoff: string | null;
+}
+
+export interface RespostaBot {
+  respostas: string[];
+  acoes: AcaoBot[];
+  conversa: ConversaVendas;
+}
+
+export function criarConversa(): ConversaVendas {
+  return {
+    estado: 'inicio',
+    etapaQualificacao: 'segmento',
+    segmento: null,
+    comoAgendaHoje: null,
+    sistemaAtual: null,
+    profissionais: null,
+    dor: null,
+    viuApresentacao: false,
+    followUpsEnviados: 0,
+    naoEntendeuSeguidas: 0,
+    optOut: false,
+    motivoHandoff: null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Utilidades de texto                                                 */
+/* ------------------------------------------------------------------ */
+
+function normalizar(texto: string): string {
+  return texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function contemAlguma(texto: string, termos: string[]): boolean {
+  return termos.some((t) => {
+    // Termo de uma palavra só casa com fronteira de palavra, para
+    // "app" não casar dentro de "whatsapp" nem "caro" dentro de outra.
+    if (!t.includes(' ')) {
+      return new RegExp(`(^| )${t}( |$)`).test(texto);
+    }
+    return texto.includes(t);
+  });
+}
+
+function extrairNumero(texto: string): number | null {
+  const digito = texto.match(/\d+/);
+  if (digito) return parseInt(digito[0], 10);
+  const palavras: Record<string, number> = {
+    um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5,
+    seis: 6, sete: 7, oito: 8, nove: 9, dez: 10,
+  };
+  for (const [palavra, valor] of Object.entries(palavras)) {
+    if (new RegExp(`\\b${palavra}\\b`).test(texto)) return valor;
+  }
+  if (contemAlguma(texto, ['so eu', 'sozinha', 'sozinho', 'eu mesma', 'eu mesmo', 'só eu'])) return 1;
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Textos (espelham chatbot-vendas-roteiro.md)                         */
+/* ------------------------------------------------------------------ */
+
+const LINKS = {
+  cadastro: 'pw.tec.br/cadastro',
+  demo: 'pw.tec.br/salao-teste',
+  tutoriais: 'pw.tec.br/tutoriais',
+};
+
+function textoAbertura(): string[] {
+  return [
+    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 O Christopher me passou teu contato porque tu topou ver como funciona. Prometo ser rápida.`,
+    'Pra eu te mostrar o que faz sentido pro teu negócio: o que tu faz hoje? Salão, barbearia, estética...?',
+  ];
+}
+
+function textoPlanos(): string {
+  return (
+    'Os planos são: *Básico R$ 19,90/mês* (agenda + confirmação no WhatsApp), ' +
+    '*Intermediário R$ 29,90/mês* (+ lembretes pra cliente não faltar) e ' +
+    '*Completo R$ 49,00/mês* (+ financeiro e vários profissionais). ' +
+    'E tu tem *2 meses grátis* pra testar sem compromisso.'
+  );
+}
+
+function recomendacao(c: ConversaVendas): string {
+  if ((c.profissionais ?? 1) >= 2) {
+    return 'Como vocês são mais de uma pessoa atendendo, o que costuma valer mais é o *Completo*: agenda de todo mundo separada, financeiro por profissional — e os R$ 49,00 divididos entre a equipe saem bem leves.';
+  }
+  if (c.dor === 'faltas') {
+    return 'Como o que mais te incomoda é falta, o *Intermediário* é o que resolve: ele manda lembrete 1 dia antes e na manhã do horário, e a cliente confirma ou cancela com um toque.';
+  }
+  return 'Pro teu caso, o *Básico* já resolve: agenda online com confirmação no WhatsApp por R$ 19,90. Se depois quiseres os lembretes, é só subir de plano.';
+}
+
+function textoApresentacao(c: ConversaVendas): string[] {
+  const msgs = [
+    'Perfeito, obrigada! Funciona assim: tua cliente recebe o link do teu negócio, escolhe profissional, serviço e horário sozinha — sem baixar aplicativo, só nome e telefone. O horário cai na tua agenda e ela recebe a confirmação no WhatsApp na hora.',
+    `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${LINKS.demo} — é um salão de mentira, pode agendar à vontade pra testar.`,
+    textoPlanos(),
+    recomendacao(c),
+    'Quer que eu te mande o link pra testar grátis, ou preferes tirar alguma dúvida antes?',
+  ];
+  return msgs;
+}
+
+function textoFechamento(): string[] {
+  return [
+    `Quer testar? O cadastro leva 2 minutos e já libera os 2 meses grátis: ${LINKS.cadastro}. Tu mesma crias teu acesso e já sais agendando.`,
+    'Se preferires, o Christopher — nosso técnico — pode passar aí no fim do dia ou no sábado pra te mostrar pessoalmente, sem compromisso. O que tu preferes?',
+  ];
+}
+
+function textoHandoff(motivo: string): string {
+  return `Essa parte quem resolve melhor é o Christopher, nosso técnico. Já passei nossa conversa pra ele (${motivo}) e ele te chama por aqui ainda hoje. Obrigada pela paciência 😊`;
+}
+
+const TEXTO_OPTOUT =
+  'Entendido, desculpa o incômodo! Não te mando mais nada. Se um dia precisares de agenda online, o site é pw.tec.br. Obrigada pelo teu tempo 🙏';
+
+/* ------------------------------------------------------------------ */
+/* FAQ e objeções                                                      */
+/* ------------------------------------------------------------------ */
+
+interface EntradaFaq {
+  id: string;
+  termos: string[];
+  resposta: string;
+}
+
+const FAQ: EntradaFaq[] = [
+  {
+    id: 'preco',
+    termos: ['preco', 'quanto custa', 'quanto e', 'valor', 'planos', 'mensalidade quanto'],
+    resposta:
+      'São 3 planos: *Básico R$ 19,90/mês* (agenda online + confirmação no WhatsApp), *Intermediário R$ 29,90/mês* (tudo do Básico + lembretes 1 dia antes e na manhã do horário, pra reduzir falta) e *Completo R$ 49,00/mês* (tudo + controle financeiro, custo de produto por serviço e vários profissionais). E os 2 primeiros meses são grátis pra testar.',
+  },
+  {
+    id: 'teste',
+    termos: ['teste gratis', 'gratis mesmo', 'periodo de teste', 'meses gratis', 'cobrado no teste', 'paga no teste'],
+    resposta:
+      'É grátis mesmo: 2 meses sem pagar o plano, sem cartão de crédito. A única coisa que pode ser cobrada no teste é o uso do WhatsApp acima de R$ 5,00 no mês — e isso só acontece com um volume bem alto de lembretes. A maioria não paga nada no teste.',
+  },
+  {
+    id: 'custo-whatsapp',
+    termos: ['custo do whatsapp', 'custa o whatsapp', 'por mensagem', 'cobra mensagem', 'taxa whatsapp', 'whatsapp pago', 'paga whatsapp'],
+    resposta:
+      'É simples: mensagem que a cliente te manda é grátis. O sistema respondendo na hora também é grátis, até 1.000 respostas por mês. Só o lembrete em outro dia custa 4 centavos por mensagem. E responder na mão pelo aplicativo nunca custa nada. No fim do mês, o uso vem somado na mensalidade, com tudo discriminado.',
+  },
+  {
+    id: 'como-agenda',
+    termos: ['como a cliente agenda', 'como agenda', 'como funciona o agendamento', 'como marca', 'como a cliente marca'],
+    resposta:
+      'Ela abre teu link (pw.tec.br/teu-negocio), digita nome e telefone — sem senha e sem baixar nada — escolhe a profissional, o serviço e o horário livre. Confirmou, recebe a confirmação no WhatsApp. Tu acompanhas tudo na agenda do painel.',
+  },
+  {
+    id: 'aplicativo',
+    termos: ['baixar aplicativo', 'precisa de app', 'tem aplicativo', 'instalar', 'baixar app'],
+    resposta:
+      'Não precisa baixar nada, nem tu nem a cliente. Tudo funciona no navegador do celular: a cliente agenda pelo link e tu gerencias pelo painel, que abre como um site comum.',
+  },
+  {
+    id: 'pix',
+    termos: ['pix', 'pagamento da cliente', 'cliente paga', 'receber pagamento'],
+    resposta:
+      'Tem Pix com valor exato: o sistema gera o QR Code já com o valor do serviço, a cliente só escaneia e paga — não digita valor nenhum. Se ela fizer dois serviços, sai um Pix único com a soma.',
+  },
+  {
+    id: 'site',
+    termos: ['site do salao', 'faz site', 'tem site', 'pagina', 'dominio'],
+    resposta:
+      'Sim! Por +R$ 9,90/mês o teu negócio ganha uma página completa (fotos, serviços, preços, promoções e botão de agendar) no endereço pw.tec.br/teu-negocio/site. Se quiseres um domínio só teu, a gente registra e configura por R$ 40/ano; se já tiveres o domínio, apontamos sem custo.',
+  },
+  {
+    id: 'financeiro',
+    termos: ['financeiro', 'lucro', 'controle de caixa', 'quanto ganhei', 'relatorio'],
+    resposta:
+      'Tem, no plano Completo: ele soma os serviços concluídos, desconta o custo dos produtos de cada serviço e mostra o lucro do dia, da semana ou do mês — separado por profissional, se quiseres.',
+  },
+  {
+    id: 'cancelar',
+    termos: ['cancelar', 'cancela', 'multa', 'fidelidade', 'sair do plano', 'encerrar'],
+    resposta:
+      'Sem multa e sem fidelidade: é só avisar que a gente encerra. Tu não ficas presa a contrato nenhum — a ideia é tu ficares porque funciona, não por obrigação.',
+  },
+  {
+    id: 'suporte',
+    termos: ['suporte', 'ajuda', 'se travar', 'se der problema', 'atendimento'],
+    resposta: `Tem suporte dentro do próprio painel, e tutoriais em vídeo e escritos de cada área em ${LINKS.tutoriais}. E o Christopher, nosso técnico, atende pessoalmente quando precisa — ele é aqui de Rolante mesmo.`,
+  },
+  {
+    id: 'seguranca',
+    termos: ['seguro', 'seguranca', 'dados', 'privacidade', 'vazam', 'lgpd'],
+    resposta:
+      'Sim, é seguro. Cada negócio tem seus dados separados dos outros, o painel pede senha e a cliente só entra com nome e telefone dela. A gente não vende nem compartilha dado de cliente com ninguém.',
+  },
+  {
+    id: 'outro-sistema',
+    termos: ['outro sistema', 'ja uso', 'uso o', 'trocar de sistema', 'migrar', 'salao vip', 'concorrente usa'],
+    resposta:
+      'Depende do que tu pagas hoje e do que usas. A PlinWeb é mais simples e os planos começam em R$ 19,90, com 2 meses grátis pra testar lado a lado sem compromisso. Se quiseres, o Christopher te ajuda a cadastrar teus serviços e profissionais pra tu não começares do zero.',
+  },
+  {
+    id: 'instagram',
+    termos: ['instagram', 'rede social', 'facebook', 'nao tenho insta'],
+    resposta:
+      'Funciona mesmo sem Instagram! O link de agendamento pode ir na bio, mas também pode ser mandado direto no WhatsApp, impresso num cartão ou colado na porta do salão. Quem tem Instagram ganha um canal a mais, mas não é obrigatório.',
+  },
+  {
+    id: 'pagamento-mensalidade',
+    termos: ['como pago', 'forma de pagamento', 'pagar a mensalidade', 'boleto', 'cartao de credito', 'vencimento'],
+    resposta:
+      'Por Pix, todo dia 10, com QR Code de valor exato dentro do painel. Tem tolerância até o dia 17, então sem estresse se atrasar uns dias.',
+  },
+  {
+    id: 'lembretes',
+    termos: ['lembrete', 'lembra a cliente', 'avisa a cliente', 'falta', 'faltas', 'nao aparece', 'bolo'],
+    resposta:
+      'Nos planos Intermediário e Completo, o sistema manda lembrete 1 dia antes e na manhã do horário, pelo WhatsApp da tua empresa. A cliente confirma ou cancela com um toque — é o que mais reduz falta. No Básico, ela recebe a confirmação logo após agendar.',
+  },
+];
+
+interface EntradaObjecao {
+  id: string;
+  termos: string[];
+  resposta: string;
+  acao?: AcaoBot;
+}
+
+const OBJECOES: EntradaObjecao[] = [
+  {
+    id: 'caro',
+    termos: ['caro', 'ta caro', 'muito caro', 'caro demais', 'nao tenho condicao', 'sem condicao', 'apertado'],
+    resposta:
+      'Entendo. Só pra comparar: o Básico sai R$ 19,90 — menos de R$ 1 por dia útil. Se ele evitar 2 faltas no mês, já se pagou. E tu testas 2 meses grátis antes de decidir qualquer coisa.',
+  },
+  {
+    id: 'caderno',
+    termos: ['caderno', 'agenda de papel', 'funciona assim', 'sempre foi assim'],
+    resposta:
+      'Caderno funciona mesmo — até o dia em que ele fica em casa, molha, ou a cliente marca pelo WhatsApp às 22h e tu só vês no outro dia. Com o link, ela agenda na hora e tu não paras de atender pra responder. Testa os 2 meses grátis e compara com calma.',
+  },
+  {
+    id: 'concorrente',
+    termos: ['concorrente', 'outro cobra', 'cobra 20', 'mais barato', 'outro sistema e'],
+    resposta:
+      'Tem sistema bom por esse preço mesmo. A diferença aqui: o lembrete automático no WhatsApp da tua empresa (que é o que mais reduz falta), o Pix com valor exato e o suporte de quem é daqui. E o Básico custa R$ 19,90, ou seja, no mesmo patamar — com 2 meses grátis pra tu comparares de verdade.',
+  },
+  {
+    id: 'tempo-aprender',
+    termos: ['sem tempo', 'nao tenho tempo', 'aprender', 'complicado', 'dificil de usar', 'nao sei mexer'],
+    resposta:
+      'O cadastro leva uns 2 minutos e os tutoriais mostram cada tela em vídeo curto. E se travares em algo, o Christopher passa aí e deixa tudo montado contigo. A parte difícil é só o primeiro dia.',
+  },
+  {
+    id: 'clientes-velhas',
+    termos: ['clientes velhas', 'mais velhas', 'idosa', 'senhoras', 'nao vao usar', 'nao sabem mexer'],
+    resposta:
+      'Essa é a dúvida mais comum — e a experiência é o contrário: como é só nome e telefone, sem senha e sem aplicativo, quem usa WhatsApp consegue. E quem preferir continua ligando ou chamando no WhatsApp, que tu agendas por ela no painel em segundos.',
+  },
+  {
+    id: 'pensar',
+    termos: ['vou pensar', 'depois eu vejo', 'mais tarde', 'semana que vem', 'agora nao'],
+    resposta: `Claro, sem pressa nenhuma. Te deixo a demonstração aqui pra mexeres quando quiseres: ${LINKS.demo}. Amanhã eu passo rapidinho só pra saber se surgiu alguma dúvida, pode ser?`,
+    acao: 'agendar_followup',
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/* Detecção de intenções                                               */
+/* ------------------------------------------------------------------ */
+
+const TERMOS_OPTOUT = [
+  'parar', 'pare', 'nao quero', 'não quero', 'sai daqui', 'sair', 'remover',
+  'nao me manda', 'não me manda', 'chega', 'desisto', 'sem interesse',
+  'nao tenho interesse', 'não tenho interesse',
+];
+
+const TERMOS_HUMANO = [
+  'falar com humano', 'falar com uma pessoa', 'falar com alguem', 'atendente',
+  'pessoa de verdade', 'humano', 'christopher', 'dono', 'responsavel',
+];
+
+const TERMOS_CADASTRO = [
+  'quero testar', 'quero cadastrar', 'me cadastra', 'quero comecar',
+  'quero começar', 'manda o link', 'link de cadastro', 'quero assinar',
+  'vou testar', 'quero o teste', 'topo', 'quero sim', 'manda ai', 'manda aí',
+];
+
+const TERMOS_VISITA = [
+  'visita', 'passar aqui', 'passa aqui', 'passem aqui', 'passar ai', 'vem aqui',
+  'venham', 'pessoalmente', 'presencial', 'mostrar pessoalmente', 'mostra aqui',
+  'vem ca', 'vem cá',
+];
+
+const TERMOS_DESCONTO = [
+  'desconto', 'mais barato pra mim', 'faz por menos', 'condicao especial',
+  'condição especial', 'negociar', 'abaixa', 'promocao pra mim',
+];
+
+const TERMOS_RECLAMACAO = [
+  'reclamacao', 'reclamação', 'problema serio', 'insatisfeito', 'insatisfeita',
+  'pessimo', 'péssimo', 'horrivel', 'horrível', 'vergonha',
+];
+
+const SEGMENTOS: { termos: string[]; nome: string }[] = [
+  { termos: ['barbearia', 'barbeiro', 'barba'], nome: 'barbearia' },
+  { termos: ['manicure', 'pedicure', 'unha', 'nail'], nome: 'manicure/pedicure' },
+  { termos: ['cilios', 'sobrancelha', 'lash'], nome: 'cílios/sobrancelhas' },
+  { termos: ['maquiagem', 'make'], nome: 'maquiagem' },
+  { termos: ['estetica', 'depilacao', 'facial'], nome: 'estética' },
+  { termos: ['pilates'], nome: 'pilates' },
+  { termos: ['massagem', 'massoterapia'], nome: 'massagem' },
+  { termos: ['quiropraxia', 'quiro'], nome: 'quiropraxia' },
+  { termos: ['tatuagem', 'tattoo', 'piercing'], nome: 'tatuagem' },
+  { termos: ['clinica', 'consultorio', 'dentista', 'odonto'], nome: 'clínica' },
+  { termos: ['pet', 'veterinaria', 'banho e tosa'], nome: 'pet' },
+  { termos: ['salao', 'cabeleireira', 'cabeleireiro', 'cabelo', 'beleza'], nome: 'salão de beleza' },
+];
+
+function detectarSegmento(texto: string): string | null {
+  for (const s of SEGMENTOS) {
+    if (contemAlguma(texto, s.termos)) return s.nome;
+  }
+  return null;
+}
+
+function detectarComoAgenda(texto: string): { tipo: ConversaVendas['comoAgendaHoje']; sistema: string | null } {
+  if (contemAlguma(texto, ['caderno', 'papel', 'agenda fisica', 'anoto'])) return { tipo: 'caderno', sistema: null };
+  if (contemAlguma(texto, ['sistema', 'aplicativo', 'app', 'programa', 'plataforma', 'salao vip', 'outro sistema'])) {
+    const sistema = contemAlguma(texto, ['salao vip']) ? 'Salão VIP' : null;
+    return { tipo: 'sistema', sistema };
+  }
+  if (contemAlguma(texto, ['whatsapp', 'mensagem', 'na mao', 'direto comigo'])) return { tipo: 'whatsapp', sistema: null };
+  return { tipo: 'outro', sistema: null };
+}
+
+function detectarDor(texto: string): ConversaVendas['dor'] {
+  if (contemAlguma(texto, ['falta', 'faltam', 'nao aparece', 'nao vem', 'bolo', 'esquece', 'esquecem'])) return 'faltas';
+  if (contemAlguma(texto, ['tempo', 'respondendo', 'responder', 'celular', 'mensagem', 'parar de atender'])) return 'tempo';
+  if (contemAlguma(texto, ['organizacao', 'organizar', 'bagunca', 'confusao', 'horario trocado', 'marcar errado'])) return 'organizacao';
+  return 'outra';
+}
+
+function buscarFaq(texto: string): EntradaFaq | null {
+  // Vence o FAQ cujo termo que casou é o mais longo (mais específico):
+  // "quanto custa o WhatsApp" casa com custo-whatsapp, não com preço.
+  let melhor: EntradaFaq | null = null;
+  let melhorTamanho = 0;
+  for (const faq of FAQ) {
+    for (const termo of faq.termos) {
+      if (texto.includes(termo) && termo.length > melhorTamanho) {
+        melhor = faq;
+        melhorTamanho = termo.length;
+      }
+    }
+  }
+  return melhor;
+}
+
+function buscarObjecao(texto: string): EntradaObjecao | null {
+  for (const o of OBJECOES) {
+    if (contemAlguma(texto, o.termos)) return o;
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fallback por IA (TODO — não chama API externa neste protótipo)      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * TODO (pós-Meta): quando o número estiver conectado, esta função pode
+ * chamar um modelo de IA com o roteiro como contexto para responder
+ * perguntas fora do FAQ — sempre com as regras: nunca inventar preço,
+ * prazo ou função; na dúvida, escalar para Christopher.
+ * Por enquanto retorna null e o motor usa a resposta de cortesia.
+ */
+export async function responderComIA(
+  _conversa: ConversaVendas,
+  _mensagem: string,
+): Promise<string | null> {
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Motor principal                                                     */
+/* ------------------------------------------------------------------ */
+
+function handoff(c: ConversaVendas, motivo: string): RespostaBot {
+  c.estado = 'handoff';
+  c.motivoHandoff = motivo;
+  return { respostas: [textoHandoff(motivo)], acoes: ['escalar_christopher'], conversa: c };
+}
+
+function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: string): RespostaBot {
+  switch (c.etapaQualificacao) {
+    case 'segmento': {
+      c.segmento = detectarSegmento(texto) ?? textoBruto.trim();
+      c.etapaQualificacao = 'agenda_hoje';
+      return {
+        respostas: [
+          `Legal! E hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?`,
+        ],
+        acoes: [],
+        conversa: c,
+      };
+    }
+    case 'agenda_hoje': {
+      const { tipo, sistema } = detectarComoAgenda(texto);
+      c.comoAgendaHoje = tipo;
+      c.sistemaAtual = sistema;
+      c.etapaQualificacao = 'profissionais';
+      const extra =
+        tipo === 'sistema'
+          ? 'Entendi — então já conheces agendamento online, isso facilita a comparação. '
+          : tipo === 'whatsapp'
+            ? 'Entendi — hoje tu paras o que estás fazendo pra responder cada mensagem, né? '
+            : '';
+      return {
+        respostas: [`${extra}Tu atendes sozinha ou tem mais gente contigo? Quantos profissionais, mais ou menos?`],
+        acoes: [],
+        conversa: c,
+      };
+    }
+    case 'profissionais': {
+      const n = extrairNumero(texto);
+      c.profissionais = n ?? 1;
+      c.etapaQualificacao = 'dor';
+      return {
+        respostas: [
+          'E o que mais te incomoda hoje: cliente que falta, tempo gasto respondendo mensagem, ou a bagunça pra organizar os horários?',
+        ],
+        acoes: [],
+        conversa: c,
+      };
+    }
+    case 'dor': {
+      c.dor = detectarDor(texto);
+      c.etapaQualificacao = 'concluida';
+      c.estado = 'apresentacao';
+      c.viuApresentacao = true;
+      return {
+        respostas: textoApresentacao(c),
+        acoes: ['enviar_video', 'enviar_demo'],
+        conversa: c,
+      };
+    }
+    default:
+      return { respostas: textoApresentacao(c), acoes: [], conversa: c };
+  }
+}
+
+/**
+ * Processa uma mensagem recebida do lead e devolve as respostas do bot.
+ * Função pura (exceto o TODO de IA): quem chama decide como enviar.
+ */
+export function processarMensagem(conversa: ConversaVendas, mensagemBruta: string): RespostaBot {
+  const c: ConversaVendas = { ...conversa };
+  const texto = normalizar(mensagemBruta);
+
+  if (c.estado === 'encerrado' || c.optOut) {
+    return { respostas: [], acoes: [], conversa: c };
+  }
+  if (c.estado === 'handoff') {
+    return {
+      respostas: ['Já passei pra ele — o Christopher te responde por aqui mesmo, tá? 😊'],
+      acoes: [],
+      conversa: c,
+    };
+  }
+
+  // 1) Opt-out tem prioridade absoluta.
+  if (contemAlguma(texto, TERMOS_OPTOUT.map(normalizar))) {
+    c.estado = 'encerrado';
+    c.optOut = true;
+    return { respostas: [TEXTO_OPTOUT], acoes: ['registrar_optout'], conversa: c };
+  }
+
+  // 2) Pedido de humano / desconto / reclamação → Christopher.
+  if (contemAlguma(texto, TERMOS_HUMANO)) return handoff(c, 'pedido de atendimento humano');
+  if (contemAlguma(texto, TERMOS_DESCONTO.map(normalizar))) return handoff(c, 'negociação de preço');
+  if (contemAlguma(texto, TERMOS_RECLAMACAO.map(normalizar))) return handoff(c, 'reclamação');
+
+  // 3) Início: só entra quem respondeu SIM (ou saudação equivalente).
+  if (c.estado === 'inicio') {
+    if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
+      c.estado = 'qualificacao';
+      return { respostas: textoAbertura(), acoes: [], conversa: c };
+    }
+    // Sem SIM claro, o bot não insiste: encerra com educação.
+    c.estado = 'encerrado';
+    return {
+      respostas: ['Sem problema! Se um dia quiseres ver como funciona, é só me chamar por aqui. Obrigada 🙏'],
+      acoes: [],
+      conversa: c,
+    };
+  }
+
+  // 4) Intenção de cadastro → fechamento direto.
+  if (contemAlguma(texto, TERMOS_CADASTRO.map(normalizar)) && c.estado !== 'qualificacao') {
+    c.estado = 'fechamento';
+    return {
+      respostas: [
+        `Perfeito! É só entrar em ${LINKS.cadastro}, preencher teus dados e criar teu acesso — leva uns 2 minutos e já libera os 2 meses grátis.`,
+        `Depois de cadastrar, os tutoriais em ${LINKS.tutoriais} mostram cada tela. E se travares em algo, me chama aqui que eu te ajudo ou chamo o Christopher.`,
+      ],
+      acoes: ['enviar_cadastro'],
+      conversa: c,
+    };
+  }
+
+  // 5) Pedido de visita → Christopher confirma o horário.
+  if (contemAlguma(texto, TERMOS_VISITA.map(normalizar)) && c.estado !== 'qualificacao') {
+    return handoff(c, 'pedido de visita presencial');
+  }
+
+  // 6) FAQ vale em qualquer etapa depois da abertura. Na qualificação,
+  // só interrompe se for pergunta de verdade ("Quanto custa?") — senão
+  // a resposta da etapa ("cliente que falta") seria roubada pelo FAQ.
+  const parecePergunta =
+    mensagemBruta.includes('?') ||
+    /^(quanto|como|qual|quais|tem|voces|da pra|precisa|e se|posso|consigo)\b/.test(texto);
+  const faq = c.estado === 'qualificacao' && !parecePergunta ? null : buscarFaq(texto);
+  if (faq) {
+    c.naoEntendeuSeguidas = 0;
+    const respostas = [faq.resposta];
+    if (c.estado === 'qualificacao') {
+      respostas.push('Mas me conta: ' + perguntaAtual(c));
+    } else if (c.estado === 'apresentacao' || c.estado === 'duvidas') {
+      c.estado = 'duvidas';
+      respostas.push('Quer que eu te mande o link pra testar grátis, ou tens mais alguma dúvida?');
+    }
+    return { respostas, acoes: [], conversa: c };
+  }
+
+  // 7) Na qualificação, a resposta da etapa vem primeiro; se ela também
+  // for uma objeção ("uso caderno"), a resposta da objeção entra antes
+  // da próxima pergunta, sem atropelar o fluxo.
+  if (c.estado === 'qualificacao') {
+    const r = avancarQualificacao(c, mensagemBruta, texto);
+    const objecao = buscarObjecao(texto);
+    if (objecao && objecao.id !== 'pensar') {
+      r.respostas = [objecao.resposta, ...r.respostas];
+    }
+    return r;
+  }
+
+  // 8) Objeções (fora da qualificação).
+  const objecao = buscarObjecao(texto);
+  if (objecao) {
+    c.naoEntendeuSeguidas = 0;
+    if (objecao.id === 'pensar') c.estado = 'fechamento';
+    else if (c.estado === 'apresentacao') c.estado = 'duvidas';
+    return {
+      respostas: [objecao.resposta],
+      acoes: objecao.acao ? [objecao.acao] : [],
+      conversa: c,
+    };
+  }
+
+  // 9) Fluxo por estado.
+  if (c.estado === 'apresentacao' || c.estado === 'duvidas') {
+    if (contemAlguma(texto, ['sim', 'quero', 'pode', 'manda', 'ok', 'beleza', 'fechado'])) {
+      c.estado = 'fechamento';
+      return { respostas: textoFechamento(), acoes: ['enviar_cadastro'], conversa: c };
+    }
+  }
+
+  if (c.estado === 'fechamento') {
+    if (contemAlguma(texto, ['visita', 'passar', 'pessoalmente', 'sabado', 'sábado', 'noite'])) {
+      return handoff(c, 'pedido de visita presencial');
+    }
+    if (contemAlguma(texto, ['cadastro', 'testar', 'sozinha', 'sozinho', 'eu mesma', 'eu mesmo'])) {
+      return {
+        respostas: [
+          `Combinado! O link é ${LINKS.cadastro} — 2 minutos e os 2 meses grátis estão liberados. Qualquer dúvida no caminho, me chama aqui 😊`,
+        ],
+        acoes: ['enviar_cadastro'],
+        conversa: c,
+      };
+    }
+  }
+
+  // 9) Não entendeu: cortesia; na segunda seguida, oferece o Christopher.
+  c.naoEntendeuSeguidas += 1;
+  if (c.naoEntendeuSeguidas >= 2) {
+    return handoff(c, 'dúvida fora do roteiro');
+  }
+  return {
+    respostas: [
+      'Boa pergunta! Pra não te passar informação errada, deixa eu confirmar isso direitinho. Enquanto isso: queres que eu te mostre como funciona o teste grátis, ou preferes falar direto com o Christopher, nosso técnico?',
+    ],
+    acoes: [],
+    conversa: c,
+  };
+}
+
+function perguntaAtual(c: ConversaVendas): string {
+  switch (c.etapaQualificacao) {
+    case 'segmento':
+      return 'o que tu faz hoje? Salão, barbearia, estética...?';
+    case 'agenda_hoje':
+      return 'como tu marcas os horários hoje? Caderno, WhatsApp na mão, ou já usas algum sistema?';
+    case 'profissionais':
+      return 'tu atendes sozinha ou tem mais gente contigo?';
+    case 'dor':
+      return 'o que mais te incomoda hoje: cliente que falta, tempo respondendo mensagem, ou organizar os horários?';
+    default:
+      return 'queres testar grátis ou tens mais alguma dúvida?';
+  }
+}
+
+/**
+ * Mensagem de follow-up para quem pediu tempo (só opt-in).
+ * Retorna null quando não cabe mais follow-up (opt-out, handoff ou
+ * já foram 2). Quem chama agenda o envio; aqui só gera o texto.
+ */
+export function gerarFollowUp(conversa: ConversaVendas): { texto: string; conversa: ConversaVendas } | null {
+  const c: ConversaVendas = { ...conversa };
+  if (c.optOut || c.estado === 'encerrado' || c.estado === 'handoff') return null;
+  if (c.followUpsEnviados >= 2) return null;
+  c.followUpsEnviados += 1;
+  const texto =
+    c.followUpsEnviados === 1
+      ? 'Oi! Só passando pra saber se conseguiste dar uma olhada no vídeo. Qualquer dúvida, me chama por aqui 😊'
+      : `Oi! Não quero te incomodar — só deixo o link da demonstração aqui de novo: ${LINKS.demo}. Se um dia fizer sentido, o teste de 2 meses continua valendo. Abraço!`;
+  return { texto, conversa: c };
+}
+
+/**
+ * Ponto de entrada para o futuro webhook de vendas.
+ * Com SALES_BOT_ENABLED desligado (padrão), não responde nada.
+ */
+export function processarMensagemVendas(
+  conversa: ConversaVendas,
+  mensagem: string,
+): RespostaBot | null {
+  if (!SALES_BOT_ENABLED) return null;
+  return processarMensagem(conversa, mensagem);
+}
