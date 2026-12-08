@@ -262,7 +262,7 @@ export default function Landing() {
           <div className="landing-equipe">
             <div className="landing-pessoa">
               <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796721283196-d5dcf36c.jpg" alt="Michele, CEO e Finanças da PlinWeb" loading="lazy" />
-              <strong>Michele Thais Boulki</strong>
+              <strong>Michele Thais Bohlke</strong>
               <span>CEO e Finanças</span>
               <p>Cuida da empresa e das contas, para o sistema continuar simples e com preço justo.</p>
             </div>
