@@ -94,11 +94,40 @@ router.post('/webhook', async (req, res) => {
           .select('empresa_id')
           .eq('meta_phone_number_id', phoneNumberId)
           .maybeSingle();
-        if (!conexao) continue;
+        let empresaId = conexao?.empresa_id as string | undefined;
+        if (!empresaId && phoneNumberId === process.env.PLATAFORMA_META_PHONE_NUMBER_ID) {
+          // Número da plataforma: vincula à empresa dona desse WhatsApp
+          // (ex.: Salão Teste) e registra a conexão automaticamente.
+          const numeroExibido = String(metadata.display_phone_number ?? '').replace(/\D/g, '');
+          if (numeroExibido) {
+            const { data: dona } = await db()
+              .from('empresas')
+              .select('id')
+              .eq('whatsapp_telefone', numeroExibido)
+              .maybeSingle();
+            if (dona) {
+              empresaId = dona.id as string;
+              await db()
+                .from('whatsapp_conexoes')
+                .upsert(
+                  {
+                    empresa_id: empresaId,
+                    provedor: 'meta_cloud',
+                    meta_phone_number_id: phoneNumberId,
+                    status: 'conectado',
+                    conectado_em: new Date().toISOString(),
+                    atualizado_em: new Date().toISOString(),
+                  },
+                  { onConflict: 'empresa_id' },
+                );
+            }
+          }
+        }
+        if (!empresaId) continue;
         const { data: empresa } = await db()
           .from('empresas')
           .select('id, slug, nome_exibicao')
-          .eq('id', conexao.empresa_id)
+          .eq('id', empresaId)
           .maybeSingle();
         if (!empresa) continue;
         for (const message of messages) {
