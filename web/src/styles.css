@@ -486,3 +486,12 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .tutoriais-secao, .tutoriais-secao.invertida { flex-direction: column; }
   .tutoriais-secao .tutoriais-figura { width: 100%; }
 }
+
+/* Política de privacidade */
+.privacidade { max-width: 760px; margin: 0 auto; padding: 24px 20px 48px; text-align: left; }
+.privacidade h1 { font-size: 28px; margin-bottom: 4px; }
+.privacidade-data { color: #888; font-size: 14px; margin-bottom: 20px; }
+.privacidade h2 { font-size: 19px; margin: 26px 0 8px; }
+.privacidade p, .privacidade li { font-size: 15px; line-height: 1.6; }
+.privacidade ul { padding-left: 20px; }
+.privacidade a { color: #7c3aed; }

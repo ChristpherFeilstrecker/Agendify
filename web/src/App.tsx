@@ -10,6 +10,7 @@ import Landing from './pages/Landing';
 import Tutoriais from './pages/Tutoriais';
 import Cadastro from './pages/Cadastro';
 import SiteEmpresa from './pages/SiteEmpresa';
+import Privacidade from './pages/Privacidade';
 
 function NaoEncontrado() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/tutoriais/:chave" element={<Tutoriais />} />
         <Route path="/tutorial/:chave" element={<Tutoriais />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
+        <Route path="/privacidade" element={<Privacidade />} />
         <Route path="/admin/:empresa" element={<Admin />} />
         <Route path="/servicos/:empresa" element={<Servicos />} />
         <Route path="/agendamento/:empresa" element={<Agendamento />} />
