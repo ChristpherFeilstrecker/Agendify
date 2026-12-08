@@ -256,6 +256,31 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="landing-secao" id="equipe">
+          <p className="landing-eyebrow">Quem faz a PlinWeb</p>
+          <h2>Gente de verdade, aqui da região</h2>
+          <div className="landing-equipe">
+            <div className="landing-pessoa">
+              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796721283196-d5dcf36c.jpg" alt="Michele, CEO e Finanças da PlinWeb" loading="lazy" />
+              <strong>Michele</strong>
+              <span>CEO e Finanças</span>
+              <p>Cuida da empresa e das contas, para o sistema continuar simples e com preço justo.</p>
+            </div>
+            <div className="landing-pessoa">
+              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796721281190-f3b69049.jpg" alt="Christopher, técnico geral da PlinWeb" loading="lazy" />
+              <strong>Christopher</strong>
+              <span>Técnico geral</span>
+              <p>Constrói o sistema e atende você quando precisa de ajuda de verdade, sem robô enrolando.</p>
+            </div>
+            <div className="landing-pessoa">
+              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796721289946-21ccee66.jpg" alt="Lia, atendimento virtual da PlinWeb" loading="lazy" />
+              <strong>Lia</strong>
+              <span>Atendimento virtual</span>
+              <p>Responde suas dúvidas no WhatsApp a qualquer hora e chama o Christopher quando é preciso.</p>
+            </div>
+          </div>
+        </section>
+
         <section className="landing-secao landing-final">
           <h2>Pronto para organizar a agenda do seu negócio?</h2>
           <p>Cadastre sua empresa em poucos minutos e já comece a receber agendamentos com o seu link próprio.</p>
