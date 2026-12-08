@@ -98,7 +98,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
         tipo: 'boas_vindas',
         competencia: 'cadastro',
         telefone_destino: telefone,
-        template_nome: 'boas_vindas_plinweb',
+        template_nome: 'boas_vindas_empresa',
         parametros: {
           valores: [
             empresa.nome_exibicao,
