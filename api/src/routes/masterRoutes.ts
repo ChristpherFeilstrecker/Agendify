@@ -28,7 +28,7 @@ router.post(
     const { data: candidatos, error } = await db()
       .from('plataforma_admins')
       .select('id, nome_usuario, email, senha_hash')
-      .or(`nome_usuario.eq.${loginDigitado},email.ilike.${loginDigitado}`);
+      .or(`nome_usuario.ilike.${loginDigitado},email.ilike.${loginDigitado}`);
     if (error) throw error;
     let admin = null;
     for (const candidato of candidatos ?? []) {

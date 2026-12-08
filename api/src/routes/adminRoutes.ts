@@ -27,7 +27,7 @@ router.post(
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     // Aceita nome de usuário OU e-mail como login.
     const loginDigitado = body.nome_usuario.trim();
-    const filtroLogin = `nome_usuario.eq.${loginDigitado.replace(/[,()]/g, '')},email.ilike.${loginDigitado.replace(/[,()]/g, '')}`;
+    const filtroLogin = `nome_usuario.ilike.${loginDigitado.replace(/[,()%_]/g, '')},email.ilike.${loginDigitado.replace(/[,()%_]/g, '')}`;
     let consulta = await db()
       .from('usuarios_admin')
       .select('id, nome_usuario, email, senha_hash, papel, pode_ver_outros_profissionais, pode_ver_financeiro, profissional_id, abas_permitidas')
