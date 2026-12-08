@@ -156,7 +156,8 @@ router.post('/webhook', async (req, res) => {
             console.log('[whatsapp webhook] clique em botão:', resultado.resultado);
             continue;
           }
-          // Resposta automática com o link (1x por hora por cliente).
+          // Resposta automática com o link (1x por dia por cliente,
+          // para não repetir o link no meio de uma conversa).
           const { data: conversa } = await db()
             .from('whatsapp_conversas')
             .select('ultima_resposta_automatica_em')
@@ -166,7 +167,7 @@ router.post('/webhook', async (req, res) => {
           const ultima = conversa?.ultima_resposta_automatica_em
             ? new Date(conversa.ultima_resposta_automatica_em).getTime()
             : 0;
-          if (Date.now() - ultima < 60 * 60_000) continue;
+          if (Date.now() - ultima < 24 * 60 * 60_000) continue;
           // Empresa bloqueada: responde que o agendamento está
           // temporariamente indisponível, sem enviar o link.
           const { situacaoAssinatura } = await import('../services/assinaturaService');
