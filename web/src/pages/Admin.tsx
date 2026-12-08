@@ -110,7 +110,7 @@ export default function Admin() {
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [mostrarNovoAgendamento, setMostrarNovoAgendamento] = useState(false);
-  const [formNovoAgendamento, setFormNovoAgendamento] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO(), horario: '', enviar_confirmacao: true });
+  const [formNovoAgendamento, setFormNovoAgendamento] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO(), horario: '', enviar_confirmacao: true, repeticao: '' });
   const [horariosLivres, setHorariosLivres] = useState<{ inicio: string; fim: string }[]>([]);
   const [carregandoHorarios, setCarregandoHorarios] = useState(false);
   const [siteAtivo, setSiteAtivo] = useState(false);
@@ -264,13 +264,16 @@ export default function Admin() {
 
   function abrirNovoAgendamento() {
     const profissionalPadrao = master ? (profissionais.length === 1 ? profissionais[0].id : '') : (sessao?.usuario.profissional_id ?? '');
-    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true });
+    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true, repeticao: '' });
     setMostrarNovoAgendamento(true);
   }
 
   async function salvarNovoAgendamento() {
-    await acao(async () => {
-      await api(`/api/admin/${slug}/agenda`, {
+    setErro('');
+    setAviso('');
+    setOcupado(true);
+    try {
+      const r = await api<{ criados: number; pulados: { data_hora_inicio: string; motivo: string }[] }>(`/api/admin/${slug}/agenda`, {
         method: 'POST',
         body: JSON.stringify({
           cliente_nome: formNovoAgendamento.nome,
@@ -279,11 +282,19 @@ export default function Admin() {
           servico_id: formNovoAgendamento.servico_id,
           data_hora_inicio: formNovoAgendamento.horario,
           enviar_confirmacao: formNovoAgendamento.enviar_confirmacao,
+          ...(formNovoAgendamento.repeticao ? { repeticao: formNovoAgendamento.repeticao } : {}),
         }),
       }, token);
       setDataAgenda(formNovoAgendamento.data);
       setMostrarNovoAgendamento(false);
-    }, 'Agendamento criado.');
+      const puladosTxt = r.pulados?.length ? ` ${r.pulados.length} data(s) pulada(s) por horário ocupado ou folga.` : '';
+      setAviso(r.criados > 1 ? `Retorno criado: ${r.criados} agendamentos no ano.${puladosTxt}` : 'Agendamento criado.');
+      await carregarAgenda();
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
   }
 
   async function recarregarComponentesSite() {
@@ -623,6 +634,19 @@ export default function Admin() {
                     <option value="">{formNovoAgendamento.servico_id ? (horariosLivres.length ? 'Selecione' : 'Nenhum horário livre neste dia') : 'Escolha o serviço primeiro'}</option>
                     {horariosLivres.map((h) => <option key={h.inicio} value={h.inicio}>{new Date(h.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</option>)}
                   </select>
+                )}
+                <label>Retorno</label>
+                <select value={formNovoAgendamento.repeticao} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, repeticao: e.target.value })}>
+                  <option value="">Não repetir</option>
+                  <option value="semanal">Toda semana</option>
+                  <option value="quinzenal">A cada 15 dias</option>
+                  <option value="mensal">Todo mês</option>
+                </select>
+                {formNovoAgendamento.repeticao && (
+                  <p className="muted">
+                    Agenda {formNovoAgendamento.repeticao === 'semanal' ? '52 horários (1 ano)' : formNovoAgendamento.repeticao === 'quinzenal' ? '26 horários (1 ano)' : '12 horários (1 ano)'} de uma vez.
+                    Datas ocupadas ou em folga são puladas, e o cliente recebe os lembretes de cada data.
+                  </p>
                 )}
                 <label className="checkbox-linha">
                   <input type="checkbox" checked={formNovoAgendamento.enviar_confirmacao} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, enviar_confirmacao: e.target.checked })} />

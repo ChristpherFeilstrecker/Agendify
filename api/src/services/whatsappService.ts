@@ -266,6 +266,8 @@ interface DadosAgendamento {
   servicoNome: string;
   profissionalNome: string;
   inicioISO: string;
+  /** Retornos futuros: sem confirmação imediata, só os lembretes de cada data. */
+  somenteLembretes?: boolean;
 }
 
 /**
@@ -296,20 +298,22 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
       empresa: empresa.nome_exibicao,
       data_hora: formatarDataHoraBR(dados.inicioISO),
     };
-    const linhas: Record<string, unknown>[] = [
-      {
-        empresa_id: empresa.id,
-        agendamento_id: dados.agendamentoId,
-        cliente_id: dados.clienteId,
-        telefone_destino: destino,
-        tipo: 'confirmacao',
-        template_nome: 'confirmacao_agendamento',
-        categoria: 'servico',
-        custo_estimado: 0,
-        parametros,
-        agendado_para: agora.toISOString(),
-      },
-    ];
+    const linhas: Record<string, unknown>[] = dados.somenteLembretes
+      ? []
+      : [
+          {
+            empresa_id: empresa.id,
+            agendamento_id: dados.agendamentoId,
+            cliente_id: dados.clienteId,
+            telefone_destino: destino,
+            tipo: 'confirmacao',
+            template_nome: 'confirmacao_agendamento',
+            categoria: 'servico',
+            custo_estimado: 0,
+            parametros,
+            agendado_para: agora.toISOString(),
+          },
+        ];
     if (planoDe(empresa.plano).lembretesWhatsapp) {
       const umDiaAntes = new Date(inicio.getTime() - 24 * 60 * 60_000);
       if (empresa.lembrete_1_dia_ativo && umDiaAntes > agora) {
@@ -342,6 +346,7 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
         });
       }
     }
+    if (linhas.length === 0) return;
     const { error } = await db().from('whatsapp_mensagens').insert(linhas);
     if (error) throw error;
   } catch (err) {

@@ -744,6 +744,7 @@ router.post(
         servico_id: z.string().uuid(),
         data_hora_inicio: z.string().min(1),
         enviar_confirmacao: z.boolean().optional(),
+        repeticao: z.enum(['semanal', 'quinzenal', 'mensal']).optional(),
       })
       .parse(req.body);
     const inicio = new Date(body.data_hora_inicio);
@@ -777,24 +778,56 @@ router.post(
       cliente = novo;
     }
     const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
-    const fim = adicionarMinutos(inicio, duracao);
-    await garantirSemColisao(body.profissional_id, inicio, fim, empresa.id);
-    const { data: criado, error } = await supabase
-      .from('agendamentos')
-      .insert({
-        empresa_id: empresa.id,
-        cliente_id: cliente.id,
-        profissional_id: body.profissional_id,
-        servico_id: body.servico_id,
-        data_hora_inicio: inicio.toISOString(),
-        data_hora_fim: fim.toISOString(),
-        status: 'agendado',
-        preco_cobrado: vinculo.preco ?? servico.preco,
-      })
-      .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
-      .single();
-    if (error) throw error;
-    if (body.enviar_confirmacao !== false) {
+    // Retorno: gera as datas do ano inteiro (52 semanas, 26 quinzenas ou 12 meses).
+    const inicios: Date[] = [inicio];
+    if (body.repeticao === 'semanal' || body.repeticao === 'quinzenal') {
+      const passoDias = body.repeticao === 'semanal' ? 7 : 14;
+      const total = body.repeticao === 'semanal' ? 52 : 26;
+      for (let i = 1; i < total; i++) inicios.push(adicionarMinutos(inicio, i * passoDias * 24 * 60));
+    } else if (body.repeticao === 'mensal') {
+      for (let i = 1; i < 12; i++) {
+        const d = new Date(inicio);
+        const dia = d.getUTCDate();
+        d.setUTCDate(1);
+        d.setUTCMonth(d.getUTCMonth() + i);
+        const ultimoDia = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+        d.setUTCDate(Math.min(dia, ultimoDia));
+        inicios.push(d);
+      }
+    }
+    const criados: Record<string, unknown>[] = [];
+    const pulados: { data_hora_inicio: string; motivo: string }[] = [];
+    for (const [indice, ini] of inicios.entries()) {
+      const fim = adicionarMinutos(ini, duracao);
+      try {
+        await garantirSemColisao(body.profissional_id, ini, fim, empresa.id);
+      } catch (err) {
+        // No retorno, data ocupada/folga só pula aquela ocorrência.
+        if (inicios.length === 1) throw err;
+        pulados.push({ data_hora_inicio: ini.toISOString(), motivo: (err as Error).message });
+        continue;
+      }
+      const { data: criado, error } = await supabase
+        .from('agendamentos')
+        .insert({
+          empresa_id: empresa.id,
+          cliente_id: cliente.id,
+          profissional_id: body.profissional_id,
+          servico_id: body.servico_id,
+          data_hora_inicio: ini.toISOString(),
+          data_hora_fim: fim.toISOString(),
+          status: 'agendado',
+          preco_cobrado: vinculo.preco ?? servico.preco,
+        })
+        .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
+        .single();
+      if (error) {
+        if (inicios.length === 1) throw error;
+        pulados.push({ data_hora_inicio: ini.toISOString(), motivo: 'Horário já ocupado' });
+        continue;
+      }
+      criados.push(criado);
+      // Confirmação só no primeiro; os retornos recebem apenas os lembretes de cada data.
       await enfileirarMensagensAgendamento(empresa, {
         agendamentoId: criado.id,
         clienteId: cliente.id,
@@ -802,10 +835,12 @@ router.post(
         clienteTelefone: cliente.telefone,
         servicoNome: servico.nome,
         profissionalNome: profissional.nome,
-        inicioISO: inicio.toISOString(),
+        inicioISO: ini.toISOString(),
+        somenteLembretes: indice > 0 || body.enviar_confirmacao === false,
       });
     }
-    res.status(201).json(criado);
+    if (criados.length === 0) throw badRequest('Nenhum horário pôde ser agendado (todos ocupados ou em folga).');
+    res.status(201).json({ ...criados[0], criados: criados.length, pulados });
   }),
 );
 
