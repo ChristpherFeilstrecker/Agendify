@@ -47,6 +47,14 @@ if (require.main === module) {
       try {
         const { processarFilaTodasEmpresas } = await import('./services/whatsappService');
         const resultado = await processarFilaTodasEmpresas();
+        // Lembretes de cobrança da plataforma (dia 8 e dia 15):
+        // desligados até COBRANCA_LEMBRETE_ATIVO=true + número da Meta.
+        const cobranca = await import('./services/cobrancaLembreteService');
+        await cobranca.enfileirarLembretesCobranca();
+        const filaPlataforma = await cobranca.processarFilaPlataforma();
+        if (filaPlataforma.enviadas > 0 || filaPlataforma.falhas > 0) {
+          console.log(`Cobrança WhatsApp: ${filaPlataforma.enviadas} enviadas, ${filaPlataforma.falhas} falhas`);
+        }
         if (resultado.enviadas > 0 || resultado.falhas > 0) {
           console.log(
             `Fila WhatsApp: ${resultado.enviadas} enviadas, ${resultado.falhas} falhas (${resultado.empresas} empresas)`,
