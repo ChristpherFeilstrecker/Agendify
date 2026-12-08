@@ -354,7 +354,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-prof-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .site-prof-texto h3 { margin: 0; }
 .site-prof-texto p { margin: 0; }
-.site-prof-texto .btn { margin-top: 10px; align-self: flex-start; }
+.site-prof-texto .btn { margin-top: 10px; align-self: center; }
 .site-tema-c .site-preco { color: #8a6a35; }
 .site-tema-c .btn { background: #a17c3f; }
 .site-tema-a .site-preco { color: #1f2937; }

@@ -303,7 +303,7 @@ export default function SiteEmpresa() {
 
         {profissionais.length > 0 && (
           <section>
-            <h2>Nossa equipe</h2>
+            <h2>{profissionais.length === 1 ? 'Sobre mim' : 'Nossa equipe'}</h2>
             <div className="site-grade">
               {profissionais.map((p) => (
                 <article className="site-card site-prof" key={p.id}>
@@ -312,7 +312,7 @@ export default function SiteEmpresa() {
                     <h3>{p.nome}</h3>
                     {p.especialidade && <p>{p.especialidade}</p>}
                     {p.descricao && <p className="site-prof-descricao">{p.descricao}</p>}
-                    <Link className="btn" to={`/${slug}`}>Agendar com {p.nome.split(' ')[0]}</Link>
+                    <Link className="btn" to={`/${slug}`}>{profissionais.length === 1 ? 'Agendar' : `Agendar com ${p.nome.split(' ')[0]}`}</Link>
                   </div>
                 </article>
               ))}
