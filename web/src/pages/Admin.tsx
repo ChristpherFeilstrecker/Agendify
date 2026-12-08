@@ -649,6 +649,7 @@ export default function Admin() {
                         </label>
                         <div style={{ marginTop: 12 }}>
                           <button className="btn btn-secundario" onClick={() => { setNovaSenhaProf(''); setConfirmarSenhaProf(''); setModalTrocarSenha(true); }}>Trocar senha</button>
+                          <button className="btn btn-perigo" style={{ marginLeft: 8 }} onClick={() => { if (confirm(`Excluir o login de ${profSelecionado.nome}? Ela perde o acesso ao sistema.`)) void acao(async () => { await api(`/api/admin/${slug}/usuarios-profissionais/${usuarioProf.id}`, { method: 'DELETE' }, token); }, 'Login excluído.'); }}>Excluir login</button>
                         </div>
                       </>
                     ) : (

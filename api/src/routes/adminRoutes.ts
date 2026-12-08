@@ -412,6 +412,23 @@ router.put(
   }),
 );
 
+/* O master exclui o login de uma profissional (ex.: saiu da empresa). */
+router.delete(
+  '/:slug/usuarios-profissionais/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db()
+      .from('usuarios_admin')
+      .delete()
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .eq('papel', 'profissional');
+    if (error) throw error;
+    res.status(204).send();
+  }),
+);
+
 /* O master redefine a senha de uma profissional que perdeu o acesso. */
 router.put(
   '/:slug/usuarios-profissionais/:id/senha',
