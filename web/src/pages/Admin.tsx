@@ -87,6 +87,7 @@ export default function Admin() {
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
   const [listaEspera, setListaEspera] = useState<EntradaEspera[]>([]);
   const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
+  const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados'>('agenda');
   const [formListaEspera, setFormListaEspera] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO() });
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -583,6 +584,14 @@ export default function Admin() {
 
       {aba === 'agenda' && (
         <div className="card">
+          <div className="acoes" style={{ marginBottom: 12 }}>
+            <button className={`btn ${subAbaAgenda === 'agenda' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('agenda')}>Agenda</button>
+            {perfil?.plano === 'completo' && (
+              <button className={`btn ${subAbaAgenda === 'espera' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('espera')}>Lista de espera{listaEspera.length > 0 ? ` (${listaEspera.length})` : ''}</button>
+            )}
+            <button className={`btn ${subAbaAgenda === 'cancelados' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('cancelados')}>Cancelados</button>
+          </div>
+          {subAbaAgenda !== 'espera' && (
           <div className="grade-campos grade-2">
             <div>
               <label>Dia</label>
@@ -598,11 +607,14 @@ export default function Admin() {
               </div>
             )}
           </div>
-          <div className="acoes" style={{ margin: '12px 0' }}>
-            <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
-          </div>
-          {agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
-          {agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
+          )}
+          {subAbaAgenda === 'agenda' && (
+            <div className="acoes" style={{ margin: '12px 0' }}>
+              <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
+            </div>
+          )}
+          {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
+          {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
@@ -641,9 +653,9 @@ export default function Admin() {
               </div>
             </div>
           ))}
-          {agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length > 0 && (
+          {subAbaAgenda === 'cancelados' && agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum cancelamento neste dia.</p>}
+          {subAbaAgenda === 'cancelados' && agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length > 0 && (
             <>
-              <h3 style={{ marginTop: 20 }}>Cancelados</h3>
               {agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
                 <div className="linha" key={a.id}>
                   <div>
@@ -660,8 +672,8 @@ export default function Admin() {
               ))}
             </>
           )}
-          {perfil?.plano === 'completo' && (
-            <div className="card" style={{ marginTop: 16 }}>
+          {subAbaAgenda === 'espera' && perfil?.plano === 'completo' && (
+            <div>
               <div className="linha">
                 <h2>Lista de espera</h2>
                 <button className="btn btn-secundario" onClick={() => { setFormListaEspera({ nome: '', telefone: '', profissional_id: master ? '' : (sessao.usuario.profissional_id ?? ''), servico_id: '', data: dataAgenda }); setMostrarListaEspera(true); }}>＋ Adicionar</button>
