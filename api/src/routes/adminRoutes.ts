@@ -1443,9 +1443,10 @@ router.post(
     const supabase = db();
     const { data: plano } = await supabase.from('planos_mensalidade').select('*').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle();
     if (!plano) throw notFound('Plano não encontrado');
+    // Primeira cobrança já no mês da assinatura (mesmo que o dia de vencimento
+    // já tenha passado): quem assina paga o mês corrente, sem mês grátis.
     const hoje = new Date();
-    const candidato = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), plano.dia_vencimento));
-    const vencimento = (candidato > hoje ? candidato : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, plano.dia_vencimento))).toISOString().slice(0, 10);
+    const vencimento = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), plano.dia_vencimento)).toISOString().slice(0, 10);
     const { data, error } = await supabase
       .from('assinaturas_mensalidade')
       .insert({ empresa_id: empresa.id, plano_id: plano.id, cliente_id: body.cliente_id, proximo_vencimento: vencimento })

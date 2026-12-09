@@ -149,13 +149,13 @@ router.get(
     if (profissionalId) {
       const { data, error } = await supabase
         .from('profissional_servicos')
-        .select('preco, duracao_minutos, servicos(id, nome, descricao, foto_url, preco, duracao_minutos, ativo)')
+        .select('preco, duracao_minutos, servicos(id, nome, descricao, foto_url, preco, duracao_minutos, ativo, aula_regular)')
         .eq('profissional_id', profissionalId);
       if (error) throw error;
       type Linha = {
         preco: number | null;
         duracao_minutos: number | null;
-        servicos: { id: string; nome: string; descricao: string | null; foto_url: string | null; preco: number; duracao_minutos: number; ativo: boolean } | null;
+        servicos: { id: string; nome: string; descricao: string | null; foto_url: string | null; preco: number; duracao_minutos: number; ativo: boolean; aula_regular?: boolean } | null;
       };
       const servicos = ((data ?? []) as unknown as Linha[])
         .filter((row) => row.servicos?.ativo)
@@ -169,7 +169,7 @@ router.get(
     }
     const { data, error } = await supabase
       .from('servicos')
-      .select('id, nome, descricao, foto_url, preco, duracao_minutos')
+      .select('id, nome, descricao, foto_url, preco, duracao_minutos, aula_regular')
       .eq('empresa_id', empresa.id)
       .eq('ativo', true)
       .order('nome');
