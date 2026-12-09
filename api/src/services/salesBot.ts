@@ -57,6 +57,8 @@ export interface ConversaVendas {
   naoEntendeuSeguidas: number;
   optOut: boolean;
   motivoHandoff: string | null;
+  /** Roteiro da Lia para este contato: v1 agendamento, v2 comércio, v3 academia, livrinho igreja. */
+  roteiro?: string;
 }
 
 export interface BotaoResposta {
@@ -107,7 +109,7 @@ function botoesDaEtapa(c: ConversaVendas): BotaoResposta[] | undefined {
   }
 }
 
-export function criarConversa(lead?: { empresa: string; segmento: string } | null): ConversaVendas {
+export function criarConversa(lead?: { empresa: string; segmento: string; roteiro?: string } | null): ConversaVendas {
   return {
     estado: 'inicio',
     // Lead conhecido: já sabemos o negócio — nunca perguntar o segmento.
@@ -123,6 +125,7 @@ export function criarConversa(lead?: { empresa: string; segmento: string } | nul
     naoEntendeuSeguidas: 0,
     optOut: false,
     motivoHandoff: null,
+    roteiro: lead?.roteiro ?? 'v1',
   };
 }
 
@@ -611,6 +614,24 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   if (contemAlguma(texto, TERMOS_HUMANO)) return handoff(c, 'pedido de atendimento humano');
   if (contemAlguma(texto, TERMOS_DESCONTO.map(normalizar))) return handoff(c, 'negociação de preço');
   if (contemAlguma(texto, TERMOS_RECLAMACAO.map(normalizar))) return handoff(c, 'reclamação');
+
+  // 2.5) Roteiros especiais (v2 comércio, v3 academia, livrinho igreja):
+  // a Lia apresenta e passa ao Christopher, que continua do número pessoal.
+  if (c.roteiro && c.roteiro !== 'v1' && c.estado === 'inicio') {
+    if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
+      const nome = c.empresaLead ? ` ${c.empresaLead}` : '';
+      const apresentacoes: Record<string, string> = {
+        livrinho: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher preparou um livrinho de figurinhas gospel para igrejas e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para mostrar os modelos e os pacotes, tá? 🙏`,
+        v3: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher está preparando um sistema de mensalidades para academias (ficha do aluno, controle de quem pagou, avisos) e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para te mostrar, tá?`,
+        v2: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher está preparando um sistema de vendas e estoque para pequenos comércios (Pix com valor exato, financeiro do dia) e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para te mostrar, tá?`,
+      };
+      c.estado = 'handoff';
+      c.motivoHandoff = `roteiro ${c.roteiro} — apresentação feita, Christopher continua`;
+      return { respostas: [apresentacoes[c.roteiro] ?? apresentacoes.v2], acoes: ['escalar_christopher'], conversa: c };
+    }
+    c.estado = 'encerrado';
+    return { respostas: ['Sem problema! Se um dia quiseres ver como funciona, é só me chamar por aqui. Obrigada 🙏'], acoes: [], conversa: c };
+  }
 
   // 3) Início: só entra quem respondeu SIM (ou saudação equivalente).
   if (c.estado === 'inicio') {

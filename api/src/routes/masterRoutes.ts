@@ -591,6 +591,75 @@ router.get(
   }),
 );
 
+const contatoLiaSchema = z.object({
+  nome: z.string().trim().min(2).max(160),
+  telefone: z.string().trim().min(8).max(20),
+  tipo: z.string().trim().min(2).max(80),
+  roteiro: z.enum(['v1', 'v2', 'v3', 'livrinho']).default('v1'),
+  cidade: z.string().trim().max(80).optional().nullable(),
+  endereco: z.string().trim().max(200).optional().nullable(),
+  situacao: z.enum(['aguardando_sim', 'conversando', 'virou_cliente', 'nao_quer', 'pausado']).default('aguardando_sim'),
+  observacoes: z.string().trim().max(500).optional().nullable(),
+});
+
+function telefoneChaveLia(bruto: string): string {
+  const d = bruto.replace(/\D/g, '');
+  const nacional = d.startsWith('55') && d.length >= 12 ? d.slice(2) : d;
+  return nacional.length === 11 && nacional[2] === '9' ? nacional.slice(0, 2) + nacional.slice(3) : nacional;
+}
+
+router.get(
+  '/lia-contatos',
+  asyncHandler(async (_req, res) => {
+    const { data, error } = await db()
+      .from('lia_contatos')
+      .select('*')
+      .order('nome', { ascending: true })
+      .limit(1000);
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/lia-contatos',
+  asyncHandler(async (req, res) => {
+    const body = contatoLiaSchema.parse(req.body);
+    const { data, error } = await db()
+      .from('lia_contatos')
+      .insert({ ...body, telefone: telefoneChaveLia(body.telefone), cidade: body.cidade ?? null, endereco: body.endereco ?? null, observacoes: body.observacoes ?? null })
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/lia-contatos/:id',
+  asyncHandler(async (req, res) => {
+    const body = contatoLiaSchema.partial().parse(req.body);
+    const { data, error } = await db()
+      .from('lia_contatos')
+      .update({ ...body, ...(body.telefone ? { telefone: telefoneChaveLia(body.telefone) } : {}), atualizado_em: new Date().toISOString() })
+      .eq('id', String(req.params.id))
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Contato não encontrado');
+    res.json(data);
+  }),
+);
+
+router.delete(
+  '/lia-contatos/:id',
+  asyncHandler(async (req, res) => {
+    const { error } = await db().from('lia_contatos').delete().eq('id', String(req.params.id));
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
+
 router.put(
   '/suporte-casos/:id',
   asyncHandler(async (req, res) => {

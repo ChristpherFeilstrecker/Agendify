@@ -110,7 +110,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'suporte' | 'config';
+type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'suporte' | 'contatos' | 'config';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -124,6 +124,10 @@ export default function Master() {
   const [tutoriais, setTutoriais] = useState<{ chave: string; titulo: string; descricao: string; video_url: string | null; atualizado_em: string }[]>([]);
   const [tutoriaisErro, setTutoriaisErro] = useState('');
   const [videosTopicos, setVideosTopicos] = useState<Array<{ chave: string; topico: string; video_url: string }>>([]);
+  type ContatoLia = { id: string; nome: string; telefone: string; tipo: string; roteiro: string; cidade?: string | null; endereco?: string | null; situacao: string; observacoes?: string | null };
+  const [contatosLia, setContatosLia] = useState<ContatoLia[]>([]);
+  const [buscaContato, setBuscaContato] = useState('');
+  const [novoContato, setNovoContato] = useState({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -476,6 +480,7 @@ export default function Master() {
   useEffect(() => {
     if (aba === 'tutoriais') void carregarTutoriais();
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
+    if (aba === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba]);
 
@@ -513,6 +518,7 @@ export default function Master() {
     { id: 'empresas' as Aba, rotulo: 'Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2" /></svg>) },
     { id: 'pagamentos' as Aba, rotulo: 'Pagamentos', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>) },
     { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
+    { id: 'contatos' as Aba, rotulo: 'Contatos da Lia', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>) },
     { id: 'suporte' as Aba, rotulo: 'Suporte', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
   ];
@@ -1013,6 +1019,58 @@ export default function Master() {
                   </div>
                 );
               })}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {aba === 'contatos' && (
+        <section>
+          <div className="card">
+            <h2>Contatos da Lia</h2>
+            <p className="muted">Empresas que a Lia conhece. Quando o SIM chega, ela identifica o contato pelo telefone e assume o roteiro da versão dele: V1 agendamento, V2 comércio, V3 academia, Livrinho para igrejas. Cadastre em lote pedindo a query ao Dovakin, ou um a um aqui.</p>
+            <div className="form-grid">
+              <label>Nome da empresa<input value={novoContato.nome} onChange={(e) => setNovoContato({ ...novoContato, nome: e.target.value })} placeholder="Ex.: Salão da Maria" /></label>
+              <label>WhatsApp (com DDD)<input value={novoContato.telefone} onChange={(e) => setNovoContato({ ...novoContato, telefone: e.target.value })} placeholder="(51) 99999-0000" /></label>
+              <label>Tipo<input value={novoContato.tipo} onChange={(e) => setNovoContato({ ...novoContato, tipo: e.target.value })} placeholder="Salão, barbearia, igreja…" /></label>
+              <label>Versão da Lia
+                <select value={novoContato.roteiro} onChange={(e) => setNovoContato({ ...novoContato, roteiro: e.target.value })}>
+                  <option value="v1">V1 — Agendamento</option>
+                  <option value="v2">V2 — Comércio</option>
+                  <option value="v3">V3 — Academia</option>
+                  <option value="livrinho">Livrinho — Igreja</option>
+                </select>
+              </label>
+              <label>Cidade<input value={novoContato.cidade} onChange={(e) => setNovoContato({ ...novoContato, cidade: e.target.value })} /></label>
+              <label>Endereço<input value={novoContato.endereco} onChange={(e) => setNovoContato({ ...novoContato, endereco: e.target.value })} placeholder="Rua, número, bairro" /></label>
+            </div>
+            <button className="btn" disabled={!novoContato.nome.trim() || novoContato.telefone.replace(/\D/g, '').length < 10} onClick={() => void acao(async () => {
+              await api('/api/master/lia-contatos', { method: 'POST', body: JSON.stringify(novoContato) }, sessao!.token);
+              setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
+              setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token));
+            }, 'Contato cadastrado.')}>Cadastrar contato</button>
+          </div>
+          <div className="card">
+            <label>Buscar<input value={buscaContato} onChange={(e) => setBuscaContato(e.target.value)} placeholder="Nome, telefone, tipo ou cidade" /></label>
+            <p className="muted">{contatosLia.length} contato(s) no total.</p>
+          </div>
+          {contatosLia.filter((ct) => `${ct.nome} ${ct.telefone} ${ct.tipo} ${ct.cidade ?? ''}`.toLowerCase().includes(buscaContato.toLowerCase())).map((ct) => (
+            <div className="card" key={ct.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <strong>{ct.nome}</strong>
+                <span className="muted">{ct.tipo} · {ct.roteiro === 'v1' ? 'V1 Agendamento' : ct.roteiro === 'v2' ? 'V2 Comércio' : ct.roteiro === 'v3' ? 'V3 Academia' : 'Livrinho'}</span>
+              </div>
+              <p className="muted">{ct.telefone}{ct.cidade ? ` · ${ct.cidade}` : ''}{ct.endereco ? ` · ${ct.endereco}` : ''}</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <select value={ct.situacao} onChange={(e) => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'PUT', body: JSON.stringify({ situacao: e.target.value }) }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Situação atualizada.')}>
+                  <option value="aguardando_sim">Aguardando SIM</option>
+                  <option value="conversando">Conversando</option>
+                  <option value="virou_cliente">Virou cliente</option>
+                  <option value="nao_quer">Não quer</option>
+                  <option value="pausado">Pausado</option>
+                </select>
+                <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'DELETE' }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Contato excluído.')}>Excluir</button>
+              </div>
             </div>
           ))}
         </section>

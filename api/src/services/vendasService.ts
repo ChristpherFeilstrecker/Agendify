@@ -39,8 +39,23 @@ async function carregarConversa(telefone: string): Promise<{ conversa: ConversaV
   if (data?.conversa) {
     return { conversa: data.conversa as ConversaVendas, ultimaMensagemEm: data.ultima_mensagem_em as string };
   }
-  // Lead da lista de prospecção: a Lia já sabe o negócio e o segmento.
-  return { conversa: criarConversa(buscarLead(telefone)), ultimaMensagemEm: null };
+  // Contato salvo no banco (aba Contatos da Lia no Master) tem prioridade:
+  // ele define o tipo e o roteiro. Sem registro, cai na lista do código.
+  const contato = await buscarContatoLia(telefone);
+  return { conversa: criarConversa(contato ?? buscarLead(telefone)), ultimaMensagemEm: null };
+}
+
+async function buscarContatoLia(telefone: string): Promise<{ empresa: string; segmento: string; roteiro: string } | null> {
+  const d = telefone.replace(/\D/g, '');
+  const nacional = d.startsWith('55') && d.length >= 12 ? d.slice(2) : d;
+  const chave = nacional.length === 11 && nacional[2] === '9' ? nacional.slice(0, 2) + nacional.slice(3) : nacional;
+  const { data } = await db()
+    .from('lia_contatos')
+    .select('nome, tipo, roteiro, situacao')
+    .eq('telefone', chave)
+    .maybeSingle();
+  if (!data || data.situacao === 'nao_quer' || data.situacao === 'pausado') return null;
+  return { empresa: data.nome as string, segmento: data.tipo as string, roteiro: (data.roteiro as string) ?? 'v1' };
 }
 
 async function salvarConversa(
