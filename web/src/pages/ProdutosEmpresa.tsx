@@ -114,7 +114,7 @@ export default function ProdutosEmpresa() {
       <nav className="abas-cliente">
         <Link to={`/servicos/${slug}`}>Agendar</Link>
         <Link className="ativa" to={`/produtos/${slug}`}>Produtos</Link>
-        <Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link>
+        <Link to={`/meus-agendamentos/${slug}`}>Agendamentos</Link>
       </nav>
       <div className="card">
         <h1>Produtos</h1>

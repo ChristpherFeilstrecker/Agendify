@@ -93,7 +93,7 @@ export default function Servicos() {
       <nav className="abas-cliente">
         <Link className="ativa" to={`/servicos/${slug}`}>Agendar</Link>
         {temProdutos && <Link to={`/produtos/${slug}`}>Produtos</Link>}
-        <Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link>
+        <Link to={`/meus-agendamentos/${slug}`}>Agendamentos</Link>
       </nav>
 
       <div className="card">

@@ -118,7 +118,7 @@ export default function MeusAgendamentos() {
       <nav className="abas-cliente">
         <Link to={`/servicos/${slug}`}>Agendar</Link>
         <Link to={`/produtos/${slug}`}>Produtos</Link>
-        <Link className="ativa" to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link>
+        <Link className="ativa" to={`/meus-agendamentos/${slug}`}>Agendamentos</Link>
       </nav>
       <div className="card">
         <h1>Meus agendamentos</h1>
