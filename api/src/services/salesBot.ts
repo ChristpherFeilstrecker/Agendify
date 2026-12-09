@@ -75,6 +75,11 @@ export interface RespostaBot {
   botoes?: BotaoResposta[];
 }
 
+const BOTOES_SEGMENTO: BotaoResposta[] = [
+  { id: 'lia_seg_salao', titulo: 'Salão / beleza' },
+  { id: 'lia_seg_academia', titulo: 'Academia' },
+  { id: 'lia_seg_comercio', titulo: 'Comércio / loja' },
+];
 const BOTOES_AGENDA: BotaoResposta[] = [
   { id: 'lia_caderno', titulo: 'Caderno' },
   { id: 'lia_whatsapp', titulo: 'WhatsApp na mão' },
@@ -99,6 +104,7 @@ const BOTOES_FECHO: BotaoResposta[] = [
 function botoesDaEtapa(c: ConversaVendas): BotaoResposta[] | undefined {
   switch (c.etapaQualificacao) {
     case 'segmento':
+      return BOTOES_SEGMENTO;
     case 'agenda_hoje':
       return BOTOES_AGENDA;
     case 'profissionais':
@@ -188,8 +194,8 @@ function textoAbertura(c: ConversaVendas): string[] {
     ];
   }
   return [
-    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 A gente faz agendamento online pra negócios que trabalham com horário marcado: a cliente marca sozinha pelo link e recebe a confirmação no WhatsApp.`,
-    'Posso te mostrar rapidinho? Pra começar: hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?',
+    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 A gente faz sistema pra negócios que trabalham com horário marcado e pra pequenos comércios.`,
+    'Pra te mostrar o que faz sentido pro teu negócio: tu és de qual ramo?',
   ];
 }
 
@@ -444,6 +450,9 @@ const TERMOS_RECLAMACAO = [
 ];
 
 const SEGMENTOS: { termos: string[]; nome: string }[] = [
+  { termos: ['academia', 'artes marciais', 'jiu', 'muay', 'boxe', 'karate', 'judo', 'taekwondo', 'tatame'], nome: 'academia de artes marciais' },
+  { termos: ['igreja', 'livrinho', 'figurinha gospel', 'ministerio', 'pastor'], nome: 'igreja' },
+  { termos: ['comercio', 'loja', 'fruteira', 'padaria', 'ferragem', 'bar', 'mercado', 'mercearia', 'mercearia', 'estoque', 'vendo produto'], nome: 'comércio' },
   { termos: ['barbearia', 'barbeiro', 'barba'], nome: 'barbearia' },
   { termos: ['manicure', 'pedicure', 'unha', 'nail'], nome: 'manicure/pedicure' },
   { termos: ['cilios', 'sobrancelha', 'lash'], nome: 'cílios/sobrancelhas' },
@@ -536,10 +545,27 @@ function handoff(c: ConversaVendas, motivo: string): RespostaBot {
 function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: string): RespostaBot {
   switch (c.etapaQualificacao) {
     case 'segmento': {
-      // Lead desconhecido: a primeira resposta já é sobre como agenda hoje.
+      // Lead desconhecido: identifica o ramo (botões ou texto livre) e
+      // roteia para a conversa certa: academia vende completa, comércio
+      // e igreja recebem apresentação + Christopher continua.
       c.segmento = detectarSegmento(texto) ?? c.segmento;
+      if (c.segmento === 'academia de artes marciais') {
+        c.etapaQualificacao = 'concluida';
+        c.estado = 'apresentacao';
+        c.viuApresentacao = true;
+        return { respostas: textoApresentacaoAcademia(c), acoes: ['enviar_video', 'enviar_demo'], conversa: c, botoes: BOTOES_FECHO };
+      }
+      if (c.segmento === 'comércio' || c.segmento === 'igreja') {
+        c.estado = 'handoff';
+        c.motivoHandoff = `lead ${c.segmento} — apresentação feita, Christopher continua`;
+        const apresentacao =
+          c.segmento === 'igreja'
+            ? 'Que bom! A PlinWeb tem um livrinho de figurinhas gospel feito para igrejas. O Christopher, que preparou o material, vai te chamar em seguida para mostrar os modelos e os pacotes, tá? 🙏'
+            : 'Que bom! A PlinWeb tem um sistema para pequenos comércios: cadastro de produtos, venda com Pix de valor exato na tela, estoque e financeiro do dia — inclusive venda por peso, por metro e por dose. O Christopher vai te chamar em seguida para te mostrar funcionando, tá?';
+        return { respostas: [apresentacao], acoes: ['escalar_christopher'], conversa: c };
+      }
       const { tipo, sistema } = detectarComoAgenda(texto);
-      if (tipo) {
+      if (tipo && tipo !== 'outro') {
         c.comoAgendaHoje = tipo;
         c.sistemaAtual = sistema;
         c.etapaQualificacao = 'profissionais';
@@ -661,7 +687,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   if (c.estado === 'inicio') {
     if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
       c.estado = 'qualificacao';
-      return { respostas: textoAbertura(c), acoes: [], conversa: c, botoes: BOTOES_AGENDA };
+      return { respostas: textoAbertura(c), acoes: [], conversa: c, botoes: botoesDaEtapa(c) };
     }
     // Sem SIM claro, o bot não insiste: encerra com educação.
     c.estado = 'encerrado';
