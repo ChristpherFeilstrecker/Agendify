@@ -13,6 +13,7 @@ export default function Tutoriais() {
   const navigate = useNavigate();
   const [tutoriais, setTutoriais] = useState<Tutorial[]>([]);
   const [videos, setVideos] = useState<VideoTopico[]>([]);
+  const [videoAberto, setVideoAberto] = useState('');
   const [ativo, setAtivo] = useState<string>('');
   const [carregando, setCarregando] = useState(true);
 
@@ -96,7 +97,15 @@ export default function Tutoriais() {
                       <div key={slug} id={slug} className="tutoriais-topico" style={{ scrollMarginTop: 90 }}>
                         <h4>{i + 1}. {s.titulo}</h4>
                         {video ? (
-                          <video key={video} className="tutoriais-video" src={video} controls playsInline preload="metadata" />
+                          videoAberto === slug ? (
+                            <video key={video} className="tutoriais-video" src={video} controls playsInline autoPlay preload="metadata" />
+                          ) : (
+                            <button className="tutoriais-em-breve" style={{ width: '100%', cursor: 'pointer', border: 'none' }} onClick={() => setVideoAberto(slug)}>
+                              <span className="tutoriais-play">▶</span>
+                              <p><strong>Assistir ao vídeo curto</strong></p>
+                              <p className="muted">Toque para carregar e assistir — o vídeo só baixa quando você pede.</p>
+                            </button>
+                          )
                         ) : (
                           <div className="tutoriais-em-breve">
                             <span className="tutoriais-play">▶</span>
