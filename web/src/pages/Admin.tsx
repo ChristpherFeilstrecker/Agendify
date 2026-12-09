@@ -40,11 +40,12 @@ interface AgendaItem {
   sinal_valor?: number | null;
   cancelado_motivo?: string | null;
   cliente_id?: string;
+  servico_id?: string;
   pacote_cliente_id?: string | null;
   pacote_sessoes?: number;
   clientes?: { nome: string; telefone: string; observacoes?: string | null; data_nascimento?: string | null } | null;
   profissionais?: { nome: string } | null;
-  servicos?: { nome: string } | null;
+  servicos?: { nome: string; vagas?: number } | null;
 }
 interface Produto { id: string; nome: string; custo: number }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
@@ -123,6 +124,7 @@ export default function Admin() {
     descricao: '',
     preco: '',
     duracao_minutos: '30',
+    vagas: '1',
     profissionais: {} as Record<string, { preco: string; duracao_minutos: string }>,
     produtos: {} as Record<string, string>,
     adicionarProduto: false,
@@ -656,6 +658,7 @@ export default function Admin() {
                   <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/usar-pacote`, { method: 'POST' }, token); await carregarAgenda(); }, 'Sessão do pacote usada.')}>Usar pacote ({a.pacote_sessoes} restantes)</button>
                 )}
                 {a.pacote_cliente_id && <span className="pill pill-ok">Pago com pacote</span>}
+                {(() => { const turma = agenda.filter((x) => x.status !== 'cancelado' && x.profissional_id === a.profissional_id && x.servico_id === a.servico_id && x.data_hora_inicio === a.data_hora_inicio).length; const vagasTotal = (a.servicos as { vagas?: number } | null)?.vagas ?? 1; return vagasTotal > 1 ? <span className="pill">Turma {turma}/{vagasTotal}</span> : null; })()}
                 {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !a.pago }) }, token); }, a.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.')}>{a.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
                 )}
@@ -1056,6 +1059,9 @@ export default function Admin() {
               </div>
             </div>
             <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
+            <label>Vagas por horário (turma)</label>
+            <input type="number" min={1} max={50} value={formServ.vagas} onChange={(e) => setFormServ({ ...formServ, vagas: e.target.value })} />
+            <p className="muted">1 = atendimento individual. Mais de 1 = turma (pilates, yoga, funcional): várias clientes no mesmo horário, até encher as vagas.</p>
             {Object.entries(formServ.profissionais).map(([profId, v]) => {
               const prof = profissionais.find((p) => p.id === profId);
               if (!prof) return null;
@@ -1139,6 +1145,7 @@ export default function Admin() {
             descricao: formServ.descricao || null,
             preco: Math.min(...profissionaisPayload.map((p) => p.preco)),
             duracao_minutos: profissionaisPayload[0].duracao_minutos,
+            vagas: Math.max(1, Number(formServ.vagas) || 1),
             profissionais: profissionaisPayload,
             produtos: produtosPayload,
           };
@@ -1147,7 +1154,7 @@ export default function Admin() {
           } else {
             await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify(corpo) }, token);
           }
-          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', profissionais: {}, produtos: {}, adicionarProduto: false });
+          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', vagas: '1', profissionais: {}, produtos: {}, adicionarProduto: false });
           setEditandoServico(null);
           setSubAbaServicos('consulta');
         };
@@ -1238,7 +1245,7 @@ export default function Admin() {
                         }
                         const prods: Record<string, string> = {};
                         for (const sp of s.servico_produtos ?? []) prods[sp.produto_id] = String(sp.quantidade);
-                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), profissionais: profs, produtos: prods, adicionarProduto: Object.keys(prods).length > 0 });
+                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), vagas: String((s as { vagas?: number }).vagas ?? 1), profissionais: profs, produtos: prods, adicionarProduto: Object.keys(prods).length > 0 });
                         setEditandoServico(s.id);
                       }}
                     >

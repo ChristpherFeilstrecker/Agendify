@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { buscarEmpresaPorSlug, db, empresaPublica, siteAdicionalAtivo } from '../services/empresaService';
-import { calcularDisponibilidade, garantirSemColisao } from '../services/disponibilidadeService';
+import { calcularDisponibilidade, confirmarCapacidadeTurma, garantirSemColisao } from '../services/disponibilidadeService';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound } from '../utils/errors';
 import { adicionarMinutos, somenteDigitos, telefoneValido } from '../utils/phoneDates';
@@ -279,7 +279,7 @@ router.post(
     const [{ data: cliente }, { data: profissional }, { data: servico }, { data: vinculo }] = await Promise.all([
       supabase.from('clientes').select('id, nome, telefone').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle(),
       supabase.from('profissionais').select('id, nome').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
-      supabase.from('servicos').select('id, nome, preco, duracao_minutos').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id, nome, preco, duracao_minutos, vagas').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
       supabase.from('profissional_servicos').select('profissional_id, preco, duracao_minutos').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
     ]);
     if (!cliente) throw notFound('Cliente não encontrado');
@@ -300,7 +300,8 @@ router.post(
     }
     const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
     const fim = adicionarMinutos(inicio, duracao);
-    await garantirSemColisao(body.profissional_id, inicio, fim, empresa.id);
+    const vagasServico = Number((servico as { vagas?: number }).vagas ?? 1);
+    await garantirSemColisao(body.profissional_id, inicio, fim, empresa.id, { servicoId: body.servico_id, vagas: vagasServico });
 
     const { data: criado, error } = await supabase
       .from('agendamentos')
@@ -316,7 +317,8 @@ router.post(
       })
       .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
       .single();
-    if (error) throw error; // 23P01 (trava do banco) vira 409 no errorHandler
+    if (error) throw error;
+    await confirmarCapacidadeTurma(criado.id, body.profissional_id, body.servico_id, inicio, fim, vagasServico);
     // Sinal via Pix: segura o horário e só confirma (WhatsApp) após o pagamento.
     if (sinalHabilitado(empresa as EmpresaSinal)) {
       try {

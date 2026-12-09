@@ -45,9 +45,9 @@ function formatarDataHoraBR(iso: string): string {
   }).format(new Date(iso));
 }
 
-async function duracaoDoServico(profissionalId: string, servicoId: string): Promise<{ duracao: number; preco: number; nome: string } | null> {
+async function duracaoDoServico(profissionalId: string, servicoId: string): Promise<{ duracao: number; preco: number; nome: string; vagas: number } | null> {
   const [{ data: servico }, { data: vinculo }] = await Promise.all([
-    db().from('servicos').select('nome, preco, duracao_minutos').eq('id', servicoId).maybeSingle(),
+    db().from('servicos').select('nome, preco, duracao_minutos, vagas').eq('id', servicoId).maybeSingle(),
     db().from('profissional_servicos').select('preco, duracao_minutos').eq('profissional_id', profissionalId).eq('servico_id', servicoId).maybeSingle(),
   ]);
   if (!servico) return null;
@@ -55,6 +55,7 @@ async function duracaoDoServico(profissionalId: string, servicoId: string): Prom
     duracao: vinculo?.duracao_minutos ?? servico.duracao_minutos,
     preco: vinculo?.preco ?? servico.preco,
     nome: servico.nome,
+    vagas: Number((servico as { vagas?: number }).vagas ?? 1),
   };
 }
 
@@ -238,7 +239,7 @@ export async function processarCliqueOferta(
   if (!servico) return { resultado: 'servico_nao_encontrado' };
   const fimServico = adicionarMinutos(inicio, servico.duracao);
   try {
-    await garantirSemColisao(e.profissional_id, inicio, fimServico, empresa.id);
+    await garantirSemColisao(e.profissional_id, inicio, fimServico, empresa.id, { servicoId: e.servico_id, vagas: servico.vagas });
   } catch {
     await db()
       .from('lista_espera')

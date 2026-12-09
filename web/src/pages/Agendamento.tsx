@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, aplicarCores, lerBrandingCache, chaveCliente, chaveSelecao, formatarDataHora, formatarHora, formatarPreco, type Cliente, type Profissional, type Servico } from '../api';
 
-interface Slot { inicio: string; fim: string }
+interface Slot { inicio: string; fim: string; vagas_restantes?: number }
 interface SinalInfo { status: string; valor: number; br_code: string; qr_code_image: string | null; expira_em: string; prazo_min: number }
 interface AgendamentoCriado { id: string; data_hora_inicio: string; data_hora_fim: string; preco_cobrado: number; sinal?: SinalInfo }
 interface SinalStatus { status: string; sinal_status: string | null; sinal_valor: number | null; expira_em: string | null; br_code: string | null; qr_code_image: string | null }
@@ -211,6 +211,7 @@ export default function Agendamento() {
           {horarios.map((h) => (
             <button key={h.inicio} className={`horario ${horario?.inicio === h.inicio ? 'selecionado' : ''}`} onClick={() => setHorario(h)}>
               {formatarHora(h.inicio)}
+              {h.vagas_restantes !== undefined && <span className="muted" style={{ display: 'block', fontSize: 11 }}>{h.vagas_restantes} {h.vagas_restantes === 1 ? 'vaga' : 'vagas'}</span>}
             </button>
           ))}
         </div>
