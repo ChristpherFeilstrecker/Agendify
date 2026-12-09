@@ -290,7 +290,7 @@ export default function Admin() {
           if (r.conteudo) setFormSite({
             titulo: r.conteudo.titulo ?? '', sobre: r.conteudo.sobre ?? '', foto_capa_url: r.conteudo.foto_capa_url ?? '',
             fotos: r.conteudo.fotos ?? [], instagram: r.conteudo.instagram ?? '', endereco: r.conteudo.endereco ?? '',
-            tema: (r.conteudo.tema === 'c' || r.conteudo.tema === 'd' ? r.conteudo.tema : 'a'), depoimentos: (r.conteudo.depoimentos ?? []).map((d) => ({ nome: d.nome, texto: d.texto, foto_url: d.foto_url ?? '' })), avaliacao: r.conteudo.avaliacao ?? '',
+            tema: (r.conteudo.tema === 'c' || r.conteudo.tema === 'd' || r.conteudo.tema === 'e' ? r.conteudo.tema : 'a'), depoimentos: (r.conteudo.depoimentos ?? []).map((d) => ({ nome: d.nome, texto: d.texto, foto_url: d.foto_url ?? '' })), avaliacao: r.conteudo.avaliacao ?? '',
             horarios_funcionamento: [1, 2, 3, 4, 5, 6, 0].map((d) => { const h = r.conteudo?.horarios_funcionamento?.find((x) => x.dia_semana === d); return { dia_semana: d, aberto: h ? h.aberto : d !== 0, abre: h?.abre ?? '09:00', fecha: h?.fecha ?? (d === 6 ? '13:00' : '18:00') }; }),
             facebook: r.conteudo.facebook ?? '', tiktok: r.conteudo.tiktok ?? '', youtube: r.conteudo.youtube ?? '', sobre_titulo: r.conteudo.sobre_titulo ?? '', foto_fachada_url: r.conteudo.foto_fachada_url ?? '', email_contato: r.conteudo.email_contato ?? '',
             promocoes_ativo: Boolean(r.conteudo.promocoes_ativo), combos_ativo: Boolean(r.conteudo.combos_ativo), destaques_ativo: Boolean(r.conteudo.destaques_ativo),
