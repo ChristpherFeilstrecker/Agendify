@@ -25,7 +25,8 @@ interface ItemCarrinho {
 
 interface Financeiro {
   hoje: { vendas: number; total: number; custo: number; lucro: number; pix: number; dinheiro: number; cartao: number };
-  vendas: Array<{ id: string; total: number; forma_pagamento: string; status: string; criado_em: string }>;
+  periodo?: { de: string; ate: string };
+  vendas: Array<{ id: string; total: number; forma_pagamento: string; status: string; criado_em: string; itens?: Array<{ nome: string; quantidade: number; tipo_medida: string }> }>;
   garrafa_fechamentos: Array<{ id: string; doses_vendidas: number; receita: number; custo: number; lucro: number; fechado_em: string }>;
   estoque_baixo: Array<{ id: string; nome: string }>;
 }
@@ -41,7 +42,9 @@ function rotuloEstoque(p: Produto): string {
   if (p.tipo_medida === 'dose') {
     return `${p.doses_restantes_garrafa} doses na garrafa aberta · ${p.garrafas_estoque} garrafa(s) fechada(s)`;
   }
-  return `Estoque: ${Number(p.estoque).toLocaleString('pt-BR')} ${ROTULO_MEDIDA[p.tipo_medida]}`;
+  const qtd = Number(p.estoque);
+  const rotulo = p.tipo_medida === 'unidade' ? (qtd === 1 ? 'unidade' : 'unidades') : p.tipo_medida === 'metro' ? (qtd === 1 ? 'metro' : 'metros') : ROTULO_MEDIDA[p.tipo_medida];
+  return `Estoque: ${qtd.toLocaleString('pt-BR')} ${rotulo}`;
 }
 
 export default function ComercioApp() {
@@ -68,15 +71,23 @@ export default function ComercioApp() {
   });
   const [editando, setEditando] = useState<string | null>(null);
   const [pixForm, setPixForm] = useState({ pix_chave: '', pix_nome_recebedor: '', pix_cidade: '' });
+  const [cores, setCores] = useState({ primaria: '#16A34A', secundaria: '#F97316' });
+  const [carregandoDados, setCarregandoDados] = useState(true);
+  const [valorRecebido, setValorRecebido] = useState('');
+  const [periodo, setPeriodo] = useState({ inicio: '', fim: '' });
+  const [nomeLoja, setNomeLoja] = useState('');
+  const [senhaForm, setSenhaForm] = useState({ atual: '', nova: '' });
 
   const carregar = useCallback(async () => {
     if (!token) return;
     try {
       const [empresa, lista] = await Promise.all([
-        api<{ nome_exibicao: string; pix_chave: string | null; pix_nome_recebedor: string | null; pix_cidade: string | null }>(`/api/v2/${slug}/empresa`, {}, token),
+        api<{ nome_exibicao: string; pix_chave: string | null; pix_nome_recebedor: string | null; pix_cidade: string | null; cor_primaria?: string; cor_secundaria?: string }>(`/api/v2/${slug}/empresa`, {}, token),
         api<Produto[]>(`/api/v2/${slug}/produtos`, {}, token),
       ]);
       setNomeEmpresa(empresa.nome_exibicao);
+      setNomeLoja(empresa.nome_exibicao);
+      if (empresa.cor_primaria) setCores({ primaria: empresa.cor_primaria, secundaria: empresa.cor_secundaria || empresa.cor_primaria });
       setPixForm({
         pix_chave: empresa.pix_chave ?? '',
         pix_nome_recebedor: empresa.pix_nome_recebedor ?? '',
@@ -85,6 +96,8 @@ export default function ComercioApp() {
       setProdutos(lista);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível carregar.');
+    } finally {
+      setCarregandoDados(false);
     }
   }, [slug, token]);
 
@@ -93,10 +106,38 @@ export default function ComercioApp() {
   }, [carregar]);
 
   useEffect(() => {
-    if (aba === 'financeiro' && token) {
-      void api<Financeiro>(`/api/v2/${slug}/financeiro`, {}, token).then(setFinanceiro).catch(() => undefined);
-    }
-  }, [aba, slug, token]);
+    api<{ nome_exibicao?: string; cor_primaria?: string; cor_secundaria?: string }>(`/api/empresas/${slug}`)
+      .then((e) => {
+        if (e.nome_exibicao) setNomeEmpresa(e.nome_exibicao);
+        if (e.cor_primaria) setCores({ primaria: e.cor_primaria, secundaria: e.cor_secundaria || e.cor_primaria });
+      })
+      .catch(() => undefined);
+  }, [slug]);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = window.setTimeout(() => setAviso(''), 6000);
+    return () => window.clearTimeout(t);
+  }, [aviso]);
+
+  const carregarFinanceiro = useCallback(async () => {
+    if (!token) return;
+    const params = new URLSearchParams();
+    if (periodo.inicio) params.set('inicio', periodo.inicio);
+    if (periodo.fim) params.set('fim', periodo.fim);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    await api<Financeiro>(`/api/v2/${slug}/financeiro${qs}`, {}, token).then(setFinanceiro).catch(() => undefined);
+  }, [periodo, slug, token]);
+
+  useEffect(() => {
+    if (aba === 'financeiro') void carregarFinanceiro();
+  }, [aba, carregarFinanceiro]);
+
+  function trocarAba(nova: 'venda' | 'produtos' | 'financeiro' | 'config') {
+    setAba(nova);
+    setErro('');
+    setAviso('');
+  }
 
   async function entrar() {
     setCarregando(true);
@@ -160,7 +201,10 @@ export default function ComercioApp() {
         setPixTela({ vendaId: r.venda.id, total: r.total, copiaCola: r.pix.copia_cola, qr: r.pix.qr_code_url });
         setCopiado(false);
       } else {
-        setAviso(`Venda registrada: ${formatarPreco(r.total)}`);
+        const recebido = Number(valorRecebido.replace(',', '.')) || 0;
+        const troco = forma === 'dinheiro' && recebido > r.total ? ` · Troco: ${formatarPreco(Math.round((recebido - r.total) * 100) / 100)}` : '';
+        setAviso(`Venda registrada: ${formatarPreco(r.total)}${troco}`);
+        setValorRecebido('');
       }
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível registrar a venda.');
@@ -229,11 +273,11 @@ export default function ComercioApp() {
 
   if (!token) {
     return (
-      <div className="container login-pagina">
+      <div className="container login-pagina comercio-app" style={{ '--cor-primaria': cores.primaria, '--cor-secundaria': cores.secundaria } as React.CSSProperties}>
         <div className="card login-card">
           <div className="login-topo">
             <div>
-              <h1>{slug}</h1>
+              <h1>{nomeEmpresa || slug}</h1>
               <p>Entre para vender e controlar seu comércio.</p>
             </div>
           </div>
@@ -253,20 +297,20 @@ export default function ComercioApp() {
   const produtosFiltrados = produtos.filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase()));
 
   return (
-    <div className="container master-container">
+    <div className="container master-container comercio-app" style={{ '--cor-primaria': cores.primaria, '--cor-secundaria': cores.secundaria } as React.CSSProperties}>
       <div className="master-topo">
         <div className="master-topo-info">
           <h1>{nomeEmpresa || slug}</h1>
           <p className="muted">Comércio · pw.tec.br/v2/{slug}</p>
         </div>
-        <button className="btn btn-secundario master-sair" onClick={() => { localStorage.removeItem(chaveToken); setToken(null); }}>Sair</button>
+        <button className="btn btn-secundario master-sair" onClick={() => { localStorage.removeItem(chaveToken); setToken(null); setErro(''); setAviso(''); setPixTela(null); }}>Sair</button>
       </div>
 
       <div className="abas">
-        <button className={aba === 'venda' ? 'ativa' : ''} onClick={() => setAba('venda')}>Venda</button>
-        <button className={aba === 'produtos' ? 'ativa' : ''} onClick={() => setAba('produtos')}>Produtos</button>
-        <button className={aba === 'financeiro' ? 'ativa' : ''} onClick={() => setAba('financeiro')}>Financeiro</button>
-        <button className={aba === 'config' ? 'ativa' : ''} onClick={() => setAba('config')}>Configurações</button>
+        <button className={aba === 'venda' ? 'ativa' : ''} onClick={() => trocarAba('venda')}>Venda</button>
+        <button className={aba === 'produtos' ? 'ativa' : ''} onClick={() => trocarAba('produtos')}>Produtos</button>
+        <button className={aba === 'financeiro' ? 'ativa' : ''} onClick={() => trocarAba('financeiro')}>Financeiro</button>
+        <button className={aba === 'config' ? 'ativa' : ''} onClick={() => trocarAba('config')}>Configurações</button>
       </div>
 
       {erro && <p className="erro">{erro}</p>}
@@ -277,7 +321,7 @@ export default function ComercioApp() {
           <div className="card">
             <h2>Nova venda</h2>
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto…" />
-            {produtosFiltrados.length === 0 && <p className="muted">Nenhum produto. Cadastre na aba Produtos.</p>}
+            {carregandoDados ? <p className="muted">Carregando produtos…</p> : produtosFiltrados.length === 0 && <p className="muted">Nenhum produto. Cadastre na aba Produtos.</p>}
             {produtosFiltrados.map((p) => {
               const bruto = (quantidades[p.id] ?? '').replace(',', '.');
               const qtd = Number(bruto) || 0;
@@ -290,6 +334,7 @@ export default function ComercioApp() {
                     {qtd > 0 && <><br /><span className="muted">= {formatarPreco(Math.round(qtd * Number(p.preco) * 100) / 100)}</span></>}
                   </span>
                   <span className="acoes">
+                    <span className="muted" style={{ fontSize: '.8rem' }}>{p.tipo_medida === 'peso' ? 'kg' : p.tipo_medida === 'metro' ? 'metros' : p.tipo_medida === 'dose' ? 'doses' : 'qtd'}</span>
                     <input
                       style={{ width: 90 }}
                       value={quantidades[p.id] ?? ''}
@@ -316,10 +361,17 @@ export default function ComercioApp() {
               </div>
             ))}
             <p><strong>Total: {formatarPreco(totalCarrinho)}</strong></p>
+            <label style={{ display: 'block', maxWidth: 260 }}>Valor recebido (só no dinheiro, para o troco)
+              <input value={valorRecebido} onChange={(e) => setValorRecebido(e.target.value)} inputMode="decimal" placeholder="0,00" />
+            </label>
+            {Number(valorRecebido.replace(',', '.')) > totalCarrinho && totalCarrinho > 0 && (
+              <p className="ok">Troco: {formatarPreco(Math.round((Number(valorRecebido.replace(',', '.')) - totalCarrinho) * 100) / 100)}</p>
+            )}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="btn" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('pix')}>Gerar Pix</button>
-              <button className="btn btn-secundario" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('dinheiro')}>Dinheiro</button>
-              <button className="btn btn-secundario" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('cartao')}>Cartão</button>
+              <button className="btn" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('pix')}>{carregando ? 'Registrando…' : 'Gerar Pix'}</button>
+              <button className="btn btn-secundario" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('dinheiro')}>{carregando ? 'Registrando…' : 'Dinheiro'}</button>
+              <button className="btn btn-secundario" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('cartao')}>{carregando ? 'Registrando…' : 'Cartão'}</button>
+              <button className="btn btn-perigo" disabled={carregando || carrinho.length === 0} onClick={() => { setCarrinho([]); setValorRecebido(''); }}>Limpar venda</button>
             </div>
           </div>
         </>
@@ -389,12 +441,12 @@ export default function ComercioApp() {
                   <button className="btn btn-secundario" onClick={() => {
                     setEditando(p.id);
                     setFormProduto({
-                      nome: p.nome, tipo_medida: p.tipo_medida, preco: String(p.preco), custo: String(p.custo),
-                      estoque: String(p.estoque), estoque_minimo: String(p.estoque_minimo),
+                      nome: p.nome, tipo_medida: p.tipo_medida, preco: String(p.preco).replace('.', ','), custo: String(p.custo).replace('.', ','),
+                      estoque: String(p.estoque).replace('.', ','), estoque_minimo: String(p.estoque_minimo).replace('.', ','),
                       doses_por_garrafa: p.doses_por_garrafa ? String(p.doses_por_garrafa) : '', garrafas_estoque: String(p.garrafas_estoque),
                     });
                   }}>Editar</button>
-                  <button className="btn btn-perigo" onClick={() => void api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: false }) }, token ?? undefined).then(() => carregar())}>Excluir</button>
+                  <button className="btn btn-perigo" onClick={() => { if (window.confirm(`Excluir o produto "${p.nome}"? Ele sai da lista de venda.`)) void api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: false }) }, token ?? undefined).then(() => carregar()); }}>Excluir</button>
                 </span>
               </div>
             ))}
@@ -402,9 +454,15 @@ export default function ComercioApp() {
         </>
       )}
 
+      {aba === 'financeiro' && !financeiro && <div className="card"><p className="muted">Carregando financeiro…</p></div>}
       {aba === 'financeiro' && financeiro && (
         <div className="card">
-          <h2>Financeiro de hoje</h2>
+          <h2>{periodo.inicio || periodo.fim ? 'Financeiro do período' : 'Financeiro de hoje'}</h2>
+          <div className="grade-campos grade-2" style={{ marginBottom: 10 }}>
+            <label>De<input type="date" value={periodo.inicio} onChange={(e) => setPeriodo({ ...periodo, inicio: e.target.value })} /></label>
+            <label>Até<input type="date" value={periodo.fim} onChange={(e) => setPeriodo({ ...periodo, fim: e.target.value })} /></label>
+          </div>
+          <button className="btn btn-secundario" style={{ marginBottom: 12 }} onClick={() => void carregarFinanceiro()}>Consultar período</button>
           <div className="grade-campos grade-2">
             <div><span className="muted">Vendas</span><br /><strong>{financeiro.hoje.vendas}</strong></div>
             <div><span className="muted">Total vendido</span><br /><strong>{formatarPreco(financeiro.hoje.total)}</strong></div>
@@ -416,9 +474,16 @@ export default function ComercioApp() {
           )}
           <h3>Últimas vendas</h3>
           {financeiro.vendas.map((v) => (
-            <div key={v.id} className="linha">
-              <span>{new Date(v.criado_em).toLocaleString('pt-BR')} <span className="muted">· {v.forma_pagamento}{v.status === 'cancelada' ? ' · cancelada' : ''}</span></span>
-              <span>{formatarPreco(Number(v.total))}</span>
+            <div key={v.id} className="linha" style={v.status === 'cancelada' ? { opacity: .55 } : undefined}>
+              <span>
+                <span style={v.status === 'cancelada' ? { textDecoration: 'line-through' } : undefined}>
+                  {new Date(v.criado_em).toLocaleString('pt-BR')} <span className="muted">· {v.forma_pagamento === 'pix' ? 'Pix' : v.forma_pagamento === 'cartao' ? 'Cartão' : 'Dinheiro'}{v.status === 'cancelada' ? ' · cancelada' : ''}</span>
+                </span>
+                {(v.itens ?? []).length > 0 && (
+                  <><br /><span className="muted">{(v.itens ?? []).map((it) => `${it.nome} (${Number(it.quantidade).toLocaleString('pt-BR')} ${ROTULO_MEDIDA[it.tipo_medida as TipoMedida] ?? it.tipo_medida})`).join(' · ')}</span></>
+                )}
+              </span>
+              <span style={v.status === 'cancelada' ? { textDecoration: 'line-through' } : undefined}>{formatarPreco(Number(v.total))}</span>
             </div>
           ))}
           {financeiro.garrafa_fechamentos.length > 0 && (
@@ -445,6 +510,36 @@ export default function ComercioApp() {
             <label>Cidade<input value={pixForm.pix_cidade} onChange={(e) => setPixForm({ ...pixForm, pix_cidade: e.target.value })} /></label>
           </div>
           <button className="btn" disabled={carregando || pixForm.pix_chave.trim().length < 3} onClick={() => void salvarPix()}>Salvar chave Pix</button>
+        </div>
+      )}
+
+      {aba === 'config' && (
+        <div className="card">
+          <h2>Nome do comércio</h2>
+          <div className="form-grid">
+            <label>Nome que aparece no sistema<input value={nomeLoja} onChange={(e) => setNomeLoja(e.target.value)} /></label>
+          </div>
+          <button className="btn" disabled={carregando || !nomeLoja.trim()} onClick={() => void (async () => {
+            setCarregando(true); setErro('');
+            try {
+              await api(`/api/v2/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: nomeLoja.trim() }) }, token ?? undefined);
+              setNomeEmpresa(nomeLoja.trim());
+              setAviso('Nome do comércio atualizado.');
+            } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível salvar.'); } finally { setCarregando(false); }
+          })()}>Salvar nome</button>
+          <h2 style={{ marginTop: 22 }}>Trocar senha</h2>
+          <div className="form-grid">
+            <label>Senha atual<CampoSenha value={senhaForm.atual} onChange={(v) => setSenhaForm({ ...senhaForm, atual: v })} /></label>
+            <label>Nova senha<CampoSenha value={senhaForm.nova} onChange={(v) => setSenhaForm({ ...senhaForm, nova: v })} /></label>
+          </div>
+          <button className="btn" disabled={carregando || !senhaForm.atual || senhaForm.nova.length < 6} onClick={() => void (async () => {
+            setCarregando(true); setErro('');
+            try {
+              await api(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify({ senha_atual: senhaForm.atual, nova_senha: senhaForm.nova }) }, token ?? undefined);
+              setSenhaForm({ atual: '', nova: '' });
+              setAviso('Senha trocada. Use a nova senha no próximo acesso.');
+            } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível trocar a senha.'); } finally { setCarregando(false); }
+          })()}>Trocar senha</button>
         </div>
       )}
     </div>

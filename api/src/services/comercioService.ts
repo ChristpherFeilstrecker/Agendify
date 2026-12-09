@@ -304,17 +304,35 @@ export async function cancelarVenda(empresaId: string, vendaId: string) {
   return data;
 }
 
-export async function financeiroComercio(empresaId: string) {
+export async function financeiroComercio(empresaId: string, inicio?: string, fim?: string) {
   const { data: vendas, error } = await db()
     .from('vendas')
     .select('*')
     .eq('empresa_id', empresaId)
     .order('criado_em', { ascending: false })
-    .limit(200);
+    .limit(500);
   if (error) throw error;
   const hoje = new Date().toISOString().slice(0, 10);
+  const de = inicio && /^\d{4}-\d{2}-\d{2}$/.test(inicio) ? inicio : hoje;
+  const ate = fim && /^\d{4}-\d{2}-\d{2}$/.test(fim) ? fim : de;
   const concluidas = (vendas ?? []).filter((v) => v.status === 'concluida');
-  const doDia = concluidas.filter((v) => String(v.criado_em).slice(0, 10) === hoje);
+  const doDia = concluidas.filter((v) => {
+    const dia = String(v.criado_em).slice(0, 10);
+    return dia >= de && dia <= ate;
+  });
+  const idsPeriodo = (vendas ?? []).filter((v) => {
+    const dia = String(v.criado_em).slice(0, 10);
+    return dia >= de && dia <= ate;
+  }).map((v) => v.id);
+  const { data: itensPeriodo } = idsPeriodo.length > 0
+    ? await db().from('venda_itens').select('venda_id, nome, quantidade, tipo_medida, preco_unitario, subtotal').in('venda_id', idsPeriodo)
+    : { data: [] as never[] };
+  const itensPorVenda = new Map<string, unknown[]>();
+  for (const it of itensPeriodo ?? []) {
+    const lista = itensPorVenda.get(it.venda_id) ?? [];
+    lista.push(it);
+    itensPorVenda.set(it.venda_id, lista);
+  }
   const somar = (lista: typeof concluidas, campo: 'total' | 'custo_total') =>
     arredondar(lista.reduce((s, v) => s + Number(v[campo]), 0));
   const porForma = (forma: string) => somar(doDia.filter((v) => v.forma_pagamento === forma), 'total');
@@ -340,7 +358,11 @@ export async function financeiroComercio(empresaId: string) {
       dinheiro: porForma('dinheiro'),
       cartao: porForma('cartao'),
     },
-    vendas: (vendas ?? []).slice(0, 50),
+    periodo: { de, ate },
+    vendas: (vendas ?? [])
+      .filter((v) => { const dia = String(v.criado_em).slice(0, 10); return dia >= de && dia <= ate; })
+      .slice(0, 100)
+      .map((v) => ({ ...v, itens: itensPorVenda.get(v.id) ?? [] })),
     garrafa_fechamentos: fechamentos ?? [],
     estoque_baixo: estoqueBaixo.map((p) => ({ id: p.id, nome: p.nome, estoque: p.estoque, doses_restantes_garrafa: p.doses_restantes_garrafa, garrafas_estoque: p.garrafas_estoque })),
   };

@@ -37,7 +37,25 @@ router.get(
       pix_chave: empresa.pix_chave,
       pix_nome_recebedor: empresa.pix_nome_recebedor,
       pix_cidade: empresa.pix_cidade,
+      cor_primaria: empresa.cor_primaria,
+      cor_secundaria: empresa.cor_secundaria,
     });
+  }),
+);
+
+router.put(
+  '/:slug/empresa',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await empresaComercio(req);
+    const body = z
+      .object({
+        nome_exibicao: z.string().trim().min(2, 'Informe o nome do comércio').max(80),
+      })
+      .parse(req.body);
+    const { error } = await db().from('empresas').update(body).eq('id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
   }),
 );
 
@@ -139,7 +157,7 @@ router.get(
   '/:slug/financeiro',
   asyncHandler(async (req, res) => {
     const empresa = await empresaComercio(req);
-    res.json(await financeiroComercio(empresa.id));
+    res.json(await financeiroComercio(empresa.id, typeof req.query.inicio === 'string' ? req.query.inicio : undefined, typeof req.query.fim === 'string' ? req.query.fim : undefined));
   }),
 );
 
