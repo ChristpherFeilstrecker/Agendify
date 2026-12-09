@@ -43,6 +43,22 @@ const beneficios = [
     texto: 'Vai viajar, tirar folga ou sair mais cedo um dia? Marque na aba Férias e folgas e aqueles horários somem da agenda automaticamente, para a empresa inteira ou só para um profissional. Sem precisar mexer nos horários de trabalho.',
   },
   {
+    titulo: 'Sinal via Pix que se confirma sozinho',
+    texto: 'Cobre um sinal para segurar o horário: a cliente paga o Pix e a confirmação é automática, sem você conferir comprovante. Se ela não pagar no prazo, o horário libera sozinho. Nos planos Intermediário e Completo.',
+  },
+  {
+    titulo: 'Mensagens que trazem a cliente de volta',
+    texto: 'Aniversário com a sua oferta, recado para quem sumiu há semanas e pedido de avaliação no Google depois do atendimento — tudo automático no WhatsApp, com a sua frase de brinde ou desconto. Nos planos Intermediário e Completo.',
+  },
+  {
+    titulo: 'Pacotes de sessões sem caderninho',
+    texto: 'Venda pacotes como "10 sessões de massagem": o saldo fica na ficha da cliente, cada atendimento abate uma sessão e a receita entra no financeiro na venda. Nos planos Intermediário e Completo.',
+  },
+  {
+    titulo: 'Lista de espera que preenche cancelamentos',
+    texto: 'Cancelou um horário? O sistema oferece a vaga pelo WhatsApp para quem estava esperando, na ordem da fila. Agenda cheia sem você correr atrás. No plano Completo.',
+  },
+  {
     titulo: 'Financeiro sem dor de cabeça',
     texto: 'Veja quanto entrou por dia, semana e mês, já descontando o custo dos produtos de cada serviço e as comissões da equipe. Lucro claro, sem conta de cabeça.',
   },
@@ -59,21 +75,21 @@ const planos = [
     nome: 'Básico',
     preco: '19,90',
     resumo: 'Para quem atende sozinho e quer sair do caderno.',
-    itens: ['Agendamento online pelo link do seu negócio', 'Confirmação automática no WhatsApp após agendar', 'Página com sua logo e suas cores', 'Agenda do profissional com horários por serviço', 'Pix com valor exato para seus clientes'],
+    itens: ['Agendamento online pelo link do seu negócio', 'Confirmação automática no WhatsApp com botão de confirmar presença', 'Página com sua logo e suas cores', 'Agenda com horários por serviço e por profissional', 'Agendamento manual e retorno recorrente (toda semana, a cada 15 dias ou todo mês)', 'Ficha da cliente com observações e aniversário', 'Lista de aniversariantes e de clientes que sumiram', 'Link "Como chegar" no mapa junto da confirmação', 'Pix com valor exato para seus clientes', 'Férias e folgas com bloqueio automático de horários', 'Proteção contra telefone digitado errado ("Não fui eu")'],
     destaque: false,
   },
   {
     nome: 'Intermediário',
     preco: '29,90',
     resumo: 'Para reduzir faltas e organizar a rotina.',
-    itens: ['Tudo do plano Básico', 'Lembrete no WhatsApp 1 dia antes', 'Lembrete na manhã do atendimento', 'Financeiro: receita, custos e lucro', 'Custo de produto por serviço', 'Botão para o cliente confirmar presença', 'Cancelamento pelo WhatsApp com horário liberado', 'Sinal via Pix com confirmação automática', 'Aniversário, retorno e avaliação no Google automáticos'],
+    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento pelo WhatsApp com horário liberado na hora'],
     destaque: true,
   },
   {
     nome: 'Completo',
     preco: '49,00',
     resumo: 'Para negócios com equipe e controle total.',
-    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Lista de espera que preenche cancelamentos sozinha', 'Comissões por profissional', 'Acesso individual para cada profissional'],
+    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar'],
     destaque: false,
   },
 ];
@@ -98,6 +114,14 @@ const perguntas = [
   {
     pergunta: 'Como recebo os pagamentos dos clientes?',
     resposta: 'O sistema gera um Pix com o valor exato do serviço, direto para a sua chave Pix. O cliente pode pagar um atendimento ou vários juntos em um único Pix. Você confirma o recebimento marcando como pago na agenda.',
+  },
+  {
+    pergunta: 'Como funciona o sinal via Pix?',
+    resposta: 'Nos planos Intermediário e Completo, você pode cobrar um sinal (valor fixo ou porcentagem do serviço) para segurar o horário. A cliente paga o Pix na tela de agendamento e a confirmação é automática — sem você conferir comprovante. Se não pagar no prazo, o horário libera sozinho e pode ir para a lista de espera. Cancelando com antecedência, o sinal volta para a cliente automaticamente.',
+  },
+  {
+    pergunta: 'Dá para vender pacotes de sessões?',
+    resposta: 'Dá, nos planos Intermediário e Completo. Você cria o pacote (por exemplo, 10 sessões de massagem por R$ 450), vende na ficha da cliente e o saldo fica guardado. A cada atendimento, um toque abate uma sessão — e se a cliente cancelar, a sessão volta para o saldo.',
   },
   {
     pergunta: 'Preciso trocar meu número de WhatsApp?',

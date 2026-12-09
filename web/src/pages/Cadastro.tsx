@@ -4,9 +4,9 @@ import { api, mascaraTelefone } from '../api';
 import CampoSenha from '../components/CampoSenha';
 
 const PLANOS = [
-  { id: 'basico', nome: 'Básico', preco: 'R$ 19,90/mês', descricao: 'Agendamento + confirmação no WhatsApp' },
-  { id: 'intermediario', nome: 'Intermediário', preco: 'R$ 29,90/mês', descricao: 'Lembretes automáticos no WhatsApp + financeiro' },
-  { id: 'completo', nome: 'Completo', preco: 'R$ 49,00/mês', descricao: 'Várias profissionais, lista de espera e comissões' },
+  { id: 'basico', nome: 'Básico', preco: 'R$ 19,90/mês', descricao: 'Agendamento, confirmação no WhatsApp, ficha da cliente e retorno recorrente' },
+  { id: 'intermediario', nome: 'Intermediário', preco: 'R$ 29,90/mês', descricao: 'Lembretes, financeiro, sinal via Pix, pacotes e mensagens automáticas' },
+  { id: 'completo', nome: 'Completo', preco: 'R$ 49,00/mês', descricao: 'Tudo do Intermediário + várias profissionais, lista de espera e comissões' },
 ] as const;
 
 function slugDoNome(nome: string): string {
