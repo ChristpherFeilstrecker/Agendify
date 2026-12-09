@@ -226,7 +226,9 @@ export default function Admin() {
     }
   }, [slug, token, sessao?.usuario.papel]);
 
+  const [carregandoAgenda, setCarregandoAgenda] = useState(false);
   const carregarAgenda = useCallback(async () => {
+    setCarregandoAgenda(true);
     if (!token) return;
     setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
     if (perfil?.plano === 'completo') {
@@ -638,7 +640,8 @@ export default function Admin() {
               <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
             </div>
           )}
-          {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
+          {subAbaAgenda === 'agenda' && carregandoAgenda && <p className="muted"><span className="spinner" /> Carregando agendamentos…</p>}
+          {subAbaAgenda === 'agenda' && !carregandoAgenda && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
           {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
             <div className="linha" key={a.id}>
               <div>
