@@ -22,7 +22,9 @@ const VIDEO_APRESENTACAO =
 const VIDEO_APRESENTACAO_ACADEMIA =
   process.env.VENDAS_VIDEO_ACADEMIA_URL ??
   'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/pagamento/1796824582373-643c38f7.mp4';
-const VIDEO_APRESENTACAO_COMERCIO = process.env.VENDAS_VIDEO_COMERCIO_URL ?? VIDEO_APRESENTACAO;
+const VIDEO_APRESENTACAO_COMERCIO =
+  process.env.VENDAS_VIDEO_COMERCIO_URL ??
+  'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/financeiro/1796833358711-a02f1126.mp4';
 
 function conexaoVendas(): ConexaoWhatsapp | null {
   const id = process.env.VENDAS_META_PHONE_NUMBER_ID;
