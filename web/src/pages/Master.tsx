@@ -128,6 +128,26 @@ export default function Master() {
   const [contatosLia, setContatosLia] = useState<ContatoLia[]>([]);
   const [buscaContato, setBuscaContato] = useState('');
   const [novoContato, setNovoContato] = useState({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
+  const SEGMENTOS_LIA: Array<{ tipo: string; roteiro: string }> = [
+    { tipo: 'Salão de beleza', roteiro: 'v1' },
+    { tipo: 'Barbearia', roteiro: 'v1' },
+    { tipo: 'Manicure / pedicure', roteiro: 'v1' },
+    { tipo: 'Estética', roteiro: 'v1' },
+    { tipo: 'Cílios / sobrancelhas', roteiro: 'v1' },
+    { tipo: 'Pilates / massagem', roteiro: 'v1' },
+    { tipo: 'Clínica / saúde', roteiro: 'v1' },
+    { tipo: 'Tatuagem', roteiro: 'v1' },
+    { tipo: 'Pet shop / veterinária', roteiro: 'v1' },
+    { tipo: 'Comércio', roteiro: 'v2' },
+    { tipo: 'Fruteira', roteiro: 'v2' },
+    { tipo: 'Ferragem', roteiro: 'v2' },
+    { tipo: 'Padaria', roteiro: 'v2' },
+    { tipo: 'Bar', roteiro: 'v2' },
+    { tipo: 'Academia', roteiro: 'v3' },
+    { tipo: 'Igreja', roteiro: 'livrinho' },
+    { tipo: 'Outro', roteiro: 'v1' },
+  ];
+  const ROTULO_ROTEIRO: Record<string, string> = { v1: 'Salões e agendamento', v2: 'Comércios', v3: 'Mensalidades', livrinho: 'Livrinho gospel' };
   const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro'>('consulta');
   const [editandoContato, setEditandoContato] = useState<string | null>(null);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
@@ -1043,13 +1063,17 @@ export default function Master() {
               <div className="form-grid">
                 <label>Nome da empresa<input value={novoContato.nome} onChange={(e) => setNovoContato({ ...novoContato, nome: e.target.value })} placeholder="Ex.: Salão da Maria" /></label>
                 <label>WhatsApp (com DDD)<input value={novoContato.telefone} onChange={(e) => setNovoContato({ ...novoContato, telefone: e.target.value })} placeholder="(51) 99999-0000" /></label>
-                <label>Tipo<input value={novoContato.tipo} onChange={(e) => setNovoContato({ ...novoContato, tipo: e.target.value })} placeholder="Salão, barbearia, igreja…" /></label>
-                <label>Versão da Lia
+                <label>Segmento
+                  <select value={novoContato.tipo} onChange={(e) => { const seg = SEGMENTOS_LIA.find((x) => x.tipo === e.target.value); setNovoContato({ ...novoContato, tipo: e.target.value, roteiro: seg?.roteiro ?? novoContato.roteiro }); }}>
+                    {SEGMENTOS_LIA.map((seg) => <option key={seg.tipo} value={seg.tipo}>{seg.tipo}</option>)}
+                  </select>
+                </label>
+                <label>A Lia vende
                   <select value={novoContato.roteiro} onChange={(e) => setNovoContato({ ...novoContato, roteiro: e.target.value })}>
-                    <option value="v1">V1 — Agendamento</option>
-                    <option value="v2">V2 — Comércio</option>
-                    <option value="v3">V3 — Academia</option>
-                    <option value="livrinho">Livrinho — Igreja</option>
+                    <option value="v1">Salões e agendamento</option>
+                    <option value="v2">Comércios</option>
+                    <option value="v3">Mensalidades</option>
+                    <option value="livrinho">Livrinho gospel</option>
                   </select>
                 </label>
                 <label>Cidade<input value={novoContato.cidade} onChange={(e) => setNovoContato({ ...novoContato, cidade: e.target.value })} /></label>
@@ -1082,7 +1106,7 @@ export default function Master() {
                 <div className="card" key={ct.id}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                     <strong>{ct.nome}</strong>
-                    <span className="muted">{ct.tipo} · {ct.roteiro === 'v1' ? 'V1 Agendamento' : ct.roteiro === 'v2' ? 'V2 Comércio' : ct.roteiro === 'v3' ? 'V3 Academia' : 'Livrinho'}</span>
+                    <span className="muted">{ct.tipo} · Lia: {ROTULO_ROTEIRO[ct.roteiro] ?? ct.roteiro}</span>
                   </div>
                   <p className="muted">{ct.telefone}{ct.cidade ? ` · ${ct.cidade}` : ''}{ct.endereco ? ` · ${ct.endereco}` : ''}{ct.observacoes ? ` · ${ct.observacoes}` : ''}</p>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
