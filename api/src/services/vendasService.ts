@@ -19,6 +19,7 @@ import { buscarLead } from '../config/leadsRolante';
 const VIDEO_APRESENTACAO =
   process.env.VENDAS_VIDEO_URL ??
   'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/comecando/1796682567735-4b412cd4.mp4';
+const VIDEO_APRESENTACAO_ACADEMIA = process.env.VENDAS_VIDEO_ACADEMIA_URL ?? VIDEO_APRESENTACAO;
 
 function conexaoVendas(): ConexaoWhatsapp | null {
   const id = process.env.VENDAS_META_PHONE_NUMBER_ID;
@@ -156,7 +157,8 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
   }
   for (const acao of acoes) {
     if (acao === 'enviar_video') {
-      await enviarVideoMetaCloud(conexao, telefone, VIDEO_APRESENTACAO, 'Vídeo rapidinho mostrando a PlinWeb 🎬').catch((err) =>
+      const ehAcademia = /academia|artes marciais|jiu|muay|boxe|karat|jud|taekwondo|pilates/i.test(atualizada.segmento ?? '');
+      await enviarVideoMetaCloud(conexao, telefone, ehAcademia ? VIDEO_APRESENTACAO_ACADEMIA : VIDEO_APRESENTACAO, 'Vídeo rapidinho mostrando a PlinWeb 🎬').catch((err) =>
         console.error('[vendas] falha ao enviar vídeo', err),
       );
     } else if (acao === 'agendar_followup') {
