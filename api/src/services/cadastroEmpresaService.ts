@@ -42,22 +42,30 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
   }
   const primeiroMesPago = primeiroMesPagoCalculado(new Date(), dados.teste_meses);
-  const { data: empresa, error } = await db()
+  const baseInsert = {
+    slug,
+    nome_exibicao: dados.nome_exibicao,
+    plano: dados.plano,
+    whatsapp_telefone: whatsapp,
+    teste_meses: dados.teste_meses,
+    primeiro_mes_pago: primeiroMesPago,
+    cor_primaria: '#7C3AED',
+    cor_secundaria: '#EC4899',
+    ...(dados.site_adicional ? { site_adicional_ativo: true, site_ativado_em: new Date().toISOString() } : {}),
+  };
+  let { data: empresa, error } = await db()
     .from('empresas')
-    .insert({
-      slug,
-      tipo: dados.tipo ?? 'agendamento',
-      nome_exibicao: dados.nome_exibicao,
-      plano: dados.plano,
-      whatsapp_telefone: whatsapp,
-      teste_meses: dados.teste_meses,
-      primeiro_mes_pago: primeiroMesPago,
-      cor_primaria: '#7C3AED',
-      cor_secundaria: '#EC4899',
-      ...(dados.site_adicional ? { site_adicional_ativo: true, site_ativado_em: new Date().toISOString() } : {}),
-    })
+    .insert({ ...baseInsert, tipo: dados.tipo ?? 'agendamento' })
     .select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em')
     .single();
+  if (error && ((error as { code?: string }).code === 'PGRST204' || (error as { code?: string }).code === '42703')) {
+    // Coluna tipo ainda não existe (script 50 pendente): cadastra sem ela.
+    ({ data: empresa, error } = await db()
+      .from('empresas')
+      .insert(baseInsert)
+      .select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em')
+      .single());
+  }
   if (error) {
     if ((error as { code?: string }).code === '23505') {
       throw badRequest('Este endereço já está em uso por outra empresa. Escolha outro endereço.');
