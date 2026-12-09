@@ -40,6 +40,7 @@ export const GUIAS: Record<string, GuiaAba> = {
       { titulo: 'Mensalidades das clientes (Intermediário e Completo)', texto: 'Em Serviços, sub-aba Mensalidades, crie o plano mensal (ex.: Pilates 2x por semana, R$ 180, vence dia 10) e assine a cliente pela Ficha dela, na Agenda. O sistema gera a cobrança e avisa no WhatsApp 3 dias antes do vencimento; quando o Pix cair, marque pago na lista de cobranças.' },
       { titulo: 'Vale-presente (plano Completo)', texto: 'Em Serviços, sub-aba Vale-presente, crie o vale com o valor e passe o código para quem comprou. Na hora de pagar, feche a comanda com a forma Vale-presente e informe o código: o saldo que sobrar continua valendo.' },
       { titulo: 'Use o pacote da cliente', texto: 'Se a cliente comprou um pacote daquele serviço (planos Intermediário e Completo), o agendamento mostra o botão Usar pacote com o saldo. Um toque abate a sessão e marca como pago. Cancelou? A sessão volta para o saldo automaticamente.' },
+      { titulo: 'A cliente remarca sozinha', texto: 'Em Meus agendamentos, a cliente pode trocar o dia e o horário do próprio agendamento sem te chamar no WhatsApp. O sistema só oferece horários livres, reagenda os lembretes automaticamente e, se houver lista de espera, oferece o horário liberado para a próxima da fila.' },
     ],
     dica: 'Profissional com login próprio vê só a própria agenda (a menos que você libere ver as outras em Equipe).',
   },
@@ -51,7 +52,7 @@ export const GUIAS: Record<string, GuiaAba> = {
       { titulo: 'Crie o login dela', texto: 'No card Acesso ao sistema, toque em Criar login de acesso: defina o usuário e a senha inicial e marque as abas que ela pode ver. Pagamento e Equipe nunca aparecem para profissionais; Serviços, WhatsApp e Site são só leitura.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692488649-cd248144.jpg', legenda: 'Ao criar o login, você marca exatamente quais abas ela pode ver.' },
       { titulo: 'Controle o que ela enxerga', texto: '"Pode ver outros profissionais" libera a agenda e o financeiro de todas; sem isso, ela só enxerga os próprios números. Esqueceu a senha? Use Trocar senha. Saiu da empresa? Use Excluir login.' },
     ],
-    dica: 'Nos planos Básico e Intermediário é 1 profissional; no Completo, quantas precisar.',
+    dica: 'No Básico é 1 profissional, no Intermediário até 3, e no Completo quantas precisar.',
   },
   servicos: {
     intro: 'Em Serviços você cadastra o que o salão oferece. Cada serviço pode ter preço e duração diferentes para cada profissional.',
@@ -67,12 +68,14 @@ export const GUIAS: Record<string, GuiaAba> = {
     dica: 'Preço por profissional é ótimo quando uma profissional experiente cobra mais pelo mesmo serviço.',
   },
   financeiro: {
-    intro: 'O Financeiro soma só os serviços concluídos e mostra quanto entrou, quanto custou e quanto sobrou. Disponível no plano Completo.',
+    intro: 'O Financeiro soma só os serviços concluídos e mostra quanto entrou, quanto custou e quanto sobrou. Disponível nos planos Intermediário e Completo.',
     secoes: [
       { titulo: 'Escolha o período', texto: 'Informe De e Até e toque em Consultar. O resultado aparece na hora, com o detalhamento dia a dia.', imagem: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796692086327-ea6c9629.jpg', legenda: 'O Financeiro do período: receita, custos, comissão, WhatsApp e lucro.' },
       { titulo: 'Entenda os números', texto: 'Receita é a soma dos serviços concluídos. Custo de produtos vem dos produtos cadastrados em cada serviço. Comissão é o valor combinado com profissionais terceirizadas. WhatsApp (Meta) é o custo das mensagens entregues no período, já descontado do lucro.' },
       { titulo: 'Cada uma vê só os próprios números', texto: 'Profissional com acesso ao Financeiro enxerga somente os próprios atendimentos e valores. Os números do salão inteiro são só seus.' },
       { titulo: 'Pacotes e sinais entram na conta', texto: 'A venda de um pacote entra na receita do dia da venda (o uso da sessão não cobra de novo). O cartão Sinais via Pix mostra os sinais recebidos, os retidos por cancelamento tardio e permite sacar para a sua conta quando quiser.' },
+      { titulo: 'Caixa do dia (Intermediário e Completo)', texto: 'No Financeiro, o Caixa do dia mostra tudo o que foi fechado hoje, separado por forma de pagamento: Pix, cartão, dinheiro, pacote e vale. É a conferência rápida do fim do expediente: o total por forma tem que bater com o que entrou.' },
+      { titulo: 'Horários de pico', texto: 'O relatório de horários de pico olha os últimos 90 dias e mostra quais dias e horários mais enchem. Use para decidir onde abrir mais horários, onde fazer promoção para preencher o vazio e quando a equipe precisa de reforço.' },
     ],
     dica: 'Para o lucro ficar certo, lembre de concluir os atendimentos na Agenda e cadastrar os produtos dos serviços.',
   },
