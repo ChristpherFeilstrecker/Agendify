@@ -2,6 +2,11 @@
 -- Studio Bella vira a demonstração pública de salões (substitui o Salão Teste).
 -- Rode no SQL Editor do Supabase.
 
+-- 0) Apaga o Salão Teste PRIMEIRO: ele ocupa o número da plataforma e a
+--    coluna whatsapp_telefone é única (erro 23505 se tentar ligar o Studio
+--    Bella antes de apagar).
+delete from public.empresas where slug = 'salao-teste';
+
 -- 1) Studio Bella vira demo (trava senha/Pix/usuários no admin, banner verde,
 --    WhatsApp silencioso: só confirmação de agendamento pelo número da plataforma).
 update public.empresas
@@ -30,7 +35,6 @@ update public.plataforma_config
 set demo_acesso_texto = 'pw.tec.br/admin/studio-bella — usuário: admin · senha: admin123 (o mesmo acesso vale para pw.tec.br/admin/academia-teste)'
 where id = 1;
 
--- 5) Apaga o Salão Teste de vez (cascade limpa profissionais, serviços, agendamentos etc.).
-delete from public.empresas where slug = 'salao-teste';
+-- 5) (O Salão Teste já foi apagado no passo 0.)
 
 notify pgrst, 'reload schema';

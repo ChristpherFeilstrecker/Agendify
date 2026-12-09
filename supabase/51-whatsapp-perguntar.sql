@@ -26,6 +26,15 @@ create table if not exists public.whatsapp_conversas_compartilhadas (
 -- suprime link/lembretes/automáticas para demo=true; só a confirmação sai.
 -- (whatsapp_modo 'perguntar' fica para empresas reais que ligarem no admin.)
 
+-- As demos compartilham o número da plataforma: a unicidade de
+-- whatsapp_telefone vale só para empresas reais (demos podem repetir).
+alter table public.empresas
+  drop constraint if exists empresas_whatsapp_telefone_unico;
+
+create unique index if not exists empresas_whatsapp_telefone_unico_reais
+  on public.empresas (whatsapp_telefone)
+  where demo = false and whatsapp_telefone is not null;
+
 -- Academia Teste usa o número da plataforma (mesmo do Salão Teste) para
 -- confirmações e conversas. O número exibido vira o da plataforma.
 update public.empresas

@@ -183,6 +183,7 @@ const LINKS = {
   cadastro: 'pw.tec.br/cadastro',
   demo: 'pw.tec.br/studio-bella',
   demoAcademia: 'pw.tec.br/academia-teste',
+  demoComercio: 'pw.tec.br/v2/fruteira-boa-praca',
   tutoriais: 'pw.tec.br/tutoriais',
 };
 
@@ -231,6 +232,16 @@ function textoApresentacaoAcademia(c: ConversaVendas): string[] {
     const acessoAcademia = c.demoAcesso.replace(/studio-bella/g, 'academia-teste');
     msgs.splice(2, 0, `E se quiseres ver o painel por dentro — turmas, mensalidades, tudo — entra na nossa demonstração: ${acessoAcademia} Pode mexer à vontade, é um ambiente de teste.`);
   }
+  return msgs;
+}
+
+function textoApresentacaoComercio(c: ConversaVendas): string[] {
+  const msgs = [
+    'Que bom! Para pequenos comércios funciona assim: tu cadastra teus produtos uma vez — por unidade, por quilo, por metro ou até por dose — e na venda é só escolher o item e a quantidade. O total sai na hora, sem conta de cabeça.',
+    `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${LINKS.demoComercio} — é uma fruteira de mentira, entra com usuário *admin* e senha *admin123* e pode fazer venda à vontade pra testar.`,
+    'No Pix, o sistema gera o QR Code já com o valor exato da venda, e o estoque baixa sozinho a cada venda. No fim do dia, o financeiro mostra quanto vendeu, quanto custou e quanto lucrou.',
+    'O cadastro de comércios a gente faz junto com o Christopher, nosso técnico — ele te chama em seguida pra deixar tudo pronto e liberar teu teste grátis, tá?',
+  ];
   return msgs;
 }
 
@@ -555,14 +566,15 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
         c.viuApresentacao = true;
         return { respostas: textoApresentacaoAcademia(c), acoes: ['enviar_video', 'enviar_demo'], conversa: c, botoes: BOTOES_FECHO };
       }
-      if (c.segmento === 'comércio' || c.segmento === 'igreja') {
+      if (c.segmento === 'comércio') {
         c.estado = 'handoff';
-        c.motivoHandoff = `lead ${c.segmento} — apresentação feita, Christopher continua`;
-        const apresentacao =
-          c.segmento === 'igreja'
-            ? 'Que bom! A PlinWeb tem um livrinho de figurinhas gospel feito para igrejas. O Christopher, que preparou o material, vai te chamar em seguida para mostrar os modelos e os pacotes, tá? 🙏'
-            : 'Que bom! A PlinWeb tem um sistema para pequenos comércios: cadastro de produtos, venda com Pix de valor exato na tela, estoque e financeiro do dia — inclusive venda por peso, por metro e por dose. O Christopher vai te chamar em seguida para te mostrar funcionando, tá?';
-        return { respostas: [apresentacao], acoes: ['escalar_christopher'], conversa: c };
+        c.motivoHandoff = 'lead comércio — apresentação feita, Christopher continua';
+        return { respostas: textoApresentacaoComercio(c), acoes: ['enviar_video', 'enviar_demo', 'escalar_christopher'], conversa: c };
+      }
+      if (c.segmento === 'igreja') {
+        c.estado = 'handoff';
+        c.motivoHandoff = 'lead igreja — apresentação feita, Christopher continua';
+        return { respostas: ['Que bom! A PlinWeb tem um livrinho de figurinhas gospel feito para igrejas. O Christopher, que preparou o material, vai te chamar em seguida para mostrar os modelos e os pacotes, tá? 🙏'], acoes: ['escalar_christopher'], conversa: c };
       }
       const { tipo, sistema } = detectarComoAgenda(texto);
       if (tipo && tipo !== 'outro') {
@@ -671,9 +683,13 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   if (c.roteiro && c.roteiro !== 'v1' && c.estado === 'inicio') {
     if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
       const nome = c.empresaLead ? ` ${c.empresaLead}` : '';
+      if (c.roteiro === 'v2') {
+        c.estado = 'handoff';
+        c.motivoHandoff = 'roteiro v2 — apresentação feita, Christopher continua';
+        return { respostas: textoApresentacaoComercio(c), acoes: ['enviar_video', 'enviar_demo', 'escalar_christopher'], conversa: c };
+      }
       const apresentacoes: Record<string, string> = {
         livrinho: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher preparou um livrinho de figurinhas gospel para igrejas e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para mostrar os modelos e os pacotes, tá? 🙏`,
-        v2: `Oi! Aqui é a Lia, da PlinWeb 😊 A PlinWeb agora também tem sistema para pequenos comércios: cadastro de produtos, venda com Pix de valor exato na tela, estoque e financeiro do dia — inclusive venda por peso, por metro e por dose. O Christopher mesmo vai te chamar em seguida para te mostrar funcionando, tá?`,
       };
       c.estado = 'handoff';
       c.motivoHandoff = `roteiro ${c.roteiro} — apresentação feita, Christopher continua`;
