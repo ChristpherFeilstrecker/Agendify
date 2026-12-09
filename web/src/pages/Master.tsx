@@ -1365,18 +1365,7 @@ export default function Master() {
           <h2>Diagnóstico da Lia</h2>
           <p className="muted">Estado da conexão do número de vendas (Lia) com a Meta.</p>
           <button className="btn btn-secundario" onClick={() => acao(async () => { setDiagLia(await api('/api/master/vendas/diag', {}, sessao!.token)); }, 'Diagnóstico atualizado.')}>Verificar agora</button>
-          <h3 style={{ marginTop: 20 }}>Ativar número da Lia (modo sistema)</h3>
-          <p className="muted">Use depois de excluir a conta do WhatsApp Business no celular. 1) Envie o código por SMS. 2) Digite o código recebido e confirme. 3) Ative o número.</p>
-          <div className="acoes">
-            <button className="btn btn-secundario" onClick={() => acao(async () => { setResultadoLia(await api('/api/master/vendas/numero/codigo', { method: 'POST', body: JSON.stringify({}) }, sessao!.token)); }, 'Código solicitado.')}>1. Enviar código por SMS</button>
-          </div>
-          <label>Código recebido por SMS</label>
-          <input inputMode="numeric" value={codigoLia} onChange={(e) => setCodigoLia(e.target.value)} placeholder="123456" />
-          <div className="acoes">
-            <button className="btn btn-secundario" onClick={() => acao(async () => { setResultadoLia(await api('/api/master/vendas/numero/verificar', { method: 'POST', body: JSON.stringify({ code: codigoLia }) }, sessao!.token)); }, 'Código confirmado.')}>2. Confirmar código</button>
-            <button className="btn" onClick={() => acao(async () => { setResultadoLia(await api('/api/master/vendas/numero/registrar', { method: 'POST', body: JSON.stringify({}) }, sessao!.token)); }, 'Número ativado.')}>3. Ativar número</button>
-          </div>
-          {resultadoLia && <pre style={{ whiteSpace: 'pre-wrap', fontSize: 13, marginTop: 12 }}>{JSON.stringify(resultadoLia, null, 2)}</pre>}
+          
           {diagLia && <pre style={{ whiteSpace: 'pre-wrap', fontSize: 13, marginTop: 12 }}>{JSON.stringify(diagLia, null, 2)}</pre>}
         </div>
 
