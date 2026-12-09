@@ -32,7 +32,7 @@ router.post(
         plano: z.enum(['basico', 'intermediario', 'completo']),
         whatsapp_telefone: z.string().trim().min(1, 'Informe o WhatsApp da empresa'),
         site_adicional: z.boolean().default(false),
-        tema_site: z.enum(['a', 'c', 'd']).default('a'),
+        tema_site: z.enum(['a', 'c', 'd', 'e']).default('a'),
         master: z.object({
           nome_usuario: z.string().trim().min(2, 'Informe um nome de usuário'),
           email: z.string().email('E-mail inválido'),
@@ -576,7 +576,7 @@ router.get(
       profs = await db().from('profissionais').select('id, nome, especialidade, foto_url').eq('empresa_id', empresa.id).eq('ativo', true).order('nome') as typeof profs;
     }
     const profissionais = profs.data;
-    const { data: servicos } = await db().from('servicos').select('id, nome, descricao, preco, duracao_minutos').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
+    const { data: servicos } = await db().from('servicos').select('id, nome, descricao, preco, duracao_minutos, aula_regular, vagas').eq('empresa_id', empresa.id).eq('ativo', true).order('nome');
     const { data: vinculos } = await db().from('profissional_servicos').select('profissional_id, servico_id, preco, duracao_minutos');
     const idsProf = (profissionais ?? []).map((p) => p.id);
     const { data: horarios } = idsProf.length

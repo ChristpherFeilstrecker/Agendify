@@ -34,7 +34,7 @@ interface SitePublico {
     email_contato?: string | null;
   } | null;
   profissionais: { id: string; nome: string; especialidade: string | null; foto_url: string | null; descricao?: string | null }[];
-  servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number }[];
+  servicos: { id: string; nome: string; descricao: string | null; preco: number; duracao_minutos: number; aula_regular?: boolean; vagas?: number }[];
   vinculos: { profissional_id: string; servico_id: string; preco: number | null; duracao_minutos: number | null }[];
   horarios: { profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }[];
   promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[];
@@ -66,6 +66,10 @@ const SOBRE_PADRAO: Record<string, { titulo: string; texto: string }> = {
   d: {
     titulo: 'Quem somos',
     texto: 'Estilo, atitude e técnica. Somos apaixonadas pelo que fazemos e levamos cada detalhe a sério para entregar o resultado que você procura. Chega mais: seu próximo visual começa aqui.',
+  },
+  e: {
+    titulo: 'A academia',
+    texto: 'Aqui o treino é sério e o ambiente é de família. Turmas para iniciantes e avançados, professores que acompanham sua evolução de perto e um tatame onde respeito vem antes de tudo. Agende sua aula experimental e venha sentir o clima.',
   },
 };
 
@@ -129,9 +133,10 @@ export default function SiteEmpresa() {
   const primaria = empresa.cor_primaria ?? '#7C3AED';
   const secundaria = empresa.cor_secundaria ?? '#EC4899';
   const modeloPreview = busca.get('modelo');
-  const tema = modeloPreview === 'c' || modeloPreview === 'd' || modeloPreview === 'a'
+  const tema = modeloPreview === 'c' || modeloPreview === 'd' || modeloPreview === 'a' || modeloPreview === 'e'
     ? modeloPreview
-    : conteudo?.tema === 'c' || conteudo?.tema === 'd' ? conteudo.tema : 'a';
+    : conteudo?.tema === 'c' || conteudo?.tema === 'd' || conteudo?.tema === 'e' ? conteudo.tema : 'a';
+  const academia = tema === 'e';
   const depoimentos = conteudo?.depoimentos ?? [];
   const promocoes = conteudo?.promocoes_ativo ? (site.promocoes ?? []) : [];
   const combos = conteudo?.combos_ativo ? (site.combos ?? []) : [];
@@ -191,6 +196,17 @@ export default function SiteEmpresa() {
       faixa: g.faixa,
     }));
   })();
+  // Grade de horários da academia: por dia, as modalidades com professor e faixa.
+  const gradeAcademia: { dia: number; itens: { modalidade: string; professor: string; faixa: string }[] }[] = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
+    dia: d,
+    itens: horarios
+      .filter((h) => h.dia_semana === d)
+      .flatMap((h) => {
+        const prof = profissionais.find((p) => p.id === h.profissional_id);
+        const modalidades = vinculos.filter((v) => v.profissional_id === h.profissional_id).map((v) => servicos.find((sv) => sv.id === v.servico_id)?.nome).filter(Boolean) as string[];
+        return modalidades.map((m) => ({ modalidade: m, professor: prof?.nome ?? '', faixa: `${h.hora_inicio.slice(0, 5)}–${h.hora_fim.slice(0, 5)}` }));
+      }),
+  })).filter((g) => g.itens.length > 0);
   const redesSociais = [
     conteudo?.instagram ? { nome: 'Instagram', url: conteudo.instagram.startsWith('http') ? conteudo.instagram : `https://instagram.com/${conteudo.instagram.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg> } : null,
     conteudo?.facebook ? { nome: 'Facebook', url: conteudo.facebook.startsWith('http') ? conteudo.facebook : `https://facebook.com/${conteudo.facebook.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14 9h3l-.5 3H14v9h-3.5v-9H8V9h2.5V7.1C10.5 4.6 12 3 14.6 3H17v3h-1.8c-.9 0-1.2.4-1.2 1.2V9Z" /></svg> } : null,
@@ -198,7 +214,7 @@ export default function SiteEmpresa() {
     conteudo?.youtube ? { nome: 'YouTube', url: conteudo.youtube.startsWith('http') ? conteudo.youtube : `https://youtube.com/@${conteudo.youtube.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12s0-3.3-.4-4.8a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8c.2.9.9 1.6 1.8 1.8 1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.5.4-4.8.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z" /></svg> } : null,
     empresa.whatsapp_telefone ? { nome: 'WhatsApp', url: `https://wa.me/${empresa.whatsapp_telefone}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z" /></svg> } : null,
   ].filter(Boolean) as { nome: string; url: string; icone: React.ReactNode }[];
-  const capasPadrao: Record<string, string> = { a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680710441-f003b774.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680712555-2f28a475.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg' };
+  const capasPadrao: Record<string, string> = { e: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg', a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680710441-f003b774.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680712555-2f28a475.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg' };
   const capaPadrao = capasPadrao[tema];
   const capaUrl = conteudo?.foto_capa_url || capaPadrao;
   const fotosExibidas = conteudo?.fotos && conteudo.fotos.length > 0 ? conteudo.fotos : ['https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680715564-928aaf5f.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680717366-f31ba0d4.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680718817-0e419596.jpg'];
@@ -213,9 +229,9 @@ export default function SiteEmpresa() {
         <div className="site-capa-conteudo">
           {empresa.imagem_url && <img className="site-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
           <h1>{empresa.nome_exibicao}</h1>
-          <p>{conteudo?.titulo || 'Agende seu horário online, em menos de um minuto.'}</p>
-          {conteudo?.avaliacao && <p className="site-avaliacao">★ {conteudo.avaliacao} · avaliação das nossas clientes</p>}
-          <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
+          <p>{conteudo?.titulo || (academia ? 'Modalidades para todas as idades. Agende sua aula experimental e venha treinar com a gente.' : 'Agende seu horário online, em menos de um minuto.')}</p>
+          {conteudo?.avaliacao && <p className="site-avaliacao">★ {conteudo.avaliacao} · avaliação {academia ? 'dos nossos alunos' : 'das nossas clientes'}</p>}
+          <Link className="btn btn-grande" to={`/${slug}`}>{academia ? 'Agendar aula experimental' : 'Agendar agora'}</Link>
         </div>
       </header>
 
@@ -230,7 +246,7 @@ export default function SiteEmpresa() {
 
         {promocoes.length > 0 && (
           <section>
-            <h2>Promoções</h2>
+            <h2>{academia ? 'Planos e ofertas' : 'Promoções'}</h2>
             <div className="site-grade">
               {promocoes.map((p) => {
                 const original = precoOriginalServico(p.servico_id);
@@ -254,7 +270,7 @@ export default function SiteEmpresa() {
 
         {servicos.length > 0 && (
           <section>
-            <h2>Serviços e preços</h2>
+            <h2>{academia ? 'Modalidades' : 'Serviços e preços'}</h2>
             {tema === 'c' ? (
               <div className="site-menu">
                 {servicos.map((s) => (
@@ -271,9 +287,10 @@ export default function SiteEmpresa() {
                   <article className="site-card" key={s.id}>
                     <h3 className="site-servico-titulo">{s.nome} <small className="muted">{duracaoDe(s.id, Number(s.duracao_minutos))} min</small></h3>
                     {s.descricao && <p>{s.descricao}</p>}
+                    {academia && (() => { const dias = [...new Set(horarios.filter((h) => vinculos.some((v) => v.servico_id === s.id && v.profissional_id === h.profissional_id)).map((h) => DIAS[h.dia_semana]))]; return dias.length ? <p className="muted">{dias.join(' · ')}</p> : null; })()}
                     <div className="site-servico-rodape">
-                      <p className="site-preco">a partir de {formatarPreco(precoDe(s.id, Number(s.preco)))}</p>
-                      <Link className="btn" to={`/${slug}`}>Agendar</Link>
+                      <p className="site-preco">{s.aula_regular ? 'Mensalidade' : `a partir de ${formatarPreco(precoDe(s.id, Number(s.preco)))}`}</p>
+                      <Link className="btn" to={`/${slug}`}>{academia ? 'Aula experimental' : 'Agendar'}</Link>
                     </div>
                   </article>
                 ))}
@@ -282,9 +299,26 @@ export default function SiteEmpresa() {
           </section>
         )}
 
+        {academia && gradeAcademia.length > 0 && (
+          <section>
+            <h2>Grade de horários</h2>
+            <div className="site-grade-horarios">
+              {gradeAcademia.map((g) => (
+                <div className="site-grade-dia" key={g.dia}>
+                  <h3>{DIAS[g.dia]}</h3>
+                  {g.itens.map((it, i) => (
+                    <p key={i}><span>{it.modalidade}{it.professor ? ` · ${it.professor.split(' ')[0]}` : ''}</span><strong>{it.faixa}</strong></p>
+                  ))}
+                </div>
+              ))}
+            </div>
+            <p className="site-seguir"><Link className="btn btn-grande" to={`/${slug}`}>Agendar aula experimental</Link></p>
+          </section>
+        )}
+
         {combos.length > 0 && (
           <section>
-            <h2>Combos especiais</h2>
+            <h2>{academia ? 'Planos' : 'Combos especiais'}</h2>
             <div className="site-grade">
               {combos.map((c) => (
                 <article className="site-card site-combo" key={c.id}>
@@ -307,7 +341,7 @@ export default function SiteEmpresa() {
 
         {profissionais.length > 0 && (
           <section>
-            <h2>{profissionais.length === 1 ? 'Sobre mim' : 'Nossa equipe'}</h2>
+            <h2>{academia ? (profissionais.length === 1 ? 'Seu professor' : 'Professores') : profissionais.length === 1 ? 'Sobre mim' : 'Nossa equipe'}</h2>
             <div className="site-grade">
               {profissionais.map((p) => (
                 <article className="site-card site-prof" key={p.id}>
@@ -316,7 +350,7 @@ export default function SiteEmpresa() {
                     <h3>{p.nome}</h3>
                     {p.especialidade && <p>{p.especialidade}</p>}
                     {p.descricao && <p className="site-prof-descricao">{p.descricao}</p>}
-                    <Link className="btn" to={`/${slug}`}>{profissionais.length === 1 ? 'Agendar' : `Agendar com ${p.nome.split(' ')[0]}`}</Link>
+                    <Link className="btn" to={`/${slug}`}>{academia ? 'Aula experimental' : profissionais.length === 1 ? 'Agendar' : `Agendar com ${p.nome.split(' ')[0]}`}</Link>
                   </div>
                 </article>
               ))}
@@ -359,7 +393,7 @@ export default function SiteEmpresa() {
         )}
 
         <section>
-          <h2>Nosso trabalho</h2>
+          <h2>{academia ? 'O tatame' : 'Nosso trabalho'}</h2>
           <div className="site-fotos">
             {fotosExibidas.map((f, i) => <img key={i} src={f} alt={`Foto ${i + 1} de ${empresa.nome_exibicao}`} loading="lazy" />)}
           </div>
@@ -367,7 +401,7 @@ export default function SiteEmpresa() {
 
         {depoimentos.length > 0 && (
           <section>
-            <h2>O que dizem os clientes</h2>
+            <h2>{academia ? 'Quem treina aqui' : 'O que dizem os clientes'}</h2>
             <div className="site-grade">
               {depoimentos.map((d, i) => (
                 <article className="site-card site-depoimento" key={i}>
@@ -385,7 +419,7 @@ export default function SiteEmpresa() {
 
         <section className="site-contato">
           <div className="landing-ctas">
-            <Link className="btn btn-grande" to={`/${slug}`}>Agendar agora</Link>
+            <Link className="btn btn-grande" to={`/${slug}`}>{academia ? 'Agendar aula experimental' : 'Agendar agora'}</Link>
           </div>
         </section>
         {conteudo?.endereco && (

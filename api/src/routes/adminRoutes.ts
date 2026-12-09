@@ -2442,7 +2442,7 @@ const siteSchema = z.object({
   fotos: z.array(z.string().max(2000)).max(8).optional(),
   instagram: z.string().max(200).nullable().optional(),
   endereco: z.string().max(300).nullable().optional(),
-  tema: z.enum(['a', 'c', 'd']).optional(),
+  tema: z.enum(['a', 'c', 'd', 'e']).optional(),
   horarios_funcionamento: z.array(z.object({
     dia_semana: z.number().int().min(0).max(6),
     aberto: z.boolean(),

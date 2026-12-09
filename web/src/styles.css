@@ -292,6 +292,20 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-tema-d .btn { background: #fbbf24; color: #111827; }
 .site-tema-d .btn-secundario { background: transparent; color: #f3f4f6; border: 1px solid #3f3f46; }
 .site-tema-d .site-menu-linha { border-bottom-color: #26262b; }
+.site-tema-e { background: #0c0c0e; color: #f3f4f6; }
+.site-tema-e .site-topo { background: rgba(12,12,14,.94); border-bottom-color: #26262b; color: #fff; text-transform: uppercase; letter-spacing: 1px; }
+.site-tema-e .site-capa h1 { text-transform: uppercase; letter-spacing: 1.5px; font-size: 40px; }
+.site-tema-e h2 { text-transform: uppercase; letter-spacing: 1px; border-left: 5px solid var(--cor-primaria, #dc2626); padding-left: 12px; }
+.site-tema-e .site-card { background: #151518; border: 1px solid #26262b; color: #f3f4f6; }
+.site-tema-e .site-card .muted { color: #9ca3af; }
+.site-tema-e .site-preco { color: var(--cor-primaria, #dc2626); font-weight: 700; }
+.site-tema-e .site-rodape { color: #9ca3af; }
+.site-tema-e .btn { background: var(--cor-primaria, #dc2626); color: #fff; text-transform: uppercase; letter-spacing: .5px; }
+.site-tema-e .btn-secundario { background: transparent; color: #f3f4f6; border: 1px solid #3f3f46; }
+.site-grade-horarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.site-grade-dia { background: #151518; border: 1px solid #26262b; border-radius: 14px; padding: 14px 16px; }
+.site-grade-dia h3 { margin: 0 0 10px; text-transform: uppercase; letter-spacing: .5px; }
+.site-grade-dia p { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0; }
 
 .temas-site { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; justify-content: center; }
 .tema-site-opcao { display: flex; flex-direction: column; gap: 4px; align-items: center; background: #fff; border: 2px solid var(--borda); border-radius: 16px; padding: 10px 12px; cursor: pointer; flex: 1 1 0; max-width: 230px; min-width: 140px; text-align: center; }

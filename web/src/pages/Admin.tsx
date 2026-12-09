@@ -161,7 +161,7 @@ export default function Admin() {
   const [carregandoHorarios, setCarregandoHorarios] = useState(false);
   const [siteAtivo, setSiteAtivo] = useState(false);
   const [siteBloqueado, setSiteBloqueado] = useState(false);
-  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd', depoimentos: [] as { nome: string; texto: string; foto_url?: string }[], avaliacao: '',
+  const [formSite, setFormSite] = useState({ titulo: '', sobre: '', foto_capa_url: '', fotos: [] as string[], instagram: '', endereco: '', tema: 'a' as 'a' | 'c' | 'd' | 'e', depoimentos: [] as { nome: string; texto: string; foto_url?: string }[], avaliacao: '',
     horarios_funcionamento: [1, 2, 3, 4, 5, 6, 0].map((d) => ({ dia_semana: d, aberto: d !== 0, abre: '09:00', fecha: d === 6 ? '13:00' : '18:00' })),
     facebook: '', tiktok: '', youtube: '', sobre_titulo: '', foto_fachada_url: '', email_contato: '',
     promocoes_ativo: false, combos_ativo: false, destaques_ativo: false });
@@ -1999,7 +1999,7 @@ export default function Admin() {
           ) : (
             <>
               <p>Endereço do site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver o site</a></p>
-              <p className="muted">Modelo atual: {formSite.tema === 'c' ? 'Minimalista' : formSite.tema === 'd' ? 'Preto moderno' : 'Elegante'}. A edição do site é feita pelo responsável do salão.</p>
+              <p className="muted">Modelo atual: {formSite.tema === 'c' ? 'Minimalista' : formSite.tema === 'd' ? 'Preto moderno' : formSite.tema === 'e' ? 'Academia' : 'Elegante'}. A edição do site é feita pelo responsável do salão.</p>
             </>
           )}
         </div>
@@ -2026,7 +2026,7 @@ export default function Admin() {
               <p className="muted">Endereço do seu site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver como ficou</a></p>
               <label>Modelo do site</label>
               <div className="temas-site">
-                {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave, preços em cardápio'], ['d', 'Preto moderno', 'Estilo barbearia atual, fundo preto']] as const).map(([valor, nome, desc]) => (
+                {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave, preços em cardápio'], ['d', 'Preto moderno', 'Estilo barbearia atual, fundo preto'], ['e', 'Academia', 'Artes marciais: modalidades, grade de horários e aula experimental']] as const).map(([valor, nome, desc]) => (
                   <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${formSite.tema === valor ? ' selecionado' : ''}`} onClick={() => { setFormSite({ ...formSite, tema: valor }); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify({ tema: valor }) }, token); }, 'Modelo do site salvo.'); }}>
                     <span className="tema-site-amostra" aria-hidden="true" />
                     <strong>{nome}</strong>

@@ -26,7 +26,7 @@ export interface DadosCadastroEmpresa {
   whatsapp_telefone?: string | null;
   teste_meses: number;
   site_adicional?: boolean;
-  tema_site?: 'a' | 'c' | 'd';
+  tema_site?: 'a' | 'c' | 'd' | 'e';
   master: { nome_usuario: string; email: string; senha: string };
 }
 
