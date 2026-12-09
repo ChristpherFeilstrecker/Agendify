@@ -179,6 +179,7 @@ router.put(
         email: z.string().email('E-mail inválido').optional(),
       })
       .parse(req.body);
+    exigirNaoDemo(await buscarEmpresaPorSlug(slugDe(req)));
     const { data: usuario, error } = await db()
       .from('usuarios_admin')
       .select('id, senha_hash')
@@ -228,7 +229,6 @@ router.get(
   '/:slug/profissionais',
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    exigirNaoDemo(empresa);
     let q = db().from('profissionais').select('*').eq('empresa_id', empresa.id).order('nome');
     // Profissional restrito enxerga apenas o próprio cadastro.
     if (req.admin?.papel !== 'master' && !req.admin?.pode_ver_outros_profissionais) {
@@ -260,6 +260,7 @@ router.post(
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (body.login) exigirNaoDemo(empresa);
     const { login, ...dadosProf } = body;
     let insercao = await db().from('profissionais').insert({ ...dadosProf, empresa_id: empresa.id }).select('*').single();
     const semDesc = semDescricaoSeColunaFaltar({ ...dadosProf, empresa_id: empresa.id }, insercao.error);
@@ -351,7 +352,6 @@ router.get(
   requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    exigirNaoDemo(empresa);
     const primeira = await db()
       .from('usuarios_admin')
       .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em, profissional_id, abas_permitidas')
@@ -388,6 +388,7 @@ router.post(
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirNaoDemo(empresa);
     const data = await criarUsuarioProfissional(empresa.id, body.profissional_id ?? null, body);
     res.status(201).json(data);
   }),
