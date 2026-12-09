@@ -2418,6 +2418,22 @@ export default function Admin() {
 
       {aba === 'site' && master && (
         <div className="card">
+          {(() => {
+            if (!dominioInfo?.dominio || dominioInfo.tipo !== 'plinweb' || dominioInfo.pendente || !dominioInfo.vencimento) return null;
+            const dias = Math.ceil((Date.parse(`${dominioInfo.vencimento}T12:00:00`) - Date.now()) / 86_400_000);
+            if (dias > 30) return null;
+            const venc = new Date(`${dominioInfo.vencimento}T12:00:00`).toLocaleDateString('pt-BR');
+            const urgente = dias <= 14;
+            return (
+              <div className="card" style={{ marginBottom: 16, borderColor: urgente ? '#DC2626' : '#F59E0B', background: urgente ? '#FEF2F2' : '#FFFBEB' }}>
+                <strong style={{ color: urgente ? '#DC2626' : '#92400E' }}>
+                  {dias <= 0 ? `Seu domínio ${dominioInfo.dominio} venceu! Renove agora para não perder o endereço do seu site.` : urgente ? `Faltam só ${dias} ${dias === 1 ? 'dia' : 'dias'} para vencer seu domínio ${dominioInfo.dominio} (${venc})! Renove para não perder.` : `Último mês antes de vencer seu domínio ${dominioInfo.dominio} (${venc}). Renove para não perder o endereço do seu site.`}
+                </strong>
+                <p className="muted">A renovação de 1 ano (R$ 40,00) já está na sua mensalidade deste mês.</p>
+                <button className="btn" onClick={() => setAba('pagamento')}>Renovar agora</button>
+              </div>
+            );
+          })()}
           <h2>Site do salão</h2>
           {!siteCarregado ? (
             <p className="muted">Carregando…</p>
