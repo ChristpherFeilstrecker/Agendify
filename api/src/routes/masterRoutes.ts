@@ -455,6 +455,58 @@ router.get(
   }),
 );
 
+
+/* Registro direto do número da Lia na Cloud API (modo sistema, sem app). */
+async function graphNumeroLia(path: string, body?: Record<string, unknown>) {
+  const { env } = await import('../config/env');
+  const phoneId = process.env.VENDAS_META_PHONE_NUMBER_ID ?? '';
+  if (!phoneId || !env.whatsappMetaAccessToken) throw badRequest('Número da Lia ou token não configurado');
+  const r = await fetch(`https://graph.facebook.com/${env.whatsappGraphVersion}/${phoneId}/${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.whatsappMetaAccessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  return { status: r.status, corpo: (await r.text()).slice(0, 600) };
+}
+
+router.post(
+  '/vendas/numero/codigo',
+  asyncHandler(async (_req, res) => {
+    const r = await graphNumeroLia('request_code', { code_method: 'SMS', language: 'pt_BR' });
+    res.json(r);
+  }),
+);
+
+router.post(
+  '/vendas/numero/verificar',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ code: z.string().trim().min(4) }).parse(req.body);
+    const r = await graphNumeroLia('verify_code', { code: body.code });
+    res.json(r);
+  }),
+);
+
+router.post(
+  '/vendas/numero/registrar',
+  asyncHandler(async (_req, res) => {
+    let pin = '';
+    try {
+      const { data: cfg } = await db().from('plataforma_config').select('lia_pin').eq('id', 1).maybeSingle();
+      pin = (cfg as { lia_pin?: string } | null)?.lia_pin ?? '';
+    } catch { /* coluna ainda não existe (script 61) */ }
+    if (!pin) {
+      pin = String(Math.floor(100000 + Math.random() * 900000));
+      try { await db().from('plataforma_config').update({ lia_pin: pin }).eq('id', 1); } catch { /* segue sem persistir */ }
+    }
+    const r = await graphNumeroLia('register', { messaging_product: 'whatsapp', pin });
+    if (r.status === 200) {
+      const { configurarWabaLia } = await import('../services/vendasService');
+      await configurarWabaLia();
+    }
+    res.json(r);
+  }),
+);
+
 router.get(
   '/vendas/diag',
   asyncHandler(async (_req, res) => {
