@@ -15,6 +15,15 @@ import { enviarLinkRedefinicao } from '../services/emailService';
 import { uploadImagemPublica, uploadVideoPublico } from '../services/storageService';
 import { planoDe } from '../config/planos';
 import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
+import {
+  atualizarRepresentante,
+  criarRepresentante,
+  detalheRepresentante,
+  excluirRepresentante,
+  listarRepresentantes,
+  marcarComissoesPagas,
+  sincronizarComissoesEmpresa,
+} from '../services/representanteService';
 
 const router = Router();
 
@@ -469,6 +478,7 @@ router.post(
       'Pagamento confirmado',
       'Recebemos o pagamento da sua mensalidade. Obrigado!',
     );
+    await sincronizarComissoesEmpresa(pagamento.empresa_id).catch(() => undefined);
     res.json(data);
   }),
 );
@@ -539,6 +549,72 @@ router.put(
         : 'Seu serviço foi liberado. Bom trabalho!',
     );
     res.json(data);
+  }),
+);
+
+/* ---------- Representantes (vendedores comissionados) ---------- */
+
+router.get(
+  '/representantes',
+  asyncHandler(async (_req, res) => {
+    res.json(await listarRepresentantes());
+  }),
+);
+
+router.post(
+  '/representantes',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome: z.string().trim().min(2, 'Informe o nome do representante'),
+        codigo: z.string().trim().min(3, 'Código: mínimo 3 caracteres'),
+        whatsapp: z.string().trim().optional().nullable(),
+        pix_chave: z.string().trim().optional().nullable(),
+        senha: z.string().min(6, 'Senha: mínimo 6 caracteres'),
+      })
+      .parse(req.body);
+    const rep = await criarRepresentante(body);
+    res.status(201).json(rep);
+  }),
+);
+
+router.get(
+  '/representantes/:id',
+  asyncHandler(async (req, res) => {
+    res.json(await detalheRepresentante(String(req.params.id)));
+  }),
+);
+
+router.put(
+  '/representantes/:id',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome: z.string().trim().min(2).optional(),
+        whatsapp: z.string().trim().optional().nullable(),
+        pix_chave: z.string().trim().optional().nullable(),
+        ativo: z.boolean().optional(),
+        senha: z.string().min(6).optional(),
+      })
+      .parse(req.body);
+    res.json(await atualizarRepresentante(String(req.params.id), body));
+  }),
+);
+
+router.delete(
+  '/representantes/:id',
+  asyncHandler(async (req, res) => {
+    await excluirRepresentante(String(req.params.id));
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/representantes/:id/comissoes/pagar',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ competencia: z.string().optional() }).parse(req.body ?? {});
+    const total = await marcarComissoesPagas(String(req.params.id), body.competencia);
+    res.json({ ok: true, comissoes_pagas: total });
   }),
 );
 

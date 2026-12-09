@@ -9,6 +9,7 @@ import RedefinirSenha from './pages/RedefinirSenha';
 import Landing from './pages/Landing';
 import Tutoriais from './pages/Tutoriais';
 import Cadastro from './pages/Cadastro';
+import RepresentanteArea from './pages/RepresentanteArea';
 import SiteEmpresa from './pages/SiteEmpresa';
 import Privacidade from './pages/Privacidade';
 
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/agendamento/:empresa" element={<Agendamento />} />
         <Route path="/meus-agendamentos/:empresa" element={<MeusAgendamentos />} />
         <Route path="/:empresa/site" element={<SiteEmpresa />} />
+        <Route path="/:codigo/cadastro" element={<RepresentanteArea />} />
         <Route path="/:empresa" element={<LoginEmpresa />} />
         <Route path="*" element={<NaoEncontrado />} />
       </Routes>

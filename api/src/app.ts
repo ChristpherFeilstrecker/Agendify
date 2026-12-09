@@ -6,6 +6,7 @@ import { env, supabaseConfigurado } from './config/env';
 import publicRoutes from './routes/publicRoutes';
 import adminRoutes from './routes/adminRoutes';
 import masterRoutes from './routes/masterRoutes';
+import representanteRoutes from './routes/representanteRoutes';
 import whatsappWebhookRoutes from './routes/whatsappWebhookRoutes';
 import wooviWebhookRoutes from './routes/wooviWebhookRoutes';
 import { errorHandler } from './middleware/errorHandler';
@@ -22,6 +23,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/master', masterRoutes);
+app.use('/api/representante', representanteRoutes);
 app.use('/api/whatsapp', whatsappWebhookRoutes);
 app.use('/api/woovi', wooviWebhookRoutes);
 app.use('/api/admin', adminRoutes);

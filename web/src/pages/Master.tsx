@@ -111,7 +111,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'suporte' | 'contatos' | 'config';
+type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'suporte' | 'contatos' | 'representantes' | 'config';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -122,6 +122,9 @@ export default function Master() {
   const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [aba, setAba] = useState<Aba>('empresas');
+  const [representantes, setRepresentantes] = useState<Array<{ id: string; nome: string; codigo: string; whatsapp: string | null; pix_chave: string | null; ativo: boolean; total_empresas: number; total_a_receber: number; total_pago: number }>>([]);
+  const [novoRep, setNovoRep] = useState({ nome: '', codigo: '', whatsapp: '', pix_chave: '', senha: '' });
+  const [repDetalhe, setRepDetalhe] = useState<null | { representante: { id: string; nome: string; codigo: string }; empresas: Array<{ id: string; nome_exibicao: string; situacao: string; base_mensal: number; comissao_mensal_prevista: number }>; financeiro: { total_a_receber: number; total_recebido: number; comissoes: Array<{ id: string; empresa_nome: string; competencia: string; tipo: string; valor: number; status: string }> } }>(null);
   const [tutoriais, setTutoriais] = useState<{ chave: string; titulo: string; descricao: string; video_url: string | null; atualizado_em: string }[]>([]);
   const [tutoriaisErro, setTutoriaisErro] = useState('');
   const [videosTopicos, setVideosTopicos] = useState<Array<{ chave: string; topico: string; video_url: string }>>([]);
@@ -504,6 +507,7 @@ export default function Master() {
     if (aba === 'tutoriais') void carregarTutoriais();
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     if (aba === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
+    if (aba === 'representantes' && sessao) void api<typeof representantes>('/api/master/representantes', {}, sessao.token).then(setRepresentantes).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba]);
 
@@ -541,6 +545,7 @@ export default function Master() {
     { id: 'empresas' as Aba, rotulo: 'Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2" /></svg>) },
     { id: 'pagamentos' as Aba, rotulo: 'Pagamentos', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>) },
     { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
+    { id: 'representantes' as Aba, rotulo: 'Representantes', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>) },
     { id: 'contatos' as Aba, rotulo: 'Contatos da Lia', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>) },
     { id: 'suporte' as Aba, rotulo: 'Suporte', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
@@ -1156,6 +1161,74 @@ export default function Master() {
               </div>
             </div>
           ))}
+        </section>
+      )}
+
+      {aba === 'representantes' && (
+        <section>
+          <div className="card">
+            <h2>Representantes</h2>
+            <p className="muted">Vendedores comissionados: cada um tem um link próprio (pw.tec.br/codigo/cadastro), cadastra o cliente por lá e ganha os meses inteiros da cortesia escolhida + 24,24% de cada mensalidade paga, para sempre. A comissão só nasce com a mensalidade confirmada; pague via Pix e marque como paga aqui.</p>
+            <div className="form-grid">
+              <label>Nome<input value={novoRep.nome} onChange={(e) => setNovoRep({ ...novoRep, nome: e.target.value })} placeholder="Ex.: João Representante" /></label>
+              <label>Código do link<input value={novoRep.codigo} onChange={(e) => setNovoRep({ ...novoRep, codigo: e.target.value })} placeholder="Ex.: joao-rep" /></label>
+              <label>WhatsApp<input value={novoRep.whatsapp} onChange={(e) => setNovoRep({ ...novoRep, whatsapp: e.target.value })} placeholder="(51) 99999-0000" /></label>
+              <label>Chave Pix<input value={novoRep.pix_chave} onChange={(e) => setNovoRep({ ...novoRep, pix_chave: e.target.value })} placeholder="Para pagar a comissão" /></label>
+              <label>Senha do representante<input value={novoRep.senha} onChange={(e) => setNovoRep({ ...novoRep, senha: e.target.value })} placeholder="Mínimo 6 caracteres" /></label>
+            </div>
+            <button className="btn" disabled={!novoRep.nome.trim() || novoRep.codigo.trim().length < 3 || novoRep.senha.length < 6} onClick={() => void acao(async () => {
+              await api('/api/master/representantes', { method: 'POST', body: JSON.stringify(novoRep) }, sessao!.token);
+              setNovoRep({ nome: '', codigo: '', whatsapp: '', pix_chave: '', senha: '' });
+              setRepresentantes(await api('/api/master/representantes', {}, sessao!.token));
+            }, 'Representante cadastrado.')}>Cadastrar representante</button>
+          </div>
+          <div className="card">
+            <h3>Representantes cadastrados</h3>
+            {representantes.length === 0 && <p className="muted">Nenhum representante ainda.</p>}
+            {representantes.map((r) => (
+              <div key={r.id} className="linha">
+                <span>
+                  <strong>{r.nome}</strong>{r.ativo ? '' : ' (desativado)'}
+                  <br />
+                  <span className="muted">pw.tec.br/{r.codigo}/cadastro · {r.total_empresas} empresa(s) · a receber {formatarPreco(r.total_a_receber)} · já pago {formatarPreco(r.total_pago)}{r.pix_chave ? ` · Pix: ${r.pix_chave}` : ''}</span>
+                </span>
+                <span className="acoes">
+                  <button className="btn btn-secundario" onClick={() => void acao(async () => setRepDetalhe(await api(`/api/master/representantes/${r.id}`, {}, sessao!.token)), 'Detalhe carregado.')}>Ver detalhe</button>
+                  <button className="btn btn-secundario" disabled={r.total_a_receber <= 0} onClick={() => void acao(async () => {
+                    await api(`/api/master/representantes/${r.id}/comissoes/pagar`, { method: 'POST', body: JSON.stringify({}) }, sessao!.token);
+                    setRepresentantes(await api('/api/master/representantes', {}, sessao!.token));
+                  }, 'Comissões marcadas como pagas.')}>Marcar comissões pagas</button>
+                  <button className="btn btn-secundario" onClick={() => void acao(async () => {
+                    await api(`/api/master/representantes/${r.id}`, { method: 'PUT', body: JSON.stringify({ ativo: !r.ativo }) }, sessao!.token);
+                    setRepresentantes(await api('/api/master/representantes', {}, sessao!.token));
+                  }, 'Representante atualizado.')}>{r.ativo ? 'Desativar' : 'Ativar'}</button>
+                  <button className="btn btn-perigo" onClick={() => void acao(async () => {
+                    await api(`/api/master/representantes/${r.id}`, { method: 'DELETE' }, sessao!.token);
+                    setRepresentantes(await api('/api/master/representantes', {}, sessao!.token));
+                  }, 'Representante excluído.')}>Excluir</button>
+                </span>
+              </div>
+            ))}
+          </div>
+          {repDetalhe && (
+            <div className="card">
+              <h3>{repDetalhe.representante.nome} — detalhe</h3>
+              <p className="muted">A receber: {formatarPreco(repDetalhe.financeiro.total_a_receber)} · Já recebido: {formatarPreco(repDetalhe.financeiro.total_recebido)}</p>
+              {repDetalhe.empresas.map((e) => (
+                <div key={e.id} className="linha">
+                  <span><strong>{e.nome_exibicao}</strong> <span className="muted">· mensalidade {formatarPreco(e.base_mensal)} · comissão {formatarPreco(e.comissao_mensal_prevista)}/mês</span></span>
+                  <span className="muted">{e.situacao === 'em_teste' ? 'Em teste' : e.situacao === 'pagante' ? 'Pagante' : 'Atrasada'}</span>
+                </div>
+              ))}
+              {repDetalhe.financeiro.comissoes.map((c) => (
+                <div key={c.id} className="linha">
+                  <span>{c.empresa_nome} <span className="muted">· {c.competencia.slice(0, 7)} · {c.tipo === 'inteira' ? 'mês inteiro' : '24,24%'}</span></span>
+                  <span>{formatarPreco(c.valor)} · {c.status === 'paga' ? 'paga' : 'a receber'}</span>
+                </div>
+              ))}
+              <button className="btn btn-secundario" onClick={() => setRepDetalhe(null)}>Fechar detalhe</button>
+            </div>
+          )}
         </section>
       )}
 
