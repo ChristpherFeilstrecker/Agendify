@@ -168,7 +168,7 @@ export default function Cadastro() {
           />
           <p className="muted">Seu link de agendamento vai ser pw.tec.br/{slugFinal || 'sua-empresa'}</p>
           <label>WhatsApp da empresa</label>
-          <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(11) 99999-9999" inputMode="tel" required />
+          <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" required />
           <label>Plano</label>
           <select value={plano} onChange={(e) => setPlano(e.target.value)}>
             {PLANOS.map((p) => (

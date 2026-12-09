@@ -215,6 +215,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .login-topo { margin: 0 -24px 20px; padding: 26px 24px 22px; background: linear-gradient(135deg, #7C3AED, #EC4899); color: #fff; display: flex; align-items: center; gap: 14px; }
 .login-topo h1 { margin: 0; font-size: 1.45rem; color: #fff; }
 .login-logo { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 14px; background: #fff; flex: none; }
+.login-inicial { background: var(--cor-primaria, #7C3AED); color: #fff; font-size: 24px; font-weight: 800; border-radius: 50%; }
 .login-logo img { width: 40px; height: 40px; object-fit: contain; border: none; border-radius: 0; }
 .login-card .btn { width: 100%; padding: 13px; font-size: 1rem; }
 .login-esqueci { text-align: center; margin: 14px 0 0; }
@@ -326,6 +327,11 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-tema-e .site-card .muted { color: #9ca3af; }
 .site-tema-e .site-preco { color: var(--cor-primaria, #dc2626); font-weight: 700; }
 .site-tema-e .site-rodape { color: #9ca3af; }
+.site-tema-e .site-prof-descricao { color: #d1d5db; }
+.site-card { min-width: 0; }
+.site-card .btn { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: break-word; }
+.site-corpo section { scroll-margin-top: 96px; }
+.site-grade-dia p strong { white-space: nowrap; text-align: right; }
 .site-tema-e .btn { background: var(--cor-primaria, #dc2626); color: #fff; text-transform: uppercase; letter-spacing: .5px; }
 .site-tema-e .btn-secundario { background: transparent; color: #f3f4f6; border: 1px solid #3f3f46; }
 .site-grade-horarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }

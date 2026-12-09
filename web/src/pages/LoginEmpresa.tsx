@@ -60,9 +60,7 @@ export default function LoginEmpresa() {
       <div className="card login-card">
         <div className="login-topo">
           {empresa.imagem_url ? <img src={empresa.imagem_url} alt={empresa.nome_exibicao} /> : (
-            <span className="login-logo" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
-            </span>
+            <span className="login-logo login-inicial" aria-hidden="true">{empresa.nome_exibicao.charAt(0)}</span>
           )}
           <div>
             <h1>{empresa.nome_exibicao}</h1>
@@ -90,7 +88,7 @@ export default function LoginEmpresa() {
           <label htmlFor="nome">Nome</label>
           <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Seu nome" required />
           <label htmlFor="telefone">Telefone</label>
-          <input id="telefone" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(11) 99999-9999" inputMode="tel" required />
+          <input id="telefone" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" required />
           {erro && <p className="erro">{erro}</p>}
           <button className="btn" type="submit" disabled={enviando}>{enviando ? <><span className="spinner" />Entrando…</> : 'Continuar'}</button>
         </form>

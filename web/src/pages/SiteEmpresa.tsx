@@ -197,15 +197,30 @@ export default function SiteEmpresa() {
       faixa: g.faixa,
     }));
   })();
-  // Grade de horários da academia: por dia, as modalidades com professor e faixa.
+  // Grade de horários da academia: por dia, as modalidades com professor
+  // e os horários de início das aulas (janela do professor ÷ duração).
   const gradeAcademia: { dia: number; itens: { modalidade: string; professor: string; faixa: string }[] }[] = [1, 2, 3, 4, 5, 6, 0].map((d) => ({
     dia: d,
     itens: horarios
       .filter((h) => h.dia_semana === d)
       .flatMap((h) => {
         const prof = profissionais.find((p) => p.id === h.profissional_id);
-        const modalidades = vinculos.filter((v) => v.profissional_id === h.profissional_id).map((v) => servicos.find((sv) => sv.id === v.servico_id)?.nome).filter(Boolean) as string[];
-        return modalidades.map((m) => ({ modalidade: m, professor: prof?.nome ?? '', faixa: `${h.hora_inicio.slice(0, 5)}–${h.hora_fim.slice(0, 5)}` }));
+        const servs = vinculos
+          .filter((v) => v.profissional_id === h.profissional_id)
+          .map((v) => servicos.find((sv) => sv.id === v.servico_id))
+          .filter(Boolean) as Servico[];
+        return servs.map((sv) => {
+          const duracao = Number(sv.duracao_minutos) || 60;
+          const [hi, mi] = h.hora_inicio.split(':').map(Number);
+          const [hf, mf] = h.hora_fim.split(':').map(Number);
+          const ini = hi * 60 + mi;
+          const fim = hf * 60 + mf;
+          const inicios: string[] = [];
+          for (let t = ini; t + duracao <= fim && inicios.length < 8; t += duracao) {
+            inicios.push(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+          }
+          return { modalidade: sv.nome, professor: prof?.nome ?? '', faixa: inicios.length > 0 ? inicios.join(' · ') : `${h.hora_inicio.slice(0, 5)}–${h.hora_fim.slice(0, 5)}` };
+        });
       }),
   })).filter((g) => g.itens.length > 0);
   const redesSociais = [
@@ -292,7 +307,7 @@ export default function SiteEmpresa() {
                     {s.descricao && <p>{s.descricao}</p>}
                     {academia && (() => { const dias = [...new Set(horarios.filter((h) => vinculos.some((v) => v.servico_id === s.id && v.profissional_id === h.profissional_id)).map((h) => DIAS[h.dia_semana]))]; return dias.length ? <p className="muted">{dias.join(' · ')}</p> : null; })()}
                     <div className="site-servico-rodape">
-                      <p className="site-preco">{s.aula_regular ? 'Mensalidade' : `a partir de ${formatarPreco(precoDe(s.id, Number(s.preco)))}`}</p>
+                      <p className="site-preco">{s.aula_regular ? (planosMensalidade.length > 0 ? `a partir de ${formatarPreco(Math.min(...planosMensalidade.map((p) => Number(p.valor))))}/mês` : 'Mensalidade') : `a partir de ${formatarPreco(precoDe(s.id, Number(s.preco)))}`}</p>
                       <Link className="btn" to={`/${slug}`}>{academia ? 'Aula experimental' : 'Agendar'}</Link>
                     </div>
                   </article>
@@ -327,7 +342,11 @@ export default function SiteEmpresa() {
                 <article className="site-card site-combo" key={p.id}>
                   <h3>{p.nome}</h3>
                   <p className="site-preco">{formatarPreco(p.valor)}/mês</p>
-                  <Link className="btn" to={`/${slug}`}>Agendar aula experimental</Link>
+                  {empresa.whatsapp_telefone ? (
+                    <a className="btn" href={`https://wa.me/${empresa.whatsapp_telefone}?text=${encodeURIComponent(`Olá! Quero o plano "${p.nome}" (${formatarPreco(p.valor)}/mês).`)}`} target="_blank" rel="noreferrer">Quero esse plano</a>
+                  ) : (
+                    <Link className="btn" to={`/${slug}`}>Quero esse plano</Link>
+                  )}
                 </article>
               ))}
               {combos.map((c) => (

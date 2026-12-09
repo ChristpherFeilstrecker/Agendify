@@ -2218,7 +2218,7 @@ export default function Admin() {
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem rotulo="QR Code Pix geral da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="Só é usado se a chave Pix acima estiver vazia. Nesse QR geral, a cliente digita o valor no app do banco." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
-            <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(11) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
+            <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(51) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
             <p className="muted">Depois de enviar as imagens, clique em Salvar perfil.</p>
             <button className="btn" type="submit" disabled={!master}>{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar perfil'}</button>
           </form>

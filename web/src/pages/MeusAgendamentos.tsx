@@ -129,7 +129,7 @@ export default function MeusAgendamentos() {
           }}
         >
           <label htmlFor="tel">Telefone</label>
-          <input id="tel" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(11) 99999-9999" inputMode="tel" />
+          <input id="tel" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" />
           <button className="btn" type="submit">Buscar</button>
         </form>
         {erro && <p className="erro">{erro}</p>}
