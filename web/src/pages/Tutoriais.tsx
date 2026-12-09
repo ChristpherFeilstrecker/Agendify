@@ -60,7 +60,7 @@ export default function Tutoriais() {
       <main className="tutoriais-main">
         <p className="landing-eyebrow">Aprenda a usar</p>
         <h1 className="tutoriais-titulo">Tutoriais</h1>
-        <p className="tutoriais-sub">Cada aba do painel é dividida em assuntos, e cada assunto tem um vídeo curto e a explicação escrita. Assista só o que você precisa.</p>
+        <p className="tutoriais-sub">Cada aba do painel é dividida em assuntos, e cada assunto tem a explicação escrita, passo a passo. Leia só o que você precisa.</p>
 
         {carregando ? (
           <p className="muted" style={{ textAlign: 'center' }}>Carregando tutoriais…</p>
@@ -84,7 +84,7 @@ export default function Tutoriais() {
                 {GUIAS[atual.chave] && (
                   <div className="tutoriais-guia">
                     <p>{GUIAS[atual.chave].intro}</p>
-                    <p className="muted">Cada assunto tem um vídeo curto e a explicação escrita logo abaixo. Toque no assunto que você procura:</p>
+                    <p className="muted">Cada assunto tem a explicação escrita logo abaixo. Toque no assunto que você procura:</p>
                     <div className="abas" style={{ flexWrap: 'wrap' }}>
                       {GUIAS[atual.chave].secoes.map((s) => (
                         <button key={s.titulo} onClick={() => document.getElementById(slugTopico(s.titulo))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{s.titulo}</button>
