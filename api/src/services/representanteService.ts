@@ -8,8 +8,8 @@ import { criarEmpresaComMaster, gerarSlug, SLUGS_RESERVADOS } from './cadastroEm
 import { primeiroMesPagoDe, situacaoAssinatura } from './assinaturaService';
 import { competenciaDe } from './pagamentoService';
 
-/** Comissão do representante após os meses inteiros: 24,24% para sempre. */
-export const COMISSAO_PERCENTUAL = 0.2424;
+/** Comissão mensal prevista exibida no painel: fase vitalícia (10%). */
+export const COMISSAO_PERCENTUAL = 0.1;
 
 export interface Representante {
   id: string;
@@ -46,24 +46,33 @@ export function baseComissao(p: PagamentoBase): number {
 }
 
 /**
- * Regra do Christopher: cortesia de 1 mês → os 2 primeiros meses pagos
- * são inteiros do representante; cortesia de 2 meses → só o 1º mês pago
- * é inteiro. Depois: 24,24% de cada mensalidade paga, para sempre.
- * Só mensalidade CONFIRMADA gera comissão (cortesia e atraso, não).
+ * Regra do Christopher (revisada 2026-12-09): cortesia de 1 mês → os 2
+ * primeiros meses pagos são inteiros do representante; cortesia de
+ * 2 meses → só o 1º mês pago é inteiro. Depois: 20% por 12 meses pagos
+ * e 10% para sempre. Só mensalidade CONFIRMADA gera comissão.
  */
+export const COMISSAO_ANO1 = 0.2;
+export const COMISSAO_VITALICIA = 0.1;
+
+export function percentualComissao(indiceMesPago: number, testeMeses: number): number {
+  const mesesInteiros = testeMeses <= 1 ? 2 : 1;
+  if (indiceMesPago < mesesInteiros) return 1;
+  if (indiceMesPago < mesesInteiros + 12) return COMISSAO_ANO1;
+  return COMISSAO_VITALICIA;
+}
+
 export function calcularComissoes(pagamentos: PagamentoBase[], testeMeses: number): ComissaoCalculada[] {
   const pagos = pagamentos
     .filter((p) => p.status === 'confirmado' && baseComissao(p) > 0)
     .sort((a, b) => a.competencia.localeCompare(b.competencia));
-  const mesesInteiros = testeMeses <= 1 ? 2 : 1;
   return pagos.map((p, i) => {
     const base = baseComissao(p);
-    const inteira = i < mesesInteiros;
+    const percentual = percentualComissao(i, testeMeses);
     return {
       competencia: p.competencia,
-      tipo: inteira ? ('inteira' as const) : ('percentual' as const),
+      tipo: percentual === 1 ? ('inteira' as const) : ('percentual' as const),
       base,
-      valor: inteira ? base : arredondar(base * COMISSAO_PERCENTUAL),
+      valor: arredondar(base * percentual),
     };
   });
 }
@@ -210,6 +219,14 @@ export async function painelRepresentante(representanteId: string) {
     const baseMensal = arredondar(
       planoDe(e.plano).precoMensal + (e.site_adicional_ativo ? SITE_ADICIONAL_PRECO : 0),
     );
+    const { data: pagamentosEmpresa } = await db()
+      .from('pagamentos_assinatura')
+      .select('competencia, status, valor_plano, valor_site')
+      .eq('empresa_id', e.id);
+    const mesesPagos = ((pagamentosEmpresa ?? []) as PagamentoBase[]).filter(
+      (p) => p.status === 'confirmado' && baseComissao(p) > 0,
+    ).length;
+    const percentualAtual = percentualComissao(mesesPagos, Number(e.teste_meses ?? 0));
     const comissoesEmpresa = (comissoes ?? []).filter((c) => c.empresa_id === e.id);
     const ganho = comissoesEmpresa.filter((c) => c.status === 'paga').reduce((s, c) => s + Number(c.valor), 0);
     const aReceber = comissoesEmpresa.filter((c) => c.status === 'prevista').reduce((s, c) => s + Number(c.valor), 0);
@@ -224,7 +241,8 @@ export async function painelRepresentante(representanteId: string) {
       situacao: emTeste ? 'em_teste' : assinatura.bloqueada ? 'atrasada' : 'pagante',
       primeiro_mes_pago: primeiroPago,
       base_mensal: baseMensal,
-      comissao_mensal_prevista: arredondar(baseMensal * COMISSAO_PERCENTUAL),
+      comissao_mensal_prevista: arredondar(baseMensal * percentualAtual),
+      percentual_atual: percentualAtual,
       total_ganho: arredondar(ganho),
       total_a_receber: arredondar(aReceber),
     });

@@ -1168,7 +1168,7 @@ export default function Master() {
         <section>
           <div className="card">
             <h2>Representantes</h2>
-            <p className="muted">Vendedores comissionados: cada um tem um link próprio (pw.tec.br/codigo/cadastro), cadastra o cliente por lá e ganha os meses inteiros da cortesia escolhida + 24,24% de cada mensalidade paga, para sempre. A comissão só nasce com a mensalidade confirmada; pague via Pix e marque como paga aqui.</p>
+            <p className="muted">Vendedores comissionados: cada um tem um link próprio (pw.tec.br/codigo/cadastro), cadastra o cliente por lá e ganha os meses inteiros da cortesia escolhida, depois 20% por 12 meses e 10% para sempre. A comissão só nasce com a mensalidade confirmada; pague via Pix e marque como paga aqui.</p>
             <div className="form-grid">
               <label>Nome<input value={novoRep.nome} onChange={(e) => setNovoRep({ ...novoRep, nome: e.target.value })} placeholder="Ex.: João Representante" /></label>
               <label>Código do link<input value={novoRep.codigo} onChange={(e) => setNovoRep({ ...novoRep, codigo: e.target.value })} placeholder="Ex.: joao-rep" /></label>
@@ -1222,7 +1222,7 @@ export default function Master() {
               ))}
               {repDetalhe.financeiro.comissoes.map((c) => (
                 <div key={c.id} className="linha">
-                  <span>{c.empresa_nome} <span className="muted">· {c.competencia.slice(0, 7)} · {c.tipo === 'inteira' ? 'mês inteiro' : '24,24%'}</span></span>
+                  <span>{c.empresa_nome} <span className="muted">· {c.competencia.slice(0, 7)} · {c.tipo === 'inteira' ? 'mês inteiro' : 'percentual'}</span></span>
                   <span>{formatarPreco(c.valor)} · {c.status === 'paga' ? 'paga' : 'a receber'}</span>
                 </div>
               ))}

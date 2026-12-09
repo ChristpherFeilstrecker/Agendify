@@ -6,7 +6,7 @@ import { normalizarWhatsapp } from '../utils/phoneDates';
 import { primeiroMesPagoCalculado } from './assinaturaService';
 
 export const SLUGS_RESERVADOS = new Set([
-  'admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health', 'redefinir-senha', 'cadastro',
+  'admin', 'master', 'api', 'servicos', 'agendamento', 'meus-agendamentos', 'login', 'health', 'redefinir-senha', 'cadastro', 'representantes',
 ]);
 
 export function gerarSlug(nome: string): string {

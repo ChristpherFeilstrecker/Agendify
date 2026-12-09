@@ -161,7 +161,7 @@ export default function RepresentanteArea() {
       <div className="master-topo">
         <div className="master-topo-info">
           <h1>Olá, {painel?.representante.nome ?? ''}</h1>
-          <p className="muted">Seu link: pw.tec.br/{codigo}/cadastro · Comissão de 24,24% para sempre</p>
+          <p className="muted">Seu link: pw.tec.br/{codigo}/cadastro · Comissão todo mês, para sempre</p>
         </div>
         <button
           className="btn btn-secundario master-sair"
@@ -188,7 +188,7 @@ export default function RepresentanteArea() {
           <h2>Cadastrar cliente</h2>
           <p className="muted">
             Você faz o cadastro pelo cliente e a venda fica ligada a você. Com 1 mês de cortesia, você ganha o 2º e o 3º mês inteiros;
-            com 2 meses, só o 3º. Depois, 24,24% de cada mensalidade paga, para sempre.
+            com 2 meses, só o 3º. Depois: 20% por 12 meses e 10% para sempre.
           </p>
           {criada && (
             <p className="ok">
@@ -295,7 +295,7 @@ export default function RepresentanteArea() {
               <span>
                 <strong>{c.empresa_nome}</strong>
                 <br />
-                <span className="muted">{mesRotulo(c.competencia)} · {c.tipo === 'inteira' ? 'mês inteiro' : '24,24%'} de {formatarPreco(c.base)}</span>
+                <span className="muted">{mesRotulo(c.competencia)} · {c.tipo === 'inteira' ? 'mês inteiro' : `${Math.round((c.valor / c.base) * 100)}%`} de {formatarPreco(c.base)}</span>
               </span>
               <span className={`selo-status ${c.status === 'paga' ? 'selo-ok' : 'selo-teste'}`}>
                 {formatarPreco(c.valor)} · {c.status === 'paga' ? 'paga' : 'a receber'}
