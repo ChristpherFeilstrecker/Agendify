@@ -929,6 +929,9 @@ router.put(
       // Sinal pago: salão cancelando devolve integral.
       const { tratarSinalNoCancelamento } = await import('../services/sinalService');
       await tratarSinalNoCancelamento(String(req.params.id), 'salao');
+      // Pacote: cancelar devolve a sessão ao saldo da cliente.
+      const { devolverSessaoPacote } = await import('../services/pacotesService');
+      await devolverSessaoPacote(String(req.params.id));
       // Lembrete de agendamento cancelado não pode sair.
       await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('agendamento_id', String(req.params.id)).eq('status', 'pendente');
       // Lista de espera (Completo): oferece a vaga liberada.
