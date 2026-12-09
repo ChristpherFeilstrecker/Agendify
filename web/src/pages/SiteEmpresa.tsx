@@ -39,6 +39,7 @@ interface SitePublico {
   horarios: { profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }[];
   promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[];
   combos?: { id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[];
+  planos_mensalidade?: { id: string; nome: string; valor: number }[];
   destaques?: { id: string; imagem_url: string; categoria: string; legenda: string; link: string }[];
 }
 
@@ -140,6 +141,7 @@ export default function SiteEmpresa() {
   const depoimentos = conteudo?.depoimentos ?? [];
   const promocoes = conteudo?.promocoes_ativo ? (site.promocoes ?? []) : [];
   const combos = conteudo?.combos_ativo ? (site.combos ?? []) : [];
+  const planosMensalidade = site.planos_mensalidade ?? [];
   const destaques = conteudo?.destaques_ativo ? (site.destaques ?? []) : [];
   const categoriasDestaques = [...new Set(destaques.map((d) => d.categoria).filter(Boolean))];
   const destaquesExibidos = categoriaDestaque ? destaques.filter((d) => d.categoria === categoriaDestaque) : destaques;
@@ -316,10 +318,17 @@ export default function SiteEmpresa() {
           </section>
         )}
 
-        {combos.length > 0 && (
+        {(combos.length > 0 || (academia && planosMensalidade.length > 0)) && (
           <section>
             <h2>{academia ? 'Planos' : 'Combos especiais'}</h2>
             <div className="site-grade">
+              {academia && planosMensalidade.map((p) => (
+                <article className="site-card site-combo" key={p.id}>
+                  <h3>{p.nome}</h3>
+                  <p className="site-preco">{formatarPreco(p.valor)}/mês</p>
+                  <Link className="btn" to={`/${slug}`}>Agendar aula experimental</Link>
+                </article>
+              ))}
               {combos.map((c) => (
                 <article className="site-card site-combo" key={c.id}>
                   <h3>{c.titulo}</h3>

@@ -599,6 +599,12 @@ router.get(
         destaques = destaquesDb ?? [];
       }
     } catch { /* mantém vazio */ }
+    // Planos de mensalidade (academias, pilates): exibidos na seção Planos do site.
+    let planosMensalidade: unknown[] = [];
+    try {
+      const { data: planosDb, error: erroPlanos } = await db().from('planos_mensalidade').select('id, nome, valor').eq('empresa_id', empresa.id).eq('ativo', true).order('criado_em');
+      if (!erroPlanos) planosMensalidade = (planosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, valor: Number(p.valor) }));
+    } catch { /* mantém vazio */ }
     res.json({
       empresa: {
         slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, imagem_url: empresa.imagem_url,
@@ -613,6 +619,7 @@ router.get(
       promocoes,
       combos,
       destaques,
+      planos_mensalidade: planosMensalidade,
     });
   }),
 );
