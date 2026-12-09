@@ -25,6 +25,10 @@ interface EmpresaMaster {
   plano_nome: string;
   plano_preco: number;
   site_adicional_ativo?: boolean;
+  dominio?: string | null;
+  dominio_tipo?: string | null;
+  dominio_vencimento?: string | null;
+  dominio_pendente?: boolean | null;
   site_cobrar_no_teste?: boolean;
   whatsapp_telefone: string | null;
   master?: { nome_usuario: string; email: string } | null;
@@ -911,6 +915,11 @@ export default function Master() {
                       {e.bloqueio_manual ? 'Bloqueada manualmente' : e.situacao === 'teste' ? `Em teste${e.teste_ate ? ` (${formatarDataCurta(e.teste_ate)})` : ''}` : (ROTULO_SITUACAO[e.situacao ?? ''] ?? e.situacao)}
                     </span>
                   </div>
+                  {e.dominio && (
+                    <div className="muted">
+                      Domínio: {e.dominio} ({e.dominio_tipo === 'plinweb' ? (e.dominio_pendente ? 'aguardando pagamento para registrar' : `ativo até ${e.dominio_vencimento ? formatarDataCurta(e.dominio_vencimento) : ''}`) : 'próprio da cliente, configurar'})
+                    </div>
+                  )}
                   {e.situacao !== 'teste' && (
                     <div className="muted">
                       {formatarPreco(e.pagamento_mes.valor)}

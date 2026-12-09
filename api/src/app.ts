@@ -64,6 +64,8 @@ if (require.main === module) {
         await mensalidades.processarMensalidades();
         const produtoReservas = await import('./services/produtoReservasService');
         await produtoReservas.processarLembretesParcelas();
+        const dominio = await import('./services/dominioService');
+        await dominio.processarLembretesDominio();
         const { processarFollowUpsVendas } = await import('./services/vendasService');
         await processarFollowUpsVendas();
         // Lembretes de cobrança da plataforma (dia 8 e dia 15):

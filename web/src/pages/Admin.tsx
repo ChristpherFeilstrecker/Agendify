@@ -111,6 +111,9 @@ export default function Admin() {
   const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3 });
   const [indicadores, setIndicadores] = useState<{ servicos_top: Array<{ nome: string; quantidade: number; receita: number }>; produtos_top: Array<{ nome: string; quantidade: number; receita: number; lucro: number }>; dias_semana: Array<{ nome: string; atendimentos: number; receita: number }>; profissionais: Array<{ nome: string; quantidade: number; receita: number }>; clientes_top: Array<{ nome: string; visitas: number; gasto: number }>; faltas: { total: number; faltas: number; cancelamentos: number; taxa_faltas: number; taxa_cancelamentos: number } } | null>(null);
   const [taxaCartao, setTaxaCartao] = useState('');
+  const [dominioInfo, setDominioInfo] = useState<{ dominio: string | null; tipo: string | null; vencimento: string | null; pendente: boolean; endereco_atual: string } | null>(null);
+  const [dominioNome, setDominioNome] = useState('');
+  const [dominioTipo, setDominioTipo] = useState<'plinweb' | 'proprio'>('plinweb');
   const [gastosCliente, setGastosCliente] = useState<{ total_gasto: number; visitas: number; ultima_visita: string | null } | null>(null);
   const [pixCrediario, setPixCrediario] = useState<{ titulo: string; valor: number; copia_cola: string; qr_code_url: string; reservaId: string; parcelaId?: string; integral: boolean } | null>(null);
   const [vendasCrediario, setVendasCrediario] = useState<Array<{ id: string; cliente_nome: string; cliente_telefone: string; total: number; status: string; produto_reserva_itens?: Array<{ nome: string; quantidade: number }>; produto_parcelas?: Array<{ id: string; numero: number; valor: number; vencimento: string; status: string; pago_em?: string | null }> }> | null>(null);
@@ -338,6 +341,9 @@ export default function Admin() {
   }, [aba, slug, token]);
 
   useEffect(() => {
+    if (aba === 'site' && sessao && master) {
+      void api<{ dominio: string | null; tipo: string | null; vencimento: string | null; pendente: boolean; endereco_atual: string }>(`/api/admin/${slug}/dominio`, {}, token).then(setDominioInfo).catch(() => setDominioInfo(null));
+    }
     if (aba === 'site' && sessao && !siteCarregado) {
       api<{ site_ativo: boolean; site_bloqueado?: boolean; promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[]; combos?: { id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[]; destaques?: { id: string; imagem_url: string; categoria: string; legenda: string; link: string }[]; conteudo: { titulo?: string; sobre?: string; foto_capa_url?: string; fotos?: string[]; instagram?: string; endereco?: string; tema?: string; depoimentos?: { nome: string; texto: string; foto_url?: string | null }[]; avaliacao?: string; promocoes_ativo?: boolean; combos_ativo?: boolean; destaques_ativo?: boolean; horarios_funcionamento?: { dia_semana: number; aberto: boolean; abre?: string | null; fecha?: string | null }[] | null; facebook?: string; tiktok?: string; youtube?: string; sobre_titulo?: string; foto_fachada_url?: string; email_contato?: string } | null }>(`/api/admin/${slug}/site`, {}, token)
         .then((r) => {
@@ -2180,6 +2186,9 @@ export default function Admin() {
                   {(pagamento.valor_ia ?? 0) > 0 && (
                     <tr><td>Atendente IA (adicional)</td><td><strong>{formatarPreco(pagamento.valor_ia ?? 0)}</strong></td></tr>
                   )}
+                  {(pagamento.valor_dominio ?? 0) > 0 && (
+                    <tr><td>Domínio próprio (1 ano)</td><td><strong>{formatarPreco(pagamento.valor_dominio ?? 0)}</strong></td></tr>
+                  )}
                   <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
               </table>
@@ -2426,6 +2435,29 @@ export default function Admin() {
             )}
             <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify(formSite) }, token); }, 'Site salvo.'); }}>
               <p className="muted">Endereço do seu site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver como ficou</a></p>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Domínio próprio</strong>
+                <p className="muted">Domínio é o endereço do seu site na internet. Hoje ele é <strong>{dominioInfo?.endereco_atual ?? `pw.tec.br/${slug}/site`}</strong>. Com domínio próprio, ele fica com o seu nome (ex.: salaodamaria.com.br), mais profissional para divulgar.</p>
+                {dominioInfo?.dominio ? (
+                  <p>{dominioInfo.tipo === 'plinweb' ? (dominioInfo.pendente ? <>Domínio <strong>{dominioInfo.dominio}</strong> reservado — o registro de 1 ano (R$ 40,00) está na sua mensalidade. Assim que o pagamento for confirmado, registramos no seu nome.</> : <>Domínio <strong>{dominioInfo.dominio}</strong> ativo até {dominioInfo.vencimento ? new Date(`${dominioInfo.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : ''}. Avisamos no WhatsApp antes de vencer para renovar.</>) : <>Domínio <strong>{dominioInfo.dominio}</strong> — a PlinWeb configura seu site nesse endereço.</>}</p>
+                ) : (
+                  <>
+                    <label className="check-linha">
+                      <input type="radio" name="dominio-tipo" checked={dominioTipo === 'plinweb'} onChange={() => setDominioTipo('plinweb')} />
+                      Quero meu domínio — a PlinWeb registra para mim (+R$ 40,00/ano na mensalidade)
+                    </label>
+                    <label className="check-linha">
+                      <input type="radio" name="dominio-tipo" checked={dominioTipo === 'proprio'} onChange={() => setDominioTipo('proprio')} />
+                      Já tenho um domínio — a PlinWeb coloca meu site nele (sem custo)
+                    </label>
+                    <label>{dominioTipo === 'plinweb' ? 'Domínio que você quer' : 'Seu domínio'}</label>
+                    <input value={dominioNome} onChange={(e) => setDominioNome(e.target.value)} placeholder="Ex.: salaodamaria.com.br" />
+                    <div className="acoes" style={{ marginTop: 8 }}>
+                      <button type="button" className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/dominio`, { method: 'POST', body: JSON.stringify({ dominio: dominioNome.trim().toLowerCase(), tipo: dominioTipo }) }, token); setDominioInfo(await api(`/api/admin/${slug}/dominio`, {}, token)); }, dominioTipo === 'plinweb' ? 'Domínio reservado! O registro de 1 ano entrou na sua mensalidade — enviamos os detalhes no seu WhatsApp.' : 'Domínio salvo! Vamos configurar seu site nesse endereço.')}>Salvar domínio</button>
+                    </div>
+                  </>
+                )}
+              </div>
               <label>Modelo do site</label>
               <div className="temas-site">
                 {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave, preços em cardápio'], ['d', 'Preto moderno', 'Estilo barbearia atual, fundo preto'], ['e', 'Academia', 'Artes marciais: modalidades, grade de horários e aula experimental']] as const).map(([valor, nome, desc]) => (

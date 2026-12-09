@@ -2989,6 +2989,56 @@ router.post(
   }),
 );
 
+/* ---------- Domínio próprio ---------- */
+
+router.get(
+  '/:slug/dominio',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const emp = empresa as typeof empresa & { dominio?: string | null; dominio_tipo?: string | null; dominio_vencimento?: string | null; dominio_pendente?: boolean | null };
+    res.json({
+      dominio: emp.dominio ?? null,
+      tipo: emp.dominio_tipo ?? null,
+      vencimento: emp.dominio_vencimento ?? null,
+      pendente: Boolean(emp.dominio_pendente),
+      endereco_atual: emp.dominio ? emp.dominio : `pw.tec.br/${empresa.slug}/site`,
+    });
+  }),
+);
+
+router.post(
+  '/:slug/dominio',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        dominio: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Informe o domínio, ex.: salaodamaria.com.br'),
+        tipo: z.enum(['plinweb', 'proprio']),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db()
+      .from('empresas')
+      .update({
+        dominio: body.dominio,
+        dominio_tipo: body.tipo,
+        dominio_pendente: body.tipo === 'plinweb',
+        dominio_vencimento: body.tipo === 'plinweb' ? null : undefined,
+        dominio_lembrete_14: false,
+        dominio_lembrete_7: false,
+      })
+      .eq('id', empresa.id);
+    if (error) throw badRequest('Não consegui salvar o domínio agora. Tente de novo em instantes.');
+    if (body.tipo === 'plinweb') {
+      const atualizada = await buscarEmpresaPorSlug(slugDe(req));
+      const { avisarContratacaoDominio } = await import('../services/dominioService');
+      await avisarContratacaoDominio(atualizada as never).catch(() => undefined);
+    }
+    res.json({ ok: true });
+  }),
+);
+
 /* ---------- Pagamento da assinatura (mensalidade) ---------- */
 router.get(
   '/:slug/pagamento',
@@ -3030,6 +3080,7 @@ router.get(
       valor_whatsapp: pagamento?.valor_whatsapp ?? 0,
       valor_site: pagamento?.valor_site ?? 0,
       valor_ia: pagamento?.valor_ia ?? ((empresa as { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? 49.9 : 0),
+      valor_dominio: pagamento?.valor_dominio ?? 0,
       site_ativo: await siteAdicionalAtivo(empresa.id),
       valor_total: pagamento?.valor ?? plano.precoMensal,
       whatsapp_detalhes: pagamento?.whatsapp_detalhes ?? {},

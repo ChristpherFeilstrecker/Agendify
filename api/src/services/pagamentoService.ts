@@ -27,6 +27,7 @@ export interface PagamentoAssinatura {
   valor_whatsapp: number;
   valor_site?: number;
   valor_ia?: number;
+  valor_dominio?: number;
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string | null;
   status: 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado';
@@ -195,6 +196,7 @@ async function montarValores(
   valor_whatsapp: number;
   valor_site: number;
   valor_ia: number;
+  valor_dominio: number;
   valor: number;
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string;
@@ -210,12 +212,15 @@ async function montarValores(
   // Atendente IA não tem cortesia: cobra desde o primeiro mês,
   // mesmo durante o teste do plano e do site.
   const valorIa = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? ATENDENTE_IA_PRECO : 0;
+  const { valorDominioDaCompetencia } = await import('./dominioService');
+  const valorDominio = valorDominioDaCompetencia(empresa as never, competencia);
   return {
     valor_plano: valorPlano,
     valor_whatsapp: valorWhatsapp,
     valor_site: valorSite,
     valor_ia: valorIa,
-    valor: arredondarCentavos(valorPlano + valorWhatsapp + valorSite + valorIa),
+    valor_dominio: valorDominio,
+    valor: arredondarCentavos(valorPlano + valorWhatsapp + valorSite + valorIa + valorDominio),
     whatsapp_detalhes: {
       meses_cobrados: pendentes.meses,
       fechamentos: pendentes.detalhes,
@@ -254,7 +259,7 @@ export async function obterOuCriarPagamento(empresa: Empresa, competencia = comp
       .select('*')
       .single();
     if (updateError) {
-      const { valor_ia: _omitido, ...semIa } = valores;
+      const { valor_ia: _omitidoIa, valor_dominio: _omitidoDominio, ...semIa } = valores;
       const retry = await db().from('pagamentos_assinatura').update(semIa).eq('id', atual.id).select('*').single();
       data = retry.data; updateError = retry.error;
     }
@@ -268,7 +273,7 @@ export async function obterOuCriarPagamento(empresa: Empresa, competencia = comp
     .select('*')
     .single();
   if (insertError) {
-    const { valor_ia: _omitido, ...semIa } = valores;
+    const { valor_ia: _omitidoIa, valor_dominio: _omitidoDominio, ...semIa } = valores;
     const retry = await db().from('pagamentos_assinatura').insert({ empresa_id: empresa.id, competencia, ...semIa }).select('*').single();
     data = retry.data; insertError = retry.error;
   }
@@ -290,6 +295,7 @@ export interface MesAssinatura {
   valor_whatsapp: number;
   valor_site: number;
   valor_ia: number;
+  valor_dominio: number;
   pago_em: string | null;
   observacao: string | null;
   adiantado: boolean;
@@ -328,6 +334,7 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
         valor_whatsapp: Number(existente.valor_whatsapp ?? 0),
         valor_site: Number(existente.valor_site ?? 0),
         valor_ia: Number(existente.valor_ia ?? 0),
+        valor_dominio: Number(existente.valor_dominio ?? 0),
         pago_em: existente.pago_em,
         observacao: existente.observacao,
         adiantado: mes > mesAtual,
@@ -341,15 +348,18 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
     const whatsappMes = emTeste && pendentes.total <= limiteAbsorcao ? 0 : pendentes.total;
     const siteMes = await valorSiteDaCompetencia(empresa, competencia, emTeste);
     const iaMes = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? ATENDENTE_IA_PRECO : 0;
+    const { valorDominioDaCompetencia } = await import('./dominioService');
+    const dominioMes = valorDominioDaCompetencia(empresa as never, competencia);
     meses.push({
       competencia,
       mes,
       status: existente?.status === 'recusado' ? 'recusado' : 'aguardando_pagamento',
-      valor: arredondarCentavos(planoMes + whatsappMes + siteMes + iaMes),
+      valor: arredondarCentavos(planoMes + whatsappMes + siteMes + iaMes + dominioMes),
       valor_plano: planoMes,
       valor_whatsapp: whatsappMes,
       valor_site: siteMes,
       valor_ia: iaMes,
+      valor_dominio: dominioMes,
       pago_em: existente?.pago_em ?? null,
       observacao: existente?.observacao ?? null,
       adiantado: false,

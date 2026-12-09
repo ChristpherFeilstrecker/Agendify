@@ -479,6 +479,10 @@ router.post(
       'Pagamento confirmado',
       'Recebemos o pagamento da sua mensalidade. Obrigado!',
     );
+    if (Number(pagamento.valor_dominio ?? 0) > 0) {
+      const { registrarPagamentoDominio } = await import('../services/dominioService');
+      await registrarPagamentoDominio(pagamento.empresa_id).catch(() => undefined);
+    }
     await sincronizarComissoesEmpresa(pagamento.empresa_id).catch(() => undefined);
     res.json(data);
   }),

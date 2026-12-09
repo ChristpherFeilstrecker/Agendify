@@ -37,6 +37,8 @@ export default function Cadastro() {
   const [plano, setPlano] = useState(planoInicial);
   const [site, setSite] = useState(false);
   const [ia, setIa] = useState(false);
+  const [dominioOpcao, setDominioOpcao] = useState<'nenhum' | 'plinweb' | 'proprio'>('nenhum');
+  const [dominioNome, setDominioNome] = useState('');
   const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd' | 'e'>('a');
   const [usuario, setUsuario] = useState('');
   const [email, setEmail] = useState('');
@@ -70,6 +72,7 @@ export default function Cadastro() {
           whatsapp_telefone: whatsapp,
           site_adicional: site,
           atendente_ia: plano !== 'basico' && ia,
+          ...(site && dominioOpcao !== 'nenhum' && dominioNome.trim() ? { dominio_tipo: dominioOpcao, dominio: dominioNome.trim().toLowerCase() } : {}),
           tema_site: temaSite,
           master: { nome_usuario: usuario, email, senha },
         }),
@@ -192,6 +195,26 @@ export default function Cadastro() {
           )}
           {site && (
             <>
+              <label>Endereço do seu site (domínio)</label>
+              <p className="muted">Domínio é o endereço do seu site na internet. Sem domínio próprio, seu site fica em pw.tec.br/{slugFinal || 'sua-empresa'}/site. Com domínio próprio, ele fica com o seu nome, ex.: salaodamaria.com.br — mais profissional para divulgar. Você pode contratar ou trocar depois, a qualquer momento.</p>
+              <label className="check-linha">
+                <input type="radio" name="dominio" checked={dominioOpcao === 'nenhum'} onChange={() => setDominioOpcao('nenhum')} />
+                Sem domínio por enquanto (pw.tec.br/{slugFinal || 'sua-empresa'})
+              </label>
+              <label className="check-linha">
+                <input type="radio" name="dominio" checked={dominioOpcao === 'plinweb'} onChange={() => setDominioOpcao('plinweb')} />
+                Quero meu domínio próprio — a PlinWeb registra para mim (+R$ 40,00/ano, entra na mensalidade)
+              </label>
+              <label className="check-linha">
+                <input type="radio" name="dominio" checked={dominioOpcao === 'proprio'} onChange={() => setDominioOpcao('proprio')} />
+                Já tenho um domínio — a PlinWeb coloca meu site nele (sem custo)
+              </label>
+              {dominioOpcao !== 'nenhum' && (
+                <>
+                  <label>{dominioOpcao === 'plinweb' ? 'Domínio que você quer' : 'Seu domínio'}</label>
+                  <input value={dominioNome} onChange={(e) => setDominioNome(e.target.value)} placeholder="Ex.: salaodamaria.com.br" required />
+                </>
+              )}
               <label>Modelo do site</label>
               <div className="temas-site">
                 {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave'], ['d', 'Preto moderno', 'Estilo barbearia atual'], ['e', 'Academia', 'Modalidades, horários e planos']] as const).map(([valor, nomeTema, desc]) => (

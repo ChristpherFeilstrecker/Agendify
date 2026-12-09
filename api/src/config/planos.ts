@@ -74,6 +74,7 @@ export function planoDe(plano: string): Plano {
 /** Adicional de site da empresa (pw.tec.br/<empresa>/site), em qualquer plano. */
 export const SITE_ADICIONAL_PRECO = 9.9;
 export const ATENDENTE_IA_PRECO = 49.9;
+export const DOMINIO_PRECO_ANUAL = 40;
 
 export const WHATSAPP_CUSTOS = {
   /** Mensagens de serviço grátis por mês em cada número (janela de 24h). */

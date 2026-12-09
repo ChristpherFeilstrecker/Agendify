@@ -34,6 +34,8 @@ router.post(
         whatsapp_telefone: z.string().trim().min(1, 'Informe o WhatsApp da empresa'),
         site_adicional: z.boolean().default(false),
         atendente_ia: z.boolean().default(false),
+        dominio_tipo: z.enum(['plinweb', 'proprio']).optional(),
+        dominio: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/).optional(),
         tema_site: z.enum(['a', 'c', 'd', 'e']).default('a'),
         master: z.object({
           nome_usuario: z.string().trim().min(2, 'Informe um nome de usuário'),
@@ -51,6 +53,10 @@ router.post(
     });
     recentes.push(agora);
     cadastrosRecentes.set(ip, recentes);
+    if (body.dominio && body.dominio_tipo === 'plinweb') {
+      const { avisarContratacaoDominio } = await import('../services/dominioService');
+      await avisarContratacaoDominio(empresa as never).catch(() => undefined);
+    }
     // Guarda os dados e links no e-mail da empresa, pra ela não perder.
     try {
       const base = (process.env.PUBLIC_WEB_URL || 'https://pw.tec.br').replace(/\/$/, '');
@@ -67,6 +73,8 @@ router.post(
         '',
         `Link pros seus clientes agendarem: ${base}/${slug}`,
         ...(body.site_adicional ? [`Site do seu salão: ${base}/${slug}/site`] : []),
+        ...(body.dominio && body.dominio_tipo === 'plinweb' ? [`Domínio ${body.dominio}: reservado! O registro de 1 ano (R$ 40,00) está na sua primeira mensalidade; após a confirmação do pagamento, registramos no seu nome.`] : []),
+        ...(body.dominio && body.dominio_tipo === 'proprio' ? [`Domínio ${body.dominio}: vamos configurar o seu site nesse endereço. Qualquer dúvida, é só chamar.`] : []),
         '',
         `Você está no período de teste gratuito, que vai até ${testeAte}.`,
         '',

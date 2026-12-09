@@ -82,6 +82,7 @@ export interface PagamentoInfo {
   valor_whatsapp: number;
   valor_site?: number;
   valor_ia?: number;
+  valor_dominio?: number;
   site_ativo?: boolean;
   valor_total: number;
   whatsapp_detalhes: {
