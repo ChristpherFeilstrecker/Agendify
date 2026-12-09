@@ -1,0 +1,452 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api, formatarPreco } from '../api';
+import CampoSenha from '../components/CampoSenha';
+
+type TipoMedida = 'unidade' | 'peso' | 'metro' | 'dose';
+
+interface Produto {
+  id: string;
+  nome: string;
+  tipo_medida: TipoMedida;
+  preco: number;
+  custo: number;
+  estoque: number;
+  estoque_minimo: number;
+  doses_por_garrafa: number | null;
+  garrafas_estoque: number;
+  doses_restantes_garrafa: number;
+}
+
+interface ItemCarrinho {
+  produto: Produto;
+  quantidade: number;
+}
+
+interface Financeiro {
+  hoje: { vendas: number; total: number; custo: number; lucro: number; pix: number; dinheiro: number; cartao: number };
+  vendas: Array<{ id: string; total: number; forma_pagamento: string; status: string; criado_em: string }>;
+  garrafa_fechamentos: Array<{ id: string; doses_vendidas: number; receita: number; custo: number; lucro: number; fechado_em: string }>;
+  estoque_baixo: Array<{ id: string; nome: string }>;
+}
+
+const ROTULO_MEDIDA: Record<TipoMedida, string> = {
+  unidade: 'unidade',
+  peso: 'kg',
+  metro: 'metro',
+  dose: 'dose',
+};
+
+function rotuloEstoque(p: Produto): string {
+  if (p.tipo_medida === 'dose') {
+    return `${p.doses_restantes_garrafa} doses na garrafa aberta · ${p.garrafas_estoque} garrafa(s) fechada(s)`;
+  }
+  return `Estoque: ${Number(p.estoque).toLocaleString('pt-BR')} ${ROTULO_MEDIDA[p.tipo_medida]}`;
+}
+
+export default function ComercioApp() {
+  const { slug = '' } = useParams();
+  const chaveToken = `plinweb-admin-${slug}`;
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(chaveToken));
+  const [usuario, setUsuario] = useState('');
+  const [senha, setSenha] = useState('');
+  const [nomeEmpresa, setNomeEmpresa] = useState('');
+  const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
+  const [aba, setAba] = useState<'venda' | 'produtos' | 'financeiro' | 'config'>('venda');
+  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [carregando, setCarregando] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [carrinho, setCarrinho] = useState<ItemCarrinho[]>([]);
+  const [quantidades, setQuantidades] = useState<Record<string, string>>({});
+  const [pixTela, setPixTela] = useState<{ vendaId: string; total: number; copiaCola: string; qr: string } | null>(null);
+  const [copiado, setCopiado] = useState(false);
+
+  const [formProduto, setFormProduto] = useState({
+    nome: '', tipo_medida: 'unidade' as TipoMedida, preco: '', custo: '', estoque: '', estoque_minimo: '', doses_por_garrafa: '', garrafas_estoque: '',
+  });
+  const [editando, setEditando] = useState<string | null>(null);
+  const [pixForm, setPixForm] = useState({ pix_chave: '', pix_nome_recebedor: '', pix_cidade: '' });
+
+  const carregar = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [empresa, lista] = await Promise.all([
+        api<{ nome_exibicao: string; pix_chave: string | null; pix_nome_recebedor: string | null; pix_cidade: string | null }>(`/api/v2/${slug}/empresa`, {}, token),
+        api<Produto[]>(`/api/v2/${slug}/produtos`, {}, token),
+      ]);
+      setNomeEmpresa(empresa.nome_exibicao);
+      setPixForm({
+        pix_chave: empresa.pix_chave ?? '',
+        pix_nome_recebedor: empresa.pix_nome_recebedor ?? '',
+        pix_cidade: empresa.pix_cidade ?? '',
+      });
+      setProdutos(lista);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível carregar.');
+    }
+  }, [slug, token]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  useEffect(() => {
+    if (aba === 'financeiro' && token) {
+      void api<Financeiro>(`/api/v2/${slug}/financeiro`, {}, token).then(setFinanceiro).catch(() => undefined);
+    }
+  }, [aba, slug, token]);
+
+  async function entrar() {
+    setCarregando(true);
+    setErro('');
+    try {
+      const r = await api<{ token: string }>(`/api/admin/${slug}/login`, {
+        method: 'POST',
+        body: JSON.stringify({ nome_usuario: usuario, senha }),
+      });
+      localStorage.setItem(chaveToken, r.token);
+      setToken(r.token);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Usuário ou senha inválidos.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  const totalCarrinho = useMemo(
+    () => Math.round(carrinho.reduce((s, i) => s + i.quantidade * Number(i.produto.preco), 0) * 100) / 100,
+    [carrinho],
+  );
+
+  function adicionar(produto: Produto) {
+    const bruto = (quantidades[produto.id] ?? '').replace(',', '.');
+    const qtd = produto.tipo_medida === 'unidade' || produto.tipo_medida === 'dose'
+      ? Math.max(1, Math.round(Number(bruto) || 1))
+      : Number(bruto) || 0;
+    if (!(qtd > 0)) {
+      setErro(produto.tipo_medida === 'peso' ? 'Informe o peso em kg' : 'Informe a quantidade');
+      return;
+    }
+    setErro('');
+    setCarrinho((atual) => {
+      const existente = atual.find((i) => i.produto.id === produto.id);
+      if (existente) return atual.map((i) => (i.produto.id === produto.id ? { ...i, quantidade: i.quantidade + qtd } : i));
+      return [...atual, { produto, quantidade: qtd }];
+    });
+    setQuantidades((q) => ({ ...q, [produto.id]: '' }));
+  }
+
+  async function finalizar(forma: 'pix' | 'dinheiro' | 'cartao') {
+    setCarregando(true);
+    setErro('');
+    setAviso('');
+    try {
+      const r = await api<{ venda: { id: string }; total: number; pix: { copia_cola: string; qr_code_url: string } | null }>(
+        `/api/v2/${slug}/vendas`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            forma_pagamento: forma,
+            itens: carrinho.map((i) => ({ produto_id: i.produto.id, quantidade: i.quantidade })),
+          }),
+        },
+        token ?? undefined,
+      );
+      setCarrinho([]);
+      await carregar();
+      if (forma === 'pix' && r.pix) {
+        setPixTela({ vendaId: r.venda.id, total: r.total, copiaCola: r.pix.copia_cola, qr: r.pix.qr_code_url });
+        setCopiado(false);
+      } else {
+        setAviso(`Venda registrada: ${formatarPreco(r.total)}`);
+      }
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível registrar a venda.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function cancelarVendaPix() {
+    if (!pixTela) return;
+    setCarregando(true);
+    try {
+      await api(`/api/v2/${slug}/vendas/${pixTela.vendaId}/cancelar`, { method: 'POST', body: JSON.stringify({}) }, token ?? undefined);
+      setPixTela(null);
+      setAviso('Venda cancelada e estoque devolvido.');
+      await carregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível cancelar.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function salvarProduto() {
+    setCarregando(true);
+    setErro('');
+    try {
+      const corpo = {
+        nome: formProduto.nome,
+        tipo_medida: formProduto.tipo_medida,
+        preco: Number(formProduto.preco.replace(',', '.')) || 0,
+        custo: Number(formProduto.custo.replace(',', '.')) || 0,
+        estoque: Number(formProduto.estoque.replace(',', '.')) || 0,
+        estoque_minimo: Number(formProduto.estoque_minimo.replace(',', '.')) || 0,
+        doses_por_garrafa: formProduto.tipo_medida === 'dose' ? Number(formProduto.doses_por_garrafa) || null : null,
+        garrafas_estoque: Number(formProduto.garrafas_estoque) || 0,
+      };
+      if (editando) {
+        await api(`/api/v2/${slug}/produtos/${editando}`, { method: 'PUT', body: JSON.stringify(corpo) }, token ?? undefined);
+      } else {
+        await api(`/api/v2/${slug}/produtos`, { method: 'POST', body: JSON.stringify(corpo) }, token ?? undefined);
+      }
+      setEditando(null);
+      setFormProduto({ nome: '', tipo_medida: 'unidade', preco: '', custo: '', estoque: '', estoque_minimo: '', doses_por_garrafa: '', garrafas_estoque: '' });
+      setAviso('Produto salvo.');
+      await carregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível salvar o produto.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  async function salvarPix() {
+    setCarregando(true);
+    setErro('');
+    try {
+      await api(`/api/v2/${slug}/pix`, { method: 'PUT', body: JSON.stringify(pixForm) }, token ?? undefined);
+      setAviso('Chave Pix salva. Já pode vender com Pix.');
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível salvar a chave Pix.');
+    } finally {
+      setCarregando(false);
+    }
+  }
+
+  if (!token) {
+    return (
+      <div className="container login-pagina">
+        <div className="card login-card">
+          <div className="login-topo">
+            <div>
+              <h1>{slug}</h1>
+              <p>Entre para vender e controlar seu comércio.</p>
+            </div>
+          </div>
+          {erro && <p className="erro">{erro}</p>}
+          <label>Usuário ou e-mail</label>
+          <input value={usuario} onChange={(e) => setUsuario(e.target.value)} autoCapitalize="none" />
+          <label>Senha</label>
+          <CampoSenha value={senha} onChange={setSenha} />
+          <button className="btn" style={{ width: '100%', marginTop: 14 }} disabled={carregando || !usuario || !senha} onClick={() => void entrar()}>
+            {carregando ? 'Entrando…' : 'Entrar'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const produtosFiltrados = produtos.filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase()));
+
+  return (
+    <div className="container master-container">
+      <div className="master-topo">
+        <div className="master-topo-info">
+          <h1>{nomeEmpresa || slug}</h1>
+          <p className="muted">Comércio · pw.tec.br/v2/{slug}</p>
+        </div>
+        <button className="btn btn-secundario master-sair" onClick={() => { localStorage.removeItem(chaveToken); setToken(null); }}>Sair</button>
+      </div>
+
+      <div className="abas">
+        <button className={aba === 'venda' ? 'ativa' : ''} onClick={() => setAba('venda')}>Venda</button>
+        <button className={aba === 'produtos' ? 'ativa' : ''} onClick={() => setAba('produtos')}>Produtos</button>
+        <button className={aba === 'financeiro' ? 'ativa' : ''} onClick={() => setAba('financeiro')}>Financeiro</button>
+        <button className={aba === 'config' ? 'ativa' : ''} onClick={() => setAba('config')}>Configurações</button>
+      </div>
+
+      {erro && <p className="erro">{erro}</p>}
+      {aviso && <p className="ok">{aviso}</p>}
+
+      {aba === 'venda' && !pixTela && (
+        <>
+          <div className="card">
+            <h2>Nova venda</h2>
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar produto…" />
+            {produtosFiltrados.length === 0 && <p className="muted">Nenhum produto. Cadastre na aba Produtos.</p>}
+            {produtosFiltrados.map((p) => {
+              const bruto = (quantidades[p.id] ?? '').replace(',', '.');
+              const qtd = Number(bruto) || 0;
+              return (
+                <div key={p.id} className="linha">
+                  <span>
+                    <strong>{p.nome}</strong>
+                    <br />
+                    <span className="muted">{formatarPreco(Number(p.preco))}/{ROTULO_MEDIDA[p.tipo_medida]} · {rotuloEstoque(p)}</span>
+                    {qtd > 0 && <><br /><span className="muted">= {formatarPreco(Math.round(qtd * Number(p.preco) * 100) / 100)}</span></>}
+                  </span>
+                  <span className="acoes">
+                    <input
+                      style={{ width: 90 }}
+                      value={quantidades[p.id] ?? ''}
+                      onChange={(e) => setQuantidades((q) => ({ ...q, [p.id]: e.target.value }))}
+                      placeholder={p.tipo_medida === 'peso' ? 'kg' : p.tipo_medida === 'metro' ? 'metros' : p.tipo_medida === 'dose' ? 'doses' : 'qtd'}
+                      inputMode="decimal"
+                    />
+                    <button className="btn" onClick={() => adicionar(p)}>Adicionar</button>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="card">
+            <h3>Itens da venda</h3>
+            {carrinho.length === 0 && <p className="muted">Nenhum item ainda.</p>}
+            {carrinho.map((i) => (
+              <div key={i.produto.id} className="linha">
+                <span>{i.produto.nome} <span className="muted">· {i.quantidade.toLocaleString('pt-BR')} {ROTULO_MEDIDA[i.produto.tipo_medida]}</span></span>
+                <span>
+                  {formatarPreco(Math.round(i.quantidade * Number(i.produto.preco) * 100) / 100)}{' '}
+                  <button className="btn btn-secundario" onClick={() => setCarrinho((c) => c.filter((x) => x.produto.id !== i.produto.id))}>Remover</button>
+                </span>
+              </div>
+            ))}
+            <p><strong>Total: {formatarPreco(totalCarrinho)}</strong></p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('pix')}>Gerar Pix</button>
+              <button className="btn btn-secundario" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('dinheiro')}>Dinheiro</button>
+              <button className="btn btn-secundario" disabled={carregando || carrinho.length === 0} onClick={() => void finalizar('cartao')}>Cartão</button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {aba === 'venda' && pixTela && (
+        <div className="card" style={{ textAlign: 'center' }}>
+          <h2>Pix de {formatarPreco(pixTela.total)}</h2>
+          <p className="muted">Mostre o QR Code para o cliente ou copie o código. Quando o pagamento cair, conclua a venda.</p>
+          <img src={pixTela.qr} alt="QR Code Pix" style={{ width: 240, height: 240 }} />
+          <div className="link-linha" style={{ textAlign: 'left' }}>
+            <span style={{ wordBreak: 'break-all' }}>{pixTela.copiaCola}</span>
+            <button className="btn btn-secundario btn-copiar" onClick={() => { void navigator.clipboard.writeText(pixTela.copiaCola); setCopiado(true); }}>
+              {copiado ? 'Copiado!' : 'Copiar'}
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 12 }}>
+            <button className="btn" onClick={() => { setPixTela(null); setAviso('Venda concluída.'); }}>Cliente pagou — concluir</button>
+            <button className="btn btn-perigo" disabled={carregando} onClick={() => void cancelarVendaPix()}>Cancelar venda</button>
+          </div>
+        </div>
+      )}
+
+      {aba === 'produtos' && (
+        <>
+          <div className="card">
+            <h2>{editando ? 'Editar produto' : 'Novo produto'}</h2>
+            <div className="form-grid">
+              <label>Nome<input value={formProduto.nome} onChange={(e) => setFormProduto({ ...formProduto, nome: e.target.value })} placeholder="Ex.: Banana prata" /></label>
+              <label>Vende por
+                <select value={formProduto.tipo_medida} onChange={(e) => setFormProduto({ ...formProduto, tipo_medida: e.target.value as TipoMedida })}>
+                  <option value="unidade">Unidade</option>
+                  <option value="peso">Peso (kg)</option>
+                  <option value="metro">Metro</option>
+                  <option value="dose">Dose (garrafa)</option>
+                </select>
+              </label>
+              <label>{formProduto.tipo_medida === 'peso' ? 'Preço por kg (R$)' : formProduto.tipo_medida === 'metro' ? 'Preço por metro (R$)' : formProduto.tipo_medida === 'dose' ? 'Preço da dose (R$)' : 'Preço (R$)'}<input value={formProduto.preco} onChange={(e) => setFormProduto({ ...formProduto, preco: e.target.value })} inputMode="decimal" placeholder="0,00" /></label>
+              <label>{formProduto.tipo_medida === 'dose' ? 'Custo da garrafa (R$)' : 'Custo (R$)'}<input value={formProduto.custo} onChange={(e) => setFormProduto({ ...formProduto, custo: e.target.value })} inputMode="decimal" placeholder="0,00" /></label>
+              {formProduto.tipo_medida === 'dose' ? (
+                <>
+                  <label>Doses por garrafa<input value={formProduto.doses_por_garrafa} onChange={(e) => setFormProduto({ ...formProduto, doses_por_garrafa: e.target.value })} inputMode="numeric" placeholder="Ex.: 20" /></label>
+                  <label>Garrafas em estoque<input value={formProduto.garrafas_estoque} onChange={(e) => setFormProduto({ ...formProduto, garrafas_estoque: e.target.value })} inputMode="numeric" placeholder="0" /></label>
+                </>
+              ) : (
+                <>
+                  <label>Estoque ({ROTULO_MEDIDA[formProduto.tipo_medida]})<input value={formProduto.estoque} onChange={(e) => setFormProduto({ ...formProduto, estoque: e.target.value })} inputMode="decimal" placeholder="0" /></label>
+                  <label>Estoque mínimo<input value={formProduto.estoque_minimo} onChange={(e) => setFormProduto({ ...formProduto, estoque_minimo: e.target.value })} inputMode="decimal" placeholder="0" /></label>
+                </>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn" disabled={carregando || !formProduto.nome.trim()} onClick={() => void salvarProduto()}>{editando ? 'Salvar alterações' : 'Cadastrar produto'}</button>
+              {editando && <button className="btn btn-secundario" onClick={() => { setEditando(null); setFormProduto({ nome: '', tipo_medida: 'unidade', preco: '', custo: '', estoque: '', estoque_minimo: '', doses_por_garrafa: '', garrafas_estoque: '' }); }}>Cancelar edição</button>}
+            </div>
+          </div>
+          <div className="card">
+            <h3>Produtos cadastrados</h3>
+            {produtos.map((p) => (
+              <div key={p.id} className="linha">
+                <span>
+                  <strong>{p.nome}</strong>
+                  <br />
+                  <span className="muted">{formatarPreco(Number(p.preco))}/{ROTULO_MEDIDA[p.tipo_medida]} · {rotuloEstoque(p)}</span>
+                </span>
+                <span className="acoes">
+                  <button className="btn btn-secundario" onClick={() => {
+                    setEditando(p.id);
+                    setFormProduto({
+                      nome: p.nome, tipo_medida: p.tipo_medida, preco: String(p.preco), custo: String(p.custo),
+                      estoque: String(p.estoque), estoque_minimo: String(p.estoque_minimo),
+                      doses_por_garrafa: p.doses_por_garrafa ? String(p.doses_por_garrafa) : '', garrafas_estoque: String(p.garrafas_estoque),
+                    });
+                  }}>Editar</button>
+                  <button className="btn btn-perigo" onClick={() => void api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: false }) }, token ?? undefined).then(() => carregar())}>Excluir</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {aba === 'financeiro' && financeiro && (
+        <div className="card">
+          <h2>Financeiro de hoje</h2>
+          <div className="grade-campos grade-2">
+            <div><span className="muted">Vendas</span><br /><strong>{financeiro.hoje.vendas}</strong></div>
+            <div><span className="muted">Total vendido</span><br /><strong>{formatarPreco(financeiro.hoje.total)}</strong></div>
+            <div><span className="muted">Lucro estimado</span><br /><strong>{formatarPreco(financeiro.hoje.lucro)}</strong></div>
+            <div><span className="muted">Pix / Dinheiro / Cartão</span><br /><strong>{formatarPreco(financeiro.hoje.pix)} / {formatarPreco(financeiro.hoje.dinheiro)} / {formatarPreco(financeiro.hoje.cartao)}</strong></div>
+          </div>
+          {financeiro.estoque_baixo.length > 0 && (
+            <p className="erro">Estoque baixo: {financeiro.estoque_baixo.map((p) => p.nome).join(', ')}</p>
+          )}
+          <h3>Últimas vendas</h3>
+          {financeiro.vendas.map((v) => (
+            <div key={v.id} className="linha">
+              <span>{new Date(v.criado_em).toLocaleString('pt-BR')} <span className="muted">· {v.forma_pagamento}{v.status === 'cancelada' ? ' · cancelada' : ''}</span></span>
+              <span>{formatarPreco(Number(v.total))}</span>
+            </div>
+          ))}
+          {financeiro.garrafa_fechamentos.length > 0 && (
+            <>
+              <h3>Garrafas fechadas</h3>
+              {financeiro.garrafa_fechamentos.map((g) => (
+                <div key={g.id} className="linha">
+                  <span>{new Date(g.fechado_em).toLocaleString('pt-BR')} <span className="muted">· {g.doses_vendidas} doses · receita {formatarPreco(Number(g.receita))} · custo {formatarPreco(Number(g.custo))}</span></span>
+                  <span>Lucro {formatarPreco(Number(g.lucro))}</span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
+      {aba === 'config' && (
+        <div className="card">
+          <h2>Pix do comércio</h2>
+          <p className="muted">A chave que recebe as vendas. O QR Code da venda sai com o valor exato da compra.</p>
+          <div className="form-grid">
+            <label>Chave Pix<input value={pixForm.pix_chave} onChange={(e) => setPixForm({ ...pixForm, pix_chave: e.target.value })} placeholder="E-mail, telefone, CPF/CNPJ ou aleatória" /></label>
+            <label>Nome do recebedor<input value={pixForm.pix_nome_recebedor} onChange={(e) => setPixForm({ ...pixForm, pix_nome_recebedor: e.target.value })} /></label>
+            <label>Cidade<input value={pixForm.pix_cidade} onChange={(e) => setPixForm({ ...pixForm, pix_cidade: e.target.value })} /></label>
+          </div>
+          <button className="btn" disabled={carregando || pixForm.pix_chave.trim().length < 3} onClick={() => void salvarPix()}>Salvar chave Pix</button>
+        </div>
+      )}
+    </div>
+  );
+}

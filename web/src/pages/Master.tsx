@@ -171,6 +171,7 @@ export default function Master() {
     slug: '',
     slugEditado: false,
     plano: 'basico',
+    tipo: 'agendamento',
     whatsapp_telefone: '',
     teste_meses: '1',
     master_usuario: '',
@@ -371,6 +372,7 @@ export default function Master() {
             nome_exibicao: novaEmpresa.nome_exibicao,
             slug: novaEmpresa.slug || undefined,
             plano: novaEmpresa.plano,
+            tipo: novaEmpresa.tipo,
             whatsapp_telefone: novaEmpresa.whatsapp_telefone || null,
             teste_meses: Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0)),
             master: {
@@ -384,7 +386,7 @@ export default function Master() {
       );
       setEmpresaCriada(r.empresa);
       setSubAbaEmpresas('consulta');
-      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '' });
+      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', tipo: 'agendamento', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '' });
       await carregar();
     } catch (err) {
       tratarErro(err);
@@ -676,6 +678,11 @@ export default function Master() {
                 placeholder="salao-da-maria"
                 required
               />
+              <label>Tipo de negócio</label>
+              <select value={novaEmpresa.tipo} onChange={(e) => setNovaEmpresa((n) => ({ ...n, tipo: e.target.value }))}>
+                <option value="agendamento">Agendamento (salões, barbearias, academias)</option>
+                <option value="comercio">Comércio (fruteiras, ferragens, padarias, bares)</option>
+              </select>
               <label>Plano</label>
               <select value={novaEmpresa.plano} onChange={(e) => setNovaEmpresa((n) => ({ ...n, plano: e.target.value }))}>
                 {PLANOS_OPCOES.map((p) => (

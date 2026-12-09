@@ -20,6 +20,7 @@ export function gerarSlug(nome: string): string {
 }
 
 export interface DadosCadastroEmpresa {
+  tipo?: 'agendamento' | 'comercio';
   nome_exibicao: string;
   slug?: string;
   plano: 'basico' | 'intermediario' | 'completo';
@@ -45,6 +46,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     .from('empresas')
     .insert({
       slug,
+      tipo: dados.tipo ?? 'agendamento',
       nome_exibicao: dados.nome_exibicao,
       plano: dados.plano,
       whatsapp_telefone: whatsapp,

@@ -11,6 +11,7 @@ import Tutoriais from './pages/Tutoriais';
 import Cadastro from './pages/Cadastro';
 import RepresentanteArea from './pages/RepresentanteArea';
 import Representantes from './pages/Representantes';
+import ComercioApp from './pages/ComercioApp';
 import SiteEmpresa from './pages/SiteEmpresa';
 import Privacidade from './pages/Privacidade';
 
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/master" element={<Master />} />
         <Route path="/cadastro" element={<Cadastro />} />
         <Route path="/representantes" element={<Representantes />} />
+        <Route path="/v2/:slug" element={<ComercioApp />} />
         <Route path="/tutoriais" element={<Tutoriais />} />
         <Route path="/tutoriais/:chave" element={<Tutoriais />} />
         <Route path="/tutorial/:chave" element={<Tutoriais />} />

@@ -255,6 +255,7 @@ router.post(
     const body = z
       .object({
         nome_exibicao: z.string().trim().min(2, 'Informe o nome da empresa'),
+        tipo: z.enum(['agendamento', 'comercio']).optional(),
         slug: z.string().trim().optional(),
         plano: z.enum(['basico', 'intermediario', 'completo']),
         whatsapp_telefone: z.string().trim().nullable().optional(),
@@ -267,7 +268,7 @@ router.post(
       })
       .parse(req.body);
     const { empresa, master, slug } = await criarEmpresaComMaster(body);
-    res.status(201).json({ empresa, master, links: { cliente: `/${slug}`, admin: `/admin/${slug}` } });
+    res.status(201).json({ empresa, master, links: body.tipo === 'comercio' ? { cliente: `/v2/${slug}`, admin: `/v2/${slug}` } : { cliente: `/${slug}`, admin: `/admin/${slug}` } });
   }),
 );
 
