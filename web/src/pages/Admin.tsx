@@ -52,7 +52,7 @@ interface Produto { id: string; nome: string; custo: number; preco_venda?: numbe
 interface ComandaItem { id: string; tipo: string; descricao: string; quantidade: number; valor_unitario: number }
 interface Comanda { id: string; cliente_nome?: string | null; total: number; desconto: number; itens: ComandaItem[] }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
-interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
+interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; despesas?: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
@@ -110,6 +110,19 @@ export default function Admin() {
   const [reservasProdutos, setReservasProdutos] = useState<{ reservas: Array<{ id: string; cliente_nome: string; cliente_telefone: string; forma_pagamento: string; status: string; total: number; criado_em: string; agendamentos?: { data_hora_inicio: string; servicos?: { nome: string } | null } | null; produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }> }>; balcao: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string | null; fechado_em?: string | null; comanda_itens?: Array<{ descricao: string; quantidade: number; valor_unitario: number; produto_id?: string | null }> }> } | null>(null);
   const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3 });
   const [vendasCrediario, setVendasCrediario] = useState<Array<{ id: string; cliente_nome: string; cliente_telefone: string; total: number; status: string; produto_reserva_itens?: Array<{ nome: string; quantidade: number }>; produto_parcelas?: Array<{ id: string; numero: number; valor: number; vencimento: string; status: string; pago_em?: string | null }> }> | null>(null);
+  const [despesas, setDespesas] = useState<Array<{ id: string; descricao: string; categoria: string; valor: number; vencimento: string; pago: boolean; recorrente: boolean; origem_id?: string | null }> | null>(null);
+  const [mesFinanceiro, setMesFinanceiro] = useState(() => new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 7));
+  const [novaDespesa, setNovaDespesa] = useState({ descricao: '', categoria: 'Aluguel', valor: '', vencimento: '', recorrente: false });
+  const [demonstrativo, setDemonstrativo] = useState<{ receitas: Record<string, number>; receita_total: number; custos: Record<string, number>; custos_total: number; despesas_por_categoria: Record<string, number>; despesas_total: number; resultado: number; a_receber: number; a_pagar: number; servicos_concluidos: number; ticket_medio: number } | null>(null);
+
+  const carregarDespesasEDemonstrativo = async (mes: string) => {
+    const [d, dem] = await Promise.all([
+      api<{ despesas: typeof despesas }>(`/api/admin/${slug}/despesas?mes=${mes}`, {}, token).catch(() => ({ despesas: [] })),
+      api<typeof demonstrativo>(`/api/admin/${slug}/financeiro/demonstrativo?mes=${mes}`, {}, token).catch(() => null),
+    ]);
+    setDespesas(d.despesas ?? []);
+    setDemonstrativo(dem);
+  };
   const [mensalidades, setMensalidades] = useState<{ planos: Array<{ id: string; nome: string; valor: number; dia_vencimento: number }>; assinaturas: Array<{ id: string; status: string; proximo_vencimento: string; planos_mensalidade?: { nome: string; valor: number } | null; clientes?: { nome: string; telefone: string } | null }>; cobrancas: Array<{ id: string; competencia: string; valor: number; vencimento: string; status: string; assinaturas_mensalidade?: { clientes?: { nome: string } | null } | null }> } | null>(null);
   const [formMensalidade, setFormMensalidade] = useState({ nome: '', valor: '', dia_vencimento: '10' });
   const [vales, setVales] = useState<Array<{ id: string; codigo: string; valor: number; saldo: number; status: string; presenteado_nome?: string | null }>>([]);
@@ -287,7 +300,9 @@ export default function Admin() {
       api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token)
         .then((r) => setVendasCrediario(r.vendas ?? []))
         .catch(() => setVendasCrediario([]));
+      void carregarDespesasEDemonstrativo(mesFinanceiro);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba, slug, token, master]);
 
   useEffect(() => {
@@ -1698,6 +1713,7 @@ export default function Admin() {
               <p>Serviços concluídos: <strong>{financeiro.total.servicos_concluidos}</strong></p>
               <p>Receita: <strong>{formatarPreco(financeiro.total.receita)}</strong> · Custo de produtos: {formatarPreco(financeiro.total.custo_produtos)} · Comissão: {formatarPreco(financeiro.total.comissao)}</p>
               <p>WhatsApp (Meta): <strong>{formatarPreco(financeiro.total.custo_whatsapp ?? 0)}</strong> <span className="muted">(mensagens entregues no período; já descontado do lucro e repassado na mensalidade)</span></p>
+              <p>Despesas pagas: <strong>{formatarPreco(financeiro.total.despesas ?? 0)}</strong> <span className="muted">(contas lançadas abaixo; já descontadas do lucro)</span></p>
               <p>Lucro: <strong>{formatarPreco(financeiro.total.lucro)}</strong></p>
               <table>
                 <thead><tr><th>Dia</th><th>Serviços</th><th>Receita</th><th>Lucro</th></tr></thead>
@@ -1758,6 +1774,108 @@ export default function Admin() {
               </div>
             );
           })}
+          <h3 style={{ marginTop: 24 }}>Despesas e contas a pagar</h3>
+          <p className="muted">Aluguel, luz, fornecedor… lance aqui e marque quando pagar. As despesas pagas entram no lucro e no demonstrativo do mês. Marque "repete todo mês" para o sistema criar a conta automaticamente nos próximos meses.</p>
+          <div className="acoes">
+            <label>Mês</label>
+            <input type="month" value={mesFinanceiro} onChange={(e) => { setMesFinanceiro(e.target.value); void carregarDespesasEDemonstrativo(e.target.value); }} />
+          </div>
+          <div className="card" style={{ marginTop: 12 }}>
+            <strong>Nova despesa</strong>
+            <div className="grade-campos">
+              <div>
+                <label>Descrição</label>
+                <input value={novaDespesa.descricao} onChange={(e) => setNovaDespesa({ ...novaDespesa, descricao: e.target.value })} placeholder="Ex.: Aluguel do salão" />
+              </div>
+              <div>
+                <label>Categoria</label>
+                <select value={novaDespesa.categoria} onChange={(e) => setNovaDespesa({ ...novaDespesa, categoria: e.target.value })}>
+                  {['Aluguel', 'Luz, água e internet', 'Produtos e fornecedor', 'Pessoal', 'Impostos e taxas', 'Marketing', 'Outros'].map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label>Valor (R$)</label>
+                <input value={novaDespesa.valor} onChange={(e) => setNovaDespesa({ ...novaDespesa, valor: e.target.value })} placeholder="0,00" inputMode="decimal" />
+              </div>
+              <div>
+                <label>Vencimento</label>
+                <input type="date" value={novaDespesa.vencimento} onChange={(e) => setNovaDespesa({ ...novaDespesa, vencimento: e.target.value })} />
+              </div>
+            </div>
+            <label className="check-linha"><input type="checkbox" checked={novaDespesa.recorrente} onChange={(e) => setNovaDespesa({ ...novaDespesa, recorrente: e.target.checked })} /> Repete todo mês</label>
+            <div className="acoes">
+              <button className="btn" disabled={!novaDespesa.descricao.trim() || !novaDespesa.vencimento || !(Number(novaDespesa.valor.replace(',', '.')) > 0)} onClick={() => acao(async () => { await api(`/api/admin/${slug}/despesas`, { method: 'POST', body: JSON.stringify({ descricao: novaDespesa.descricao.trim(), categoria: novaDespesa.categoria, valor: Number(novaDespesa.valor.replace(',', '.')), vencimento: novaDespesa.vencimento, recorrente: novaDespesa.recorrente }) }, token); setNovaDespesa({ descricao: '', categoria: 'Aluguel', valor: '', vencimento: '', recorrente: false }); await carregarDespesasEDemonstrativo(mesFinanceiro); }, 'Despesa lançada.')}>Lançar despesa</button>
+            </div>
+          </div>
+          {despesas === null && <p className="muted">Carregando…</p>}
+          {despesas !== null && despesas.length === 0 && <p className="muted">Nenhuma despesa neste mês.</p>}
+          {despesas?.map((d) => {
+            const hoje = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+            const vencida = !d.pago && d.vencimento < hoje;
+            return (
+              <div className="linha" key={d.id}>
+                <span>{d.descricao} · {d.categoria}{d.recorrente || d.origem_id ? ' · mensal' : ''} · vence {new Date(`${d.vencimento}T12:00:00`).toLocaleDateString('pt-BR')} · {formatarPreco(d.valor)} {d.pago ? <span className="selo-status selo-ok">Paga</span> : vencida ? <span className="selo-status selo-erro">Vencida</span> : <span className="selo-status selo-teste">A pagar</span>}</span>
+                <span className="acoes">
+                  {!d.pago && <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/despesas/${d.id}`, { method: 'PUT', body: JSON.stringify({ pago: true }) }, token); await carregarDespesasEDemonstrativo(mesFinanceiro); }, 'Despesa marcada como paga.')}>Marcar paga</button>}
+                  <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/despesas/${d.id}`, { method: 'DELETE' }, token); await carregarDespesasEDemonstrativo(mesFinanceiro); }, 'Despesa excluída.')}>Excluir</button>
+                </span>
+              </div>
+            );
+          })}
+          <h3 style={{ marginTop: 24 }}>Demonstrativo do mês</h3>
+          <p className="muted">O resultado do mês escolhido acima: tudo que entrou, os custos dos atendimentos e as despesas pagas.</p>
+          {demonstrativo && (
+            <div className="card">
+              <strong>Receitas</strong>
+              <div className="linha"><span>Serviços</span><span>{formatarPreco(demonstrativo.receitas.servicos ?? 0)}</span></div>
+              <div className="linha"><span>Comandas (balcão)</span><span>{formatarPreco(demonstrativo.receitas.comandas ?? 0)}</span></div>
+              <div className="linha"><span>Produtos pelo link (incl. crediário)</span><span>{formatarPreco(demonstrativo.receitas.produtos_link ?? 0)}</span></div>
+              <div className="linha"><span>Pacotes</span><span>{formatarPreco(demonstrativo.receitas.pacotes ?? 0)}</span></div>
+              <div className="linha"><span>Mensalidades</span><span>{formatarPreco(demonstrativo.receitas.mensalidades ?? 0)}</span></div>
+              <div className="linha"><span><strong>Total de receitas</strong></span><span><strong>{formatarPreco(demonstrativo.receita_total)}</strong></span></div>
+              <strong style={{ display: 'block', marginTop: 12 }}>Custos dos atendimentos</strong>
+              <div className="linha"><span>Produtos consumidos e vendidos</span><span>{formatarPreco(demonstrativo.custos.produtos ?? 0)}</span></div>
+              <div className="linha"><span>Comissões</span><span>{formatarPreco(demonstrativo.custos.comissoes ?? 0)}</span></div>
+              <div className="linha"><span>WhatsApp</span><span>{formatarPreco(demonstrativo.custos.whatsapp ?? 0)}</span></div>
+              <strong style={{ display: 'block', marginTop: 12 }}>Despesas pagas</strong>
+              {Object.entries(demonstrativo.despesas_por_categoria).length === 0 && <div className="linha"><span className="muted">Nenhuma despesa paga no mês</span><span>{formatarPreco(0)}</span></div>}
+              {Object.entries(demonstrativo.despesas_por_categoria).map(([categoria, valor]) => (
+                <div className="linha" key={categoria}><span>{categoria}</span><span>{formatarPreco(valor)}</span></div>
+              ))}
+              <div className="linha" style={{ marginTop: 12 }}><span><strong>Resultado do mês</strong></span><span><strong style={{ color: demonstrativo.resultado >= 0 ? '#15803d' : '#dc2626' }}>{formatarPreco(demonstrativo.resultado)}</strong></span></div>
+              <div className="linha"><span>A receber (crediário e reservas)</span><span>{formatarPreco(demonstrativo.a_receber)}</span></div>
+              <div className="linha"><span>A pagar no mês</span><span>{formatarPreco(demonstrativo.a_pagar)}</span></div>
+              <div className="linha"><span>Atendimentos concluídos · ticket médio</span><span>{demonstrativo.servicos_concluidos} · {formatarPreco(demonstrativo.ticket_medio)}</span></div>
+              <div className="acoes">
+                <button className="btn btn-secundario" onClick={() => {
+                  const linhas = [
+                    ['Demonstrativo', mesFinanceiro],
+                    ['Receitas - Serviços', demonstrativo.receitas.servicos ?? 0],
+                    ['Receitas - Comandas', demonstrativo.receitas.comandas ?? 0],
+                    ['Receitas - Produtos pelo link', demonstrativo.receitas.produtos_link ?? 0],
+                    ['Receitas - Pacotes', demonstrativo.receitas.pacotes ?? 0],
+                    ['Receitas - Mensalidades', demonstrativo.receitas.mensalidades ?? 0],
+                    ['Receita total', demonstrativo.receita_total],
+                    ['Custos - Produtos', demonstrativo.custos.produtos ?? 0],
+                    ['Custos - Comissões', demonstrativo.custos.comissoes ?? 0],
+                    ['Custos - WhatsApp', demonstrativo.custos.whatsapp ?? 0],
+                    ...Object.entries(demonstrativo.despesas_por_categoria).map(([c, v]) => [`Despesas - ${c}`, v]),
+                    ['Despesas total', demonstrativo.despesas_total],
+                    ['Resultado do mês', demonstrativo.resultado],
+                    ['A receber', demonstrativo.a_receber],
+                    ['A pagar', demonstrativo.a_pagar],
+                  ];
+                  const csv = linhas.map((l) => l.join(';')).join('\n');
+                  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `demonstrativo-${mesFinanceiro}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}>Baixar planilha (CSV)</button>
+              </div>
+            </div>
+          )}
           <h3 style={{ marginTop: 24 }}>Sinais via Pix</h3>
           <p className="muted">Sinais pagos pelas clientes para confirmar agendamentos. O saldo é sacado automaticamente toda segunda para a sua chave Pix.</p>
           <div className="acoes">
