@@ -470,10 +470,26 @@ router.get(
       const headers = { Authorization: `Bearer ${env.whatsappMetaAccessToken}` };
       const base = `https://graph.facebook.com/${env.whatsappGraphVersion}/${wabaId}`;
       try {
-        const sub = await fetch(`${base}/subscribed_apps`, { headers });
-        diag.subscribed_apps = { status: sub.status, corpo: (await sub.text()).slice(0, 300) };
+        const sub = await fetch(`${base}/subscribed_apps?fields=whatsapp_business_api_data,override_callback_uri`, { headers });
+        diag.subscribed_apps = { status: sub.status, corpo: (await sub.text()).slice(0, 500) };
       } catch (err) {
         diag.subscribed_apps = { erro: String(err) };
+      }
+      try {
+        const phoneId = process.env.VENDAS_META_PHONE_NUMBER_ID ?? '';
+        const num = await fetch(
+          `https://graph.facebook.com/${env.whatsappGraphVersion}/${phoneId}?fields=status,code_verification_status,is_on_biz_app,quality_rating,display_phone_number,verified_name,platform_type`,
+          { headers },
+        );
+        diag.numero = { status: num.status, corpo: (await num.text()).slice(0, 500) };
+      } catch (err) {
+        diag.numero = { erro: String(err) };
+      }
+      try {
+        const waba = await fetch(`${base}?fields=id,name,account_review_status,business_verification_status,ownership_type`, { headers });
+        diag.waba = { status: waba.status, corpo: (await waba.text()).slice(0, 500) };
+      } catch (err) {
+        diag.waba = { erro: String(err) };
       }
       try {
         const tpl = await fetch(`${base}/message_templates?fields=name,status&limit=50`, { headers });

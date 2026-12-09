@@ -45,14 +45,17 @@ export async function configurarWabaLia(): Promise<void> {
   if (!wabaId || wabaLiaConfigurada) return;
   const { env } = await import('../config/env');
   if (!env.whatsappMetaAccessToken) return;
-  wabaLiaConfigurada = true;
   const base = `https://graph.facebook.com/${env.whatsappGraphVersion}/${wabaId}`;
   const headers = { Authorization: `Bearer ${env.whatsappMetaAccessToken}`, 'Content-Type': 'application/json' };
   try {
     const sub = await fetch(`${base}/subscribed_apps`, { method: 'POST', headers });
-    console.log('[lia] subscribed_apps:', sub.status, (await sub.text()).slice(0, 200));
+    const corpoSub = await sub.text();
+    console.log('[lia] subscribed_apps:', sub.status, corpoSub.slice(0, 200));
+    if (!sub.ok) return; // tenta de novo no próximo ciclo (ex.: acesso do token liberado depois)
+    wabaLiaConfigurada = true;
   } catch (err) {
     console.error('[lia] falha ao assinar app na WABA', err);
+    return;
   }
   const templates = [
     {
