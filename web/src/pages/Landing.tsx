@@ -66,7 +66,7 @@ const planos = [
     nome: 'Intermediário',
     preco: '29,90',
     resumo: 'Para reduzir faltas e organizar a rotina.',
-    itens: ['Tudo do plano Básico', 'Lembrete no WhatsApp 1 dia antes', 'Lembrete na manhã do atendimento', 'Financeiro: receita, custos e lucro', 'Custo de produto por serviço', 'Botão para o cliente confirmar presença', 'Cancelamento pelo WhatsApp com horário liberado', 'Sinal via Pix com confirmação automática'],
+    itens: ['Tudo do plano Básico', 'Lembrete no WhatsApp 1 dia antes', 'Lembrete na manhã do atendimento', 'Financeiro: receita, custos e lucro', 'Custo de produto por serviço', 'Botão para o cliente confirmar presença', 'Cancelamento pelo WhatsApp com horário liberado', 'Sinal via Pix com confirmação automática', 'Aniversário, retorno e avaliação no Google automáticos'],
     destaque: true,
   },
   {

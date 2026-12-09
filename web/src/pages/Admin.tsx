@@ -100,7 +100,7 @@ export default function Admin() {
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
-  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number }>({});
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
@@ -129,7 +129,7 @@ export default function Admin() {
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
   const [mostrarNovoAgendamento, setMostrarNovoAgendamento] = useState(false);
-  const [formNovoAgendamento, setFormNovoAgendamento] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO(), horario: '', enviar_confirmacao: true, repeticao: '' });
+  const [formNovoAgendamento, setFormNovoAgendamento] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO(), horario: '', enviar_confirmacao: true, repeticao: '', data_nascimento: '' });
   const [horariosLivres, setHorariosLivres] = useState<{ inicio: string; fim: string }[]>([]);
   const [carregandoHorarios, setCarregandoHorarios] = useState(false);
   const [siteAtivo, setSiteAtivo] = useState(false);
@@ -298,7 +298,7 @@ export default function Admin() {
 
   function abrirNovoAgendamento() {
     const profissionalPadrao = master ? (profissionais.length === 1 ? profissionais[0].id : '') : (sessao?.usuario.profissional_id ?? '');
-    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true, repeticao: '' });
+    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true, repeticao: '', data_nascimento: '' });
     setMostrarNovoAgendamento(true);
   }
 
@@ -317,6 +317,7 @@ export default function Admin() {
           data_hora_inicio: formNovoAgendamento.horario,
           enviar_confirmacao: formNovoAgendamento.enviar_confirmacao,
           ...(formNovoAgendamento.repeticao ? { repeticao: formNovoAgendamento.repeticao } : {}),
+          ...(formNovoAgendamento.data_nascimento ? { data_nascimento: formNovoAgendamento.data_nascimento } : {}),
         }),
       }, token);
       setDataAgenda(formNovoAgendamento.data);
@@ -742,6 +743,8 @@ export default function Admin() {
                 <input value={formNovoAgendamento.nome} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, nome: e.target.value })} placeholder="Nome" />
                 <label>WhatsApp do cliente</label>
                 <input value={formNovoAgendamento.telefone} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, telefone: mascaraTelefone(e.target.value) })} placeholder="(51) 99999-9999" inputMode="tel" />
+                <label>Aniversário do cliente (opcional)</label>
+                <input type="date" value={formNovoAgendamento.data_nascimento ?? ''} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, data_nascimento: e.target.value })} />
                 {master && profissionais.length > 1 && (
                   <>
                     <label>Profissional</label>
@@ -1349,6 +1352,38 @@ export default function Admin() {
             </label>
           </div>
 
+          <h3>Mensagens que trazem a cliente de volta</h3>
+          <p className="muted">Mensagens automáticas de relacionamento (planos Intermediário e Completo). Cada uma custa R$ 0,04 quando entregue fora da janela de 24h, igual aos lembretes.</p>
+          <div className="linha">
+            <span>Aniversário da cliente (às 9h do dia)</span>
+            <label>
+              <input type="checkbox" style={{ width: 'auto' }} disabled={!master || !whatsappInfo?.lembretes_permitidos} checked={Boolean(perfil.aniversario_ativo)}
+                onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ aniversario_ativo: e.target.checked }) }, token); setPerfil({ ...perfil, aniversario_ativo: e.target.checked }); }, e.target.checked ? 'Mensagem de aniversário ativada. Cadastre o aniversário das clientes no Novo agendamento.' : 'Mensagem de aniversário desativada.')} /> Ativado
+            </label>
+          </div>
+          <div className="linha">
+            <span>Cliente que sumiu (sem atender há {perfil.retorno_dias ?? 45} dias)</span>
+            <label>
+              <input type="checkbox" style={{ width: 'auto' }} disabled={!master || !whatsappInfo?.lembretes_permitidos} checked={Boolean(perfil.retorno_ativo)}
+                onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ retorno_ativo: e.target.checked }) }, token); setPerfil({ ...perfil, retorno_ativo: e.target.checked }); }, e.target.checked ? 'Mensagem de retorno ativada.' : 'Mensagem de retorno desativada.')} /> Ativado
+            </label>
+          </div>
+          {perfil.retorno_ativo && (
+            <div className="linha">
+              <span>Chamar de volta após (dias sem atendimento)</span>
+              <input type="number" min={7} max={365} style={{ width: 90 }} value={perfil.retorno_dias ?? 45}
+                onChange={(e) => setPerfil({ ...perfil, retorno_dias: Number(e.target.value) })}
+                onBlur={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ retorno_dias: Number(e.target.value) }) }, token); }, 'Prazo de retorno salvo.')} />
+            </div>
+          )}
+          <div className="linha">
+            <span>Pedir avaliação no Google após o atendimento</span>
+            <label>
+              <input type="checkbox" style={{ width: 'auto' }} disabled={!master || !whatsappInfo?.lembretes_permitidos} checked={Boolean(perfil.avaliacao_ativo)}
+                onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ avaliacao_ativo: e.target.checked }) }, token); setPerfil({ ...perfil, avaliacao_ativo: e.target.checked }); }, e.target.checked ? 'Pedido de avaliação ativado. Confira o link do Google no Perfil.' : 'Pedido de avaliação desativado.')} /> Ativado
+            </label>
+          </div>
+
           <h3>Contador do mês{uso ? ` (${uso.mes})` : ''}</h3>
           {uso ? (
             <>
@@ -1484,7 +1519,7 @@ export default function Admin() {
         <div className="card">
           {master && (<>
           <h2>Perfil da empresa</h2>
-          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null, sinal_ativo: Boolean(perfil.sinal_ativo), sinal_tipo: perfil.sinal_tipo === 'percentual' ? 'percentual' : 'fixo', sinal_valor: Number(perfil.sinal_valor ?? 15), sinal_prazo_min: Number(perfil.sinal_prazo_min ?? 15), sinal_devolucao_horas: Number(perfil.sinal_devolucao_horas ?? 24) }) }, token); }, 'Perfil salvo.'); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null, sinal_ativo: Boolean(perfil.sinal_ativo), sinal_tipo: perfil.sinal_tipo === 'percentual' ? 'percentual' : 'fixo', sinal_valor: Number(perfil.sinal_valor ?? 15), sinal_prazo_min: Number(perfil.sinal_prazo_min ?? 15), sinal_devolucao_horas: Number(perfil.sinal_devolucao_horas ?? 24), google_avaliacao_url: perfil.google_avaliacao_url || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <div className="grade-campos grade-2">
@@ -1525,6 +1560,10 @@ export default function Admin() {
                 </div>
               </div>
             )}
+            <h3 style={{ marginTop: 24 }}>Avaliação no Google</h3>
+            <p className="muted">Cole o link de avaliação do seu negócio no Google (o que abre direto nas estrelinhas). Com a mensagem automática ligada na aba WhatsApp, a cliente recebe o pedido de avaliação depois do atendimento.</p>
+            <label>Link de avaliação do Google</label>
+            <input value={perfil.google_avaliacao_url ?? ''} onChange={(e) => setPerfil({ ...perfil, google_avaliacao_url: e.target.value })} placeholder="https://g.page/r/.../review" />
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem rotulo="QR Code Pix geral da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="Só é usado se a chave Pix acima estiver vazia. Nesse QR geral, a cliente digita o valor no app do banco." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />

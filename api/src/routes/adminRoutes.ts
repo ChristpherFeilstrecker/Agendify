@@ -764,6 +764,7 @@ router.post(
         servico_id: z.string().uuid(),
         data_hora_inicio: z.string().min(1),
         enviar_confirmacao: z.boolean().optional(),
+        data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         repeticao: z.enum(['semanal', 'quinzenal', 'mensal']).optional(),
       })
       .parse(req.body);
@@ -796,6 +797,10 @@ router.post(
         .single();
       if (erroCliente) throw erroCliente;
       cliente = novo;
+    }
+    // Aniversário informado no agendamento manual: guarda no cadastro.
+    if (body.data_nascimento && cliente) {
+      await supabase.from('clientes').update({ data_nascimento: body.data_nascimento }).eq('id', cliente.id).eq('empresa_id', empresa.id);
     }
     const duracao = vinculo.duracao_minutos ?? servico.duracao_minutos;
     // Retorno: gera as datas do ano inteiro (52 semanas, 26 quinzenas ou 12 meses).
@@ -1236,12 +1241,19 @@ router.put(
         sinal_valor: z.number().min(0).max(100000).optional(),
         sinal_prazo_min: z.number().int().min(5).max(60).optional(),
         sinal_devolucao_horas: z.number().int().min(0).max(168).optional(),
+        aniversario_ativo: z.boolean().optional(),
+        retorno_ativo: z.boolean().optional(),
+        retorno_dias: z.number().int().min(7).max(365).optional(),
+        avaliacao_ativo: z.boolean().optional(),
+        avaliacao_horas_apos: z.number().int().min(1).max(72).optional(),
+        google_avaliacao_url: z.string().trim().max(500).nullable().optional(),
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     if (
       !planoDe(empresa.plano).lembretesWhatsapp &&
-      (body.lembrete_1_dia_ativo === true || body.lembrete_manha_ativo === true)
+      (body.lembrete_1_dia_ativo === true || body.lembrete_manha_ativo === true ||
+        body.aniversario_ativo === true || body.retorno_ativo === true || body.avaliacao_ativo === true)
     ) {
       throw forbidden('Lembretes de WhatsApp não estão incluídos no plano Básico. Faça upgrade para o Intermediário ou Completo.');
     }
