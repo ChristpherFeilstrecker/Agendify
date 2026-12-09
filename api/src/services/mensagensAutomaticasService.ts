@@ -188,7 +188,9 @@ export async function processarMensagensAutomaticas(): Promise<void> {
     .from('empresas')
     .select('*')
     .or('aniversario_ativo.eq.true,retorno_ativo.eq.true,avaliacao_ativo.eq.true');
-  for (const e of (empresas ?? []) as EmpresaAuto[]) {
+  // Empresas de teste (demo) não enviam mensagens automáticas.
+  const empresasReais = (empresas ?? []).filter((e) => !(e as { demo?: boolean }).demo);
+  for (const e of empresasReais as EmpresaAuto[]) {
     try {
       if (!planoDe(e.plano).lembretesWhatsapp) continue;
       if (e.aniversario_ativo && hora === 9) await processarAniversarios(e);

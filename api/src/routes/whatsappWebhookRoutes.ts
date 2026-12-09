@@ -208,6 +208,9 @@ router.post('/webhook', async (req, res) => {
             console.log('[whatsapp webhook] clique em botão:', resultado.resultado);
             continue;
           }
+          // Empresa de teste (demo) não conversa: sem link, sem IA.
+          // Só a janela (já registrada) e os cliques de confirmação.
+          if ((empresa as { demo?: boolean }).demo) continue;
           // Atendente IA (adicional): conversa com a cliente usando
           // os dados do salão; se responder, não manda o link padrão.
           if (message.type === 'text') {

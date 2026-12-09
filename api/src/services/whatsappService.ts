@@ -374,7 +374,9 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
             agendado_para: agora.toISOString(),
           },
         ];
-    if (planoDe(empresa.plano).lembretesWhatsapp) {
+    // Empresas de teste (demo) só enviam a confirmação: sem lembretes.
+    const ehDemo = Boolean((empresa as { demo?: boolean }).demo);
+    if (!ehDemo && planoDe(empresa.plano).lembretesWhatsapp) {
       const umDiaAntes = new Date(inicio.getTime() - 24 * 60 * 60_000);
       if (empresa.lembrete_1_dia_ativo && umDiaAntes > agora) {
         linhas.push({
@@ -1022,6 +1024,7 @@ export interface EmpresaDoNumero {
   slug: string;
   nome_exibicao: string;
   whatsapp_modo: string;
+  demo?: boolean;
 }
 
 export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<EmpresaDoNumero[]> {
@@ -1035,7 +1038,7 @@ export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<Emp
   if (ids.length === 0) return [];
   const { data: empresas, error: eError } = await db()
     .from('empresas')
-    .select('id, slug, nome_exibicao, whatsapp_modo')
+    .select('id, slug, nome_exibicao, whatsapp_modo, demo')
     .in('id', ids)
     .order('criado_em', { ascending: true });
   if (eError) throw eError;
@@ -1061,7 +1064,20 @@ export async function processarMensagemPerguntar(
 ): Promise<boolean> {
   const empresas = await buscarEmpresasDoNumero(phoneNumberId);
   if (empresas.length === 0) return false;
-  const conexao = await buscarConexao(empresas[0].id);
+  // Empresas de teste (demo) não conversam: só registram a janela e
+  // processam cliques de confirmação. Quem conversa é empresa real.
+  const empresasReais = empresas.filter((e) => !e.demo);
+  if (empresasReais.length === 0) {
+    for (const e of empresas) await registrarMensagemCliente(e.id, telefone);
+    if (payloadBotao && !payloadBotao.startsWith('demo_')) {
+      const agendamentoId = payloadBotao.split(':')[1] ?? '';
+      const { data: ag } = await db().from('agendamentos').select('empresa_id').eq('id', agendamentoId).maybeSingle();
+      const dona = empresas.find((e) => e.id === ag?.empresa_id) ?? empresas[0];
+      await processarCliqueBotao({ id: dona.id, nome_exibicao: dona.nome_exibicao }, telefone, payloadBotao);
+    }
+    return true;
+  }
+  const conexao = await buscarConexao(empresasReais[0].id);
   if (!conexao) return false;
 
   const agora = new Date();
@@ -1090,7 +1106,7 @@ export async function processarMensagemPerguntar(
     .select('*')
     .single();
   const conv = conversaAtual ?? conversa;
-  const escolhida = empresas.find((e) => e.id === conv?.empresa_escolhida_id) ?? null;
+  const escolhida = empresasReais.find((e) => e.id === conv?.empresa_escolhida_id) ?? null;
   if (escolhida) await registrarMensagemCliente(escolhida.id, telefone);
 
   const salvar = async (empresaEscolhidaId: string | null, estado: string) => {
@@ -1113,7 +1129,7 @@ export async function processarMensagemPerguntar(
       conexao,
       telefone,
       'Oi! Aqui é o WhatsApp de demonstração da PlinWeb. Com qual empresa você quer falar?',
-      empresas.slice(0, 3).map((e) => ({ id: `demo_empresa:${e.id}`, titulo: tituloBotaoEmpresa(e.nome_exibicao) })),
+      empresasReais.slice(0, 3).map((e) => ({ id: `demo_empresa:${e.id}`, titulo: tituloBotaoEmpresa(e.nome_exibicao) })),
     );
   };
 
@@ -1123,7 +1139,7 @@ export async function processarMensagemPerguntar(
       { id: 'demo_agendar:sim', titulo: 'Quero agendar' },
       { id: 'demo_agendar:nao', titulo: 'Agora não' },
     ];
-    if (empresas.length > 1) botoes.push({ id: 'demo_trocar', titulo: 'Outra empresa' });
+    if (empresasReais.length > 1) botoes.push({ id: 'demo_trocar', titulo: 'Outra empresa' });
     await enviarInterativoMetaCloud(conexao, telefone, `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`, botoes);
   };
 
@@ -1139,7 +1155,7 @@ export async function processarMensagemPerguntar(
 
   if (payloadBotao) {
     if (payloadBotao.startsWith('demo_empresa:')) {
-      const empresa = empresas.find((e) => e.id === payloadBotao.slice('demo_empresa:'.length));
+      const empresa = empresasReais.find((e) => e.id === payloadBotao.slice('demo_empresa:'.length));
       if (empresa) await perguntarAgendar(empresa);
       return true;
     }
@@ -1149,7 +1165,7 @@ export async function processarMensagemPerguntar(
     }
     if (payloadBotao === 'demo_agendar:sim') {
       if (escolhida) await enviarLink(escolhida);
-      else if (empresas.length === 1) await enviarLink(empresas[0]);
+      else if (empresasReais.length === 1) await enviarLink(empresasReais[0]);
       else await perguntarEmpresa();
       return true;
     }
@@ -1161,7 +1177,7 @@ export async function processarMensagemPerguntar(
     // Botão de confirmação de agendamento: resolve a empresa dona dele.
     const agendamentoId = payloadBotao.split(':')[1] ?? '';
     const { data: ag } = await db().from('agendamentos').select('empresa_id').eq('id', agendamentoId).maybeSingle();
-    const dona = empresas.find((e) => e.id === ag?.empresa_id) ?? escolhida ?? empresas[0];
+    const dona = empresasReais.find((e) => e.id === ag?.empresa_id) ?? escolhida ?? empresasReais[0];
     await registrarMensagemCliente(dona.id, telefone);
     await processarCliqueBotao({ id: dona.id, nome_exibicao: dona.nome_exibicao }, telefone, payloadBotao);
     return true;
@@ -1169,7 +1185,7 @@ export async function processarMensagemPerguntar(
 
   const textoNorm = texto.trim().toLowerCase();
   if (!escolhida) {
-    if (empresas.length === 1) await perguntarAgendar(empresas[0]);
+    if (empresasReais.length === 1) await perguntarAgendar(empresasReais[0]);
     else await perguntarEmpresa();
     return true;
   }

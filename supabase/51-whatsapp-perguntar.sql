@@ -22,8 +22,9 @@ create table if not exists public.whatsapp_conversas_compartilhadas (
   unique (phone_number_id, telefone_cliente)
 );
 
--- Demos passam a perguntar antes de enviar o link.
-update public.empresas set whatsapp_modo = 'perguntar' where demo = true;
+-- Empresas de teste (demo) não conversam nem mandam lembrete: o código
+-- suprime link/lembretes/automáticas para demo=true; só a confirmação sai.
+-- (whatsapp_modo 'perguntar' fica para empresas reais que ligarem no admin.)
 
 -- Academia Teste usa o número da plataforma (mesmo do Salão Teste) para
 -- confirmações e conversas. O número exibido vira o da plataforma.
