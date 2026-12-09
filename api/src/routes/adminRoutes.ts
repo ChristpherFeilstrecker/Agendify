@@ -3027,6 +3027,7 @@ router.post(
         dominio_vencimento: body.tipo === 'plinweb' ? null : undefined,
         dominio_lembrete_14: false,
         dominio_lembrete_7: false,
+        dominio_contratado_em: new Date().toISOString(),
       })
       .eq('id', empresa.id);
     if (error) throw badRequest('Não consegui salvar o domínio agora. Tente de novo em instantes.');

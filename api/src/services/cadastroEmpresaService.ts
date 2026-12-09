@@ -56,7 +56,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     cor_secundaria: '#EC4899',
     ...(dados.site_adicional ? { site_adicional_ativo: true, site_ativado_em: new Date().toISOString() } : {}),
     ...(dados.atendente_ia ? { atendente_ia_ativo: true } : {}),
-    ...(dados.dominio && dados.dominio_tipo ? { dominio: dados.dominio, dominio_tipo: dados.dominio_tipo, dominio_pendente: dados.dominio_tipo === 'plinweb' } : {}),
+    ...(dados.dominio && dados.dominio_tipo ? { dominio: dados.dominio, dominio_tipo: dados.dominio_tipo, dominio_pendente: dados.dominio_tipo === 'plinweb', dominio_contratado_em: new Date().toISOString() } : {}),
   };
   let { data: empresa, error } = await db()
     .from('empresas')

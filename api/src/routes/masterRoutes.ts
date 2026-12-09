@@ -455,6 +455,100 @@ router.get(
   }),
 );
 
+router.get(
+  '/dominios',
+  asyncHandler(async (_req, res) => {
+    const { data, error } = await db()
+      .from('empresas')
+      .select('id, slug, nome_exibicao, whatsapp_telefone, dominio, dominio_tipo, dominio_vencimento, dominio_pendente, dominio_contratado_em, criado_em')
+      .not('dominio', 'is', null)
+      .order('dominio_vencimento', { ascending: true, nullsFirst: true });
+    if (error) throw error;
+    const hoje = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+    const lista = (data ?? []).map((e) => {
+      const vencimento = e.dominio_vencimento as string | null;
+      const diasRestantes = vencimento ? Math.round((Date.parse(`${vencimento}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000) : null;
+      return {
+        empresa_id: e.id,
+        slug: e.slug,
+        empresa: e.nome_exibicao,
+        whatsapp: e.whatsapp_telefone,
+        dominio: e.dominio,
+        tipo: e.dominio_tipo,
+        contratado_em: e.dominio_contratado_em ?? e.criado_em,
+        vencimento,
+        dias_restantes: diasRestantes,
+        pago: e.dominio_tipo !== 'plinweb' ? null : !e.dominio_pendente && Boolean(vencimento),
+        pendente: Boolean(e.dominio_pendente),
+      };
+    });
+    res.json({ dominios: lista });
+  }),
+);
+
+router.post(
+  '/dominios/:empresaId/pix',
+  asyncHandler(async (req, res) => {
+    const { data: empresa } = await db().from('empresas').select('id, slug, nome_exibicao, dominio, dominio_tipo').eq('id', String(req.params.empresaId)).maybeSingle();
+    if (!empresa || empresa.dominio_tipo !== 'plinweb') throw notFound('Domínio não encontrado');
+    const { buscarConfigPlataforma } = await import('../services/pagamentoService');
+    const { gerarPixComValor } = await import('../services/pixService');
+    const { DOMINIO_PRECO_ANUAL } = await import('../config/planos');
+    const config = await buscarConfigPlataforma();
+    if (!config.pix_chave) throw badRequest('Cadastre a chave Pix da plataforma na Configuração.');
+    const pix = await gerarPixComValor({
+      chave: config.pix_chave,
+      nomeRecebedor: config.pix_nome_recebedor || config.nome_recebedor || 'AGENDIFY',
+      cidade: config.pix_cidade || 'BRASIL',
+      valor: DOMINIO_PRECO_ANUAL,
+      txid: `DOM${String(empresa.id).replace(/-/g, '').slice(0, 12)}`,
+    });
+    res.json({ valor: DOMINIO_PRECO_ANUAL, copia_cola: pix.copia_cola, qr_code_url: pix.qr_code_url, dominio: empresa.dominio, empresa: empresa.nome_exibicao });
+  }),
+);
+
+router.post(
+  '/dominios/:empresaId/enviar-whatsapp',
+  asyncHandler(async (req, res) => {
+    const { data: empresa } = await db().from('empresas').select('*').eq('id', String(req.params.empresaId)).maybeSingle();
+    if (!empresa || empresa.dominio_tipo !== 'plinweb') throw notFound('Domínio não encontrado');
+    const { enviarWhatsappDominio } = await import('../services/dominioService');
+    const { buscarConfigPlataforma } = await import('../services/pagamentoService');
+    const { gerarPixComValor } = await import('../services/pixService');
+    const { DOMINIO_PRECO_ANUAL } = await import('../config/planos');
+    const config = await buscarConfigPlataforma();
+    let copiaCola = '';
+    if (config.pix_chave) {
+      const pix = await gerarPixComValor({
+        chave: config.pix_chave,
+        nomeRecebedor: config.pix_nome_recebedor || config.nome_recebedor || 'AGENDIFY',
+        cidade: config.pix_cidade || 'BRASIL',
+        valor: DOMINIO_PRECO_ANUAL,
+        txid: `DOM${String(empresa.id).replace(/-/g, '').slice(0, 12)}`,
+      });
+      copiaCola = pix.copia_cola;
+    }
+    const venc = empresa.dominio_vencimento ? String(empresa.dominio_vencimento).split('-').reverse().join('/') : null;
+    const texto = empresa.dominio_pendente
+      ? `Olá! Seu domínio *${empresa.dominio}* está reservado 🎉\n\nPara registrar por 1 ano (R$ 40,00), pague pelo Pix abaixo ou na aba Pagamento do seu painel: https://pw.tec.br/admin/${empresa.slug}${copiaCola ? `\n\nPix copia e cola:\n${copiaCola}` : ''}\n\nAssim que o pagamento for confirmado, registramos o domínio no seu nome. 💛`
+      : `Olá! Seu domínio *${empresa.dominio}* vence em ${venc} ⏰\n\nPara renovar por mais 1 ano (R$ 40,00) e não perder o endereço do seu site, pague pelo Pix abaixo ou na aba Pagamento do seu painel: https://pw.tec.br/admin/${empresa.slug}${copiaCola ? `\n\nPix copia e cola:\n${copiaCola}` : ''}\n\nAssim que o pagamento for confirmado, renovamos para você. 💛`;
+    const enviado = await enviarWhatsappDominio(empresa as never, texto);
+    if (!enviado) throw badRequest('Não consegui enviar o WhatsApp agora (número da plataforma não configurado ou empresa sem WhatsApp válido). Use o QR Code para cobrar manualmente.');
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/dominios/:empresaId/renovar',
+  asyncHandler(async (req, res) => {
+    const { data: empresa } = await db().from('empresas').select('id, dominio, dominio_tipo').eq('id', String(req.params.empresaId)).maybeSingle();
+    if (!empresa || empresa.dominio_tipo !== 'plinweb') throw notFound('Domínio não encontrado');
+    const { registrarPagamentoDominio } = await import('../services/dominioService');
+    await registrarPagamentoDominio(empresa.id);
+    res.json({ ok: true });
+  }),
+);
+
 router.post(
   '/pagamentos/:id/confirmar',
   asyncHandler(async (req, res) => {

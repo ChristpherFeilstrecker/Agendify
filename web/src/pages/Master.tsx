@@ -123,7 +123,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'suporte' | 'contatos' | 'representantes' | 'config';
+type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'contatos' | 'representantes' | 'config';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -139,6 +139,8 @@ export default function Master() {
   const [repDetalhe, setRepDetalhe] = useState<null | { representante: { id: string; nome: string; codigo: string }; empresas: Array<{ id: string; nome_exibicao: string; situacao: string; base_mensal: number; comissao_mensal_prevista: number }>; financeiro: { total_a_receber: number; total_recebido: number; comissoes: Array<{ id: string; empresa_nome: string; competencia: string; tipo: string; valor: number; status: string }> } }>(null);
   const [tutoriais, setTutoriais] = useState<{ chave: string; titulo: string; descricao: string; video_url: string | null; atualizado_em: string }[]>([]);
   const [tutoriaisErro, setTutoriaisErro] = useState('');
+  const [dominios, setDominios] = useState<Array<{ empresa_id: string; slug: string; empresa: string; whatsapp: string | null; dominio: string; tipo: string | null; contratado_em: string; vencimento: string | null; dias_restantes: number | null; pago: boolean | null; pendente: boolean }>>([]);
+  const [pixDominio, setPixDominio] = useState<{ dominio: string; empresa: string; valor: number; copia_cola: string; qr_code_url: string } | null>(null);
   const [videosTopicos, setVideosTopicos] = useState<Array<{ chave: string; topico: string; video_url: string }>>([]);
   type ContatoLia = { id: string; nome: string; telefone: string; tipo: string; roteiro: string; cidade?: string | null; endereco?: string | null; situacao: string; observacoes?: string | null };
   const [contatosLia, setContatosLia] = useState<ContatoLia[]>([]);
@@ -544,6 +546,7 @@ export default function Master() {
 
   useEffect(() => {
     if (aba === 'tutoriais') void carregarTutoriais();
+    if (aba === 'dominios' && sessao) void api<{ dominios: typeof dominios }>('/api/master/dominios', {}, sessao.token).then((r) => setDominios(r.dominios)).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     if (aba === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
     if (aba === 'representantes' && sessao) void api<typeof representantes>('/api/master/representantes', {}, sessao.token).then(setRepresentantes).catch(() => undefined);
@@ -583,6 +586,7 @@ export default function Master() {
   const NAV = [
     { id: 'empresas' as Aba, rotulo: 'Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2" /></svg>) },
     { id: 'pagamentos' as Aba, rotulo: 'Pagamentos', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>) },
+    { id: 'dominios' as Aba, rotulo: 'Domínios', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 0 20 15.3 15.3 0 0 1 0-20z" /></svg>) },
     { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
     { id: 'representantes' as Aba, rotulo: 'Representantes', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>) },
     { id: 'contatos' as Aba, rotulo: 'Contatos da Lia', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>) },
@@ -1065,6 +1069,44 @@ export default function Master() {
         </>
       )}
 
+      {aba === 'dominios' && (
+        <div className="card">
+          <h2>Controle de domínios</h2>
+          <p className="muted">Domínios contratados pelas empresas. O registro/renovação no registro.br é feito por você após o pagamento confirmado (pela mensalidade ou pelo QR Code manual abaixo).</p>
+          {dominios.length === 0 && <p className="muted">Nenhum domínio contratado ainda.</p>}
+          {dominios.map((d) => (
+            <div className="card" key={d.empresa_id} style={{ marginTop: 12 }}>
+              <strong>{d.dominio}</strong> — {d.empresa} (/{d.slug})
+              <div className="muted">
+                {d.tipo === 'plinweb' ? 'Registrado pela PlinWeb (R$ 40,00/ano)' : 'Domínio próprio da cliente (só configurar)'} · contratado em {new Date(d.contratado_em).toLocaleDateString('pt-BR')}
+                {d.tipo === 'plinweb' && (d.pendente ? ' · aguardando pagamento para registrar' : ` · pago · vence em ${d.vencimento ? new Date(`${d.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : ''} (${d.dias_restantes !== null ? `${d.dias_restantes} dias restantes` : ''})`)}
+              </div>
+              {d.tipo === 'plinweb' && (
+                <div className="acoes" style={{ marginTop: 8 }}>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { setPixDominio(await api(`/api/master/dominios/${d.empresa_id}/pix`, { method: 'POST' }, sessao!.token)); }, 'QR Code gerado.')}>QR Code</button>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/master/dominios/${d.empresa_id}/enviar-whatsapp`, { method: 'POST' }, sessao!.token); }, `Cobrança do domínio enviada no WhatsApp de ${d.empresa}.`)}>Enviar no WhatsApp</button>
+                  <button className="btn" onClick={() => acao(async () => { await api(`/api/master/dominios/${d.empresa_id}/renovar`, { method: 'POST' }, sessao!.token); const r = await api<{ dominios: typeof dominios }>('/api/master/dominios', {}, sessao!.token); setDominios(r.dominios); }, `Domínio ${d.dominio} marcado como pago e renovado por 1 ano.`)}>Marcar pago / renovar</button>
+                </div>
+              )}
+            </div>
+          ))}
+          {pixDominio && (
+            <div className="modal-fundo" onClick={() => setPixDominio(null)}>
+              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+                <h3>Domínio {pixDominio.dominio}</h3>
+                <p>{pixDominio.empresa} · <strong>{formatarPreco(pixDominio.valor)}</strong> (1 ano)</p>
+                {pixDominio.qr_code_url && <img className="qr" src={pixDominio.qr_code_url} alt="QR Code Pix" />}
+                <p className="muted">Pix copia e cola:</p>
+                <p style={{ wordBreak: 'break-all', fontSize: 13 }}>{pixDominio.copia_cola}</p>
+                <div className="acoes">
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await navigator.clipboard.writeText(pixDominio.copia_cola); }, 'Pix copia e cola copiado.')}>Copiar Pix</button>
+                  <button className="btn btn-secundario" onClick={() => setPixDominio(null)}>Fechar</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       {aba === 'tutoriais' && (
         <section>
           <div className="card">
