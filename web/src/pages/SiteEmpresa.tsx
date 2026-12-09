@@ -53,7 +53,6 @@ function formatarTelefone(digitos: string): string {
   return digitos;
 }
 
-const FACHADA_PADRAO = 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680720297-01a9fe1d.jpg';
 
 const SOBRE_PADRAO: Record<string, { titulo: string; texto: string }> = {
   a: {
@@ -241,7 +240,9 @@ export default function SiteEmpresa() {
         <section>
           <h2>{conteudo?.sobre_titulo || SOBRE_PADRAO[tema].titulo}</h2>
           <div className="site-sobre-nos">
-            <img src={conteudo?.foto_fachada_url || FACHADA_PADRAO} alt={`Fachada de ${empresa.nome_exibicao}`} loading="lazy" />
+            {(conteudo?.foto_fachada_url || (academia && conteudo?.foto_capa_url)) && (
+              <img src={conteudo?.foto_fachada_url || conteudo?.foto_capa_url || ''} alt={`Fachada de ${empresa.nome_exibicao}`} loading="lazy" />
+            )}
             <p style={{ whiteSpace: 'pre-line' }}>{conteudo?.sobre || SOBRE_PADRAO[tema].texto}</p>
           </div>
         </section>
