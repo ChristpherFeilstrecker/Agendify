@@ -7,6 +7,7 @@ import {
   processarMensagemVendas,
   type ConversaVendas,
 } from './salesBot';
+import { buscarLead } from '../config/leadsRolante';
 
 /**
  * Integração do bot de vendas (Lia) com o WhatsApp oficial.
@@ -38,7 +39,8 @@ async function carregarConversa(telefone: string): Promise<{ conversa: ConversaV
   if (data?.conversa) {
     return { conversa: data.conversa as ConversaVendas, ultimaMensagemEm: data.ultima_mensagem_em as string };
   }
-  return { conversa: criarConversa(), ultimaMensagemEm: null };
+  // Lead da lista de prospecção: a Lia já sabe o negócio e o segmento.
+  return { conversa: criarConversa(buscarLead(telefone)), ultimaMensagemEm: null };
 }
 
 async function salvarConversa(

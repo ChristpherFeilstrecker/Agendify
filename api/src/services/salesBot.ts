@@ -42,8 +42,10 @@ export type AcaoBot =
 
 export interface ConversaVendas {
   estado: EstadoBot;
-  /** Etapa da qualificação: segmento → agenda_hoje → profissionais → dor. */
+  /** Etapa da qualificação: agenda_hoje → profissionais → dor (segmento só se desconhecido). */
   etapaQualificacao: 'segmento' | 'agenda_hoje' | 'profissionais' | 'dor' | 'concluida';
+  /** Nome do negócio quando o lead já é conhecido (lista de prospecção). */
+  empresaLead: string | null;
   segmento: string | null;
   comoAgendaHoje: 'caderno' | 'whatsapp' | 'sistema' | 'outro' | null;
   sistemaAtual: string | null;
@@ -63,11 +65,13 @@ export interface RespostaBot {
   conversa: ConversaVendas;
 }
 
-export function criarConversa(): ConversaVendas {
+export function criarConversa(lead?: { empresa: string; segmento: string } | null): ConversaVendas {
   return {
     estado: 'inicio',
-    etapaQualificacao: 'segmento',
-    segmento: null,
+    // Lead conhecido: já sabemos o negócio — nunca perguntar o segmento.
+    etapaQualificacao: lead ? 'agenda_hoje' : 'segmento',
+    empresaLead: lead?.empresa ?? null,
+    segmento: lead?.segmento ?? null,
     comoAgendaHoje: null,
     sistemaAtual: null,
     profissionais: null,
@@ -129,10 +133,16 @@ const LINKS = {
   tutoriais: 'pw.tec.br/tutoriais',
 };
 
-function textoAbertura(): string[] {
+function textoAbertura(c: ConversaVendas): string[] {
+  if (c.empresaLead) {
+    return [
+      `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 Que bom que topaste ver como funciona! Como eu já conheço o trabalho de vocês aí no ${c.empresaLead}, vou direto ao ponto.`,
+      'Hoje, como vocês marcam os horários? Caderno, WhatsApp na mão, ou já usam algum sistema?',
+    ];
+  }
   return [
-    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 O Christopher me passou teu contato porque tu topou ver como funciona. Prometo ser rápida.`,
-    'Pra eu te mostrar o que faz sentido pro teu negócio: o que tu faz hoje? Salão, barbearia, estética...?',
+    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 Que bom que topaste ver como funciona! Prometo ser rápida.`,
+    'Pra eu te mostrar o que faz sentido pro teu negócio: hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?',
   ];
 }
 
@@ -458,12 +468,23 @@ function handoff(c: ConversaVendas, motivo: string): RespostaBot {
 function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: string): RespostaBot {
   switch (c.etapaQualificacao) {
     case 'segmento': {
-      c.segmento = detectarSegmento(texto) ?? textoBruto.trim();
+      // Lead desconhecido: a primeira resposta já é sobre como agenda hoje.
+      c.segmento = detectarSegmento(texto) ?? c.segmento;
+      const { tipo, sistema } = detectarComoAgenda(texto);
+      if (tipo) {
+        c.comoAgendaHoje = tipo;
+        c.sistemaAtual = sistema;
+        c.etapaQualificacao = 'profissionais';
+        return {
+          respostas: ['Entendi! Tu atendes sozinha ou tem mais gente contigo? Quantos profissionais, mais ou menos?'],
+          acoes: [],
+          conversa: c,
+        };
+      }
+      c.segmento = c.segmento ?? textoBruto.trim();
       c.etapaQualificacao = 'agenda_hoje';
       return {
-        respostas: [
-          `Legal! E hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?`,
-        ],
+        respostas: ['Legal! E hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?'],
         acoes: [],
         conversa: c,
       };
@@ -548,7 +569,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   if (c.estado === 'inicio') {
     if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
       c.estado = 'qualificacao';
-      return { respostas: textoAbertura(), acoes: [], conversa: c };
+      return { respostas: textoAbertura(c), acoes: [], conversa: c };
     }
     // Sem SIM claro, o bot não insiste: encerra com educação.
     c.estado = 'encerrado';
