@@ -7,6 +7,7 @@ import publicRoutes from './routes/publicRoutes';
 import adminRoutes from './routes/adminRoutes';
 import masterRoutes from './routes/masterRoutes';
 import whatsappWebhookRoutes from './routes/whatsappWebhookRoutes';
+import wooviWebhookRoutes from './routes/wooviWebhookRoutes';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
@@ -22,6 +23,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/master', masterRoutes);
 app.use('/api/whatsapp', whatsappWebhookRoutes);
+app.use('/api/woovi', wooviWebhookRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', publicRoutes);
 
@@ -49,6 +51,9 @@ if (require.main === module) {
         const resultado = await processarFilaTodasEmpresas();
         const { processarOfertasExpiradas } = await import('./services/listaEsperaService');
         await processarOfertasExpiradas();
+        const sinal = await import('./services/sinalService');
+        await sinal.expirarSinaisVencidos();
+        await sinal.processarSaquesSemanais();
         const { processarFollowUpsVendas } = await import('./services/vendasService');
         await processarFollowUpsVendas();
         // Lembretes de cobrança da plataforma (dia 8 e dia 15):

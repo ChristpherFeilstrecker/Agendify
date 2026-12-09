@@ -21,6 +21,8 @@ export interface Plano {
   lembretesWhatsapp: boolean;
   financeiro: boolean;
   listaEspera: boolean;
+  /** Sinal via Pix com confirmação automática (Woovi). Intermediário+ (decisão 2026-12-08). */
+  sinalPix: boolean;
   maxProfissionais: number | null; // null = sem limite definido
 }
 
@@ -32,6 +34,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     lembretesWhatsapp: false,
     financeiro: false,
     listaEspera: false,
+    sinalPix: false,
     maxProfissionais: 1,
   },
   intermediario: {
@@ -41,6 +44,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     lembretesWhatsapp: true,
     financeiro: true,
     listaEspera: false,
+    sinalPix: true,
     maxProfissionais: 1,
   },
   completo: {
@@ -50,6 +54,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     lembretesWhatsapp: true,
     financeiro: true,
     listaEspera: true,
+    sinalPix: true,
     maxProfissionais: null,
   },
 };

@@ -11,6 +11,7 @@ import { situacaoAssinatura } from '../services/assinaturaService';
 import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
 import { enviarEmail } from '../services/emailService';
 import { planoDe } from '../config/planos';
+import { confirmarSinalPago, iniciarSinal, sinalHabilitado, type EmpresaSinal } from '../services/sinalService';
 
 const router = Router();
 
@@ -316,6 +317,18 @@ router.post(
       .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
       .single();
     if (error) throw error; // 23P01 (trava do banco) vira 409 no errorHandler
+    // Sinal via Pix: segura o horário e só confirma (WhatsApp) após o pagamento.
+    if (sinalHabilitado(empresa as EmpresaSinal)) {
+      try {
+        const sinal = await iniciarSinal(empresa as EmpresaSinal, criado.id, Number(precoCobrado), servico.nome);
+        res.status(201).json({ ...criado, sinal: { status: 'aguardando', ...sinal } });
+        return;
+      } catch (sinalError) {
+        await supabase.from('agendamentos').delete().eq('id', criado.id);
+        console.error('[sinal] falha ao gerar cobrança', sinalError);
+        throw badRequest('Não foi possível gerar o Pix do sinal agora. Tente novamente em instantes.');
+      }
+    }
     // Confirmação/lembretes saem pelo WhatsApp desta empresa (fila).
     await enfileirarMensagensAgendamento(empresa, {
       agendamentoId: criado.id,
@@ -327,6 +340,49 @@ router.post(
       inicioISO: inicio.toISOString(),
     });
     res.status(201).json(criado);
+  }),
+);
+
+router.get(
+  '/:slug/agendamentos/:id/sinal',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const id = String(req.params.id);
+    const { data: ag, error } = await db()
+      .from('agendamentos')
+      .select('id, status, sinal_status, sinal_valor, sinal_expira_em')
+      .eq('id', id)
+      .eq('empresa_id', empresa.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!ag) throw notFound('Agendamento não encontrado');
+    if (ag.sinal_status === 'aguardando') {
+      // Webhook pode atrasar: confere direto na Woovi.
+      await confirmarSinalPago(id).catch(() => false);
+      const { data: atualizado } = await db()
+        .from('agendamentos')
+        .select('status, sinal_status')
+        .eq('id', id)
+        .maybeSingle();
+      if (atualizado) {
+        ag.status = atualizado.status;
+        ag.sinal_status = atualizado.sinal_status;
+      }
+    }
+    const { data: pagamento } = await db()
+      .from('pagamentos_pix')
+      .select('br_code, qr_code_image, valor, expira_em, status')
+      .eq('agendamento_id', id)
+      .maybeSingle();
+    res.json({
+      agendamento_id: id,
+      status: ag.status,
+      sinal_status: ag.sinal_status,
+      sinal_valor: ag.sinal_valor === null ? null : Number(ag.sinal_valor),
+      expira_em: ag.sinal_expira_em,
+      br_code: pagamento?.br_code ?? null,
+      qr_code_image: pagamento?.qr_code_image ?? null,
+    });
   }),
 );
 

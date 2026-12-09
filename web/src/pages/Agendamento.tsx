@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, aplicarCores, lerBrandingCache, chaveCliente, chaveSelecao, formatarDataHora, formatarHora, formatarPreco, type Cliente, type Profissional, type Servico } from '../api';
 
 interface Slot { inicio: string; fim: string }
-interface AgendamentoCriado { id: string; data_hora_inicio: string; data_hora_fim: string; preco_cobrado: number }
+interface SinalInfo { status: string; valor: number; br_code: string; qr_code_image: string | null; expira_em: string; prazo_min: number }
+interface AgendamentoCriado { id: string; data_hora_inicio: string; data_hora_fim: string; preco_cobrado: number; sinal?: SinalInfo }
+interface SinalStatus { status: string; sinal_status: string | null; sinal_valor: number | null; expira_em: string | null; br_code: string | null; qr_code_image: string | null }
 
 function hojeISO(): string {
   const d = new Date();
@@ -24,12 +26,44 @@ export default function Agendamento() {
   const [enviando, setEnviando] = useState(false);
   const [promocao, setPromocao] = useState<{ id: string; titulo: string; preco_promocional: number } | null>(null);
   const [listaEsperaDisponivel, setListaEsperaDisponivel] = useState(false);
+  const [sinalEmpresa, setSinalEmpresa] = useState<{ ativo: boolean; tipo?: string; valor?: number; prazo_min?: number } | null>(null);
+  const [aguardandoSinal, setAguardandoSinal] = useState<{ agendamento: AgendamentoCriado; sinal: SinalInfo } | null>(null);
+  const [sinalExpirado, setSinalExpirado] = useState(false);
+  const [segundosRestantes, setSegundosRestantes] = useState(0);
+  const [copiado, setCopiado] = useState(false);
   const [naListaEspera, setNaListaEspera] = useState(false);
 
   useEffect(() => {
     const cache = lerBrandingCache(slug);
     if (cache) aplicarCores(cache);
+    api<{ sinal?: { ativo: boolean; tipo?: string; valor?: number; prazo_min?: number } }>(`/api/empresas/${slug}`)
+      .then((r) => setSinalEmpresa(r.sinal ?? null))
+      .catch(() => undefined);
   }, [slug]);
+
+  // Tela do sinal: contagem regressiva + conferência do pagamento.
+  useEffect(() => {
+    if (!aguardandoSinal) return;
+    const expira = new Date(aguardandoSinal.sinal.expira_em).getTime();
+    const tick = () => setSegundosRestantes(Math.max(0, Math.floor((expira - Date.now()) / 1000)));
+    tick();
+    const relogio = setInterval(tick, 1000);
+    const conferir = () => {
+      api<SinalStatus>(`/api/${slug}/agendamentos/${aguardandoSinal.agendamento.id}/sinal`)
+        .then((r) => {
+          if (r.sinal_status === 'pago') {
+            setConfirmado(aguardandoSinal.agendamento);
+            setAguardandoSinal(null);
+          } else if (r.sinal_status === 'expirado' || r.status === 'cancelado') {
+            setSinalExpirado(true);
+            setAguardandoSinal(null);
+          }
+        })
+        .catch(() => undefined);
+    };
+    const poll = setInterval(conferir, 3000);
+    return () => { clearInterval(relogio); clearInterval(poll); };
+  }, [aguardandoSinal, slug]);
 
   useEffect(() => {
     const c = localStorage.getItem(chaveCliente(slug));
@@ -89,12 +123,51 @@ export default function Agendamento() {
         method: 'POST',
         body: JSON.stringify({ cliente_id: cliente.id, profissional_id: profissional.id, servico_id: servico.id, data_hora_inicio: horario.inicio, ...(promocao ? { promocao_id: promocao.id } : {}) }),
       });
-      setConfirmado(criado);
+      if (criado.sinal) {
+        setAguardandoSinal({ agendamento: criado, sinal: criado.sinal });
+      } else {
+        setConfirmado(criado);
+      }
     } catch (err) {
       setErro((err as Error).message);
     } finally {
       setEnviando(false);
     }
+  }
+
+  if (sinalExpirado) {
+    return (
+      <div className="container">
+        <div className="card">
+          <h1>Horário liberado</h1>
+          <p className="erro">O prazo para pagar o sinal terminou e o horário foi liberado para outra cliente.</p>
+          <div className="acoes">
+            <button className="btn" onClick={() => { setSinalExpirado(false); setHorario(null); }}>Escolher outro horário</button>
+            <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Voltar</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (aguardandoSinal) {
+    const mm = String(Math.floor(segundosRestantes / 60)).padStart(2, '0');
+    const ss = String(segundosRestantes % 60).padStart(2, '0');
+    return (
+      <div className="container">
+        <div className="card">
+          <h1>Pague o sinal para confirmar</h1>
+          <p className="muted">{servico?.nome} com {profissional?.nome} · {formatarDataHora(aguardandoSinal.agendamento.data_hora_inicio)}</p>
+          <p>Para garantir seu horário, pague o sinal de <strong>{formatarPreco(aguardandoSinal.sinal.valor)}</strong> via Pix. O restante você paga no dia do atendimento.</p>
+          {aguardandoSinal.sinal.qr_code_image && <img className="qr" src={aguardandoSinal.sinal.qr_code_image} alt="QR Code Pix do sinal" style={{ maxWidth: 260, display: 'block', margin: '12px auto' }} />}
+          <div className="acoes">
+            <button className="btn" onClick={() => { void navigator.clipboard.writeText(aguardandoSinal.sinal.br_code); setCopiado(true); }}>{copiado ? 'Pix copia e cola copiado' : 'Copiar Pix copia e cola'}</button>
+          </div>
+          <p className="muted" style={{ textAlign: 'center' }}>Seu horário está reservado por <strong>{mm}:{ss}</strong>. Assim que o Pix cair, seu agendamento confirma sozinho e você recebe a confirmação no WhatsApp.</p>
+          <p className="muted" style={{ textAlign: 'center' }}><span className="spinner" /> Aguardando pagamento…</p>
+        </div>
+      </div>
+    );
   }
 
   if (confirmado) {
@@ -121,6 +194,9 @@ export default function Agendamento() {
           {servico?.nome} com {profissional?.nome} · {promocao && servico ? <><span style={{ textDecoration: 'line-through' }}>{formatarPreco(servico.preco)}</span> {formatarPreco(promocao.preco_promocional)}</> : servico ? formatarPreco(servico.preco) : ''} · {servico?.duracao_minutos} min
         </p>
         {promocao && <p className="ok">Promoção aplicada: {promocao.titulo}</p>}
+        {sinalEmpresa?.ativo && servico && (
+          <p className="muted">Para confirmar, é preciso pagar um sinal via Pix de <strong>{formatarPreco(sinalEmpresa.tipo === 'percentual' ? Math.max(5, ((promocao?.preco_promocional ?? servico.preco) * Number(sinalEmpresa.valor ?? 30)) / 100) : Math.max(5, Number(sinalEmpresa.valor ?? 15)))}</strong> em até {sinalEmpresa.prazo_min ?? 15} minutos. O restante você paga no dia.</p>
+        )}
         <label htmlFor="data">Dia</label>
         <input id="data" type="date" value={data} min={hojeISO()} onChange={(e) => setData(e.target.value)} />
         {erro && <p className="erro">{erro}</p>}

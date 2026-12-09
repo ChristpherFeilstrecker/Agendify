@@ -729,7 +729,7 @@ router.get(
     const profissionalId = filtroProfissional(req as never);
     const inicio = instanteDeDataHora(data, '00:00');
     const fim = adicionarMinutos(inicio, 24 * 60);
-    const colunasBase = 'id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)';
+    const colunasBase = 'id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)';
     const montarQuery = (colunas: string) => {
       let query = db()
         .from('agendamentos')
@@ -897,6 +897,9 @@ router.put(
     if (error) throw error;
     if (!data) throw notFound('Agendamento não encontrado');
     if (body.status === 'cancelado') {
+      // Sinal pago: salão cancelando devolve integral.
+      const { tratarSinalNoCancelamento } = await import('../services/sinalService');
+      await tratarSinalNoCancelamento(String(req.params.id), 'salao');
       // Lembrete de agendamento cancelado não pode sair.
       await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('agendamento_id', String(req.params.id)).eq('status', 'pendente');
       // Lista de espera (Completo): oferece a vaga liberada.
@@ -908,6 +911,39 @@ router.put(
       });
     }
     res.json(data);
+  }),
+);
+
+router.post(
+  '/:slug/agenda/:id/devolver-sinal',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
+    const { devolverSinalManual } = await import('../services/sinalService');
+    await devolverSinalManual(String(req.params.id));
+    res.json({ ok: true });
+  }),
+);
+
+router.get(
+  '/:slug/financeiro/sinais',
+  requireAba('financeiro'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { resumoSinais } = await import('../services/sinalService');
+    res.json(await resumoSinais(empresa as never));
+  }),
+);
+
+router.post(
+  '/:slug/financeiro/sinais/sacar',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { sacarSinais } = await import('../services/sinalService');
+    const valor = await sacarSinais(empresa as never);
+    res.json({ ok: true, valor });
   }),
 );
 
@@ -1195,6 +1231,11 @@ router.put(
         whatsapp_telefone: z.string().nullable().optional(),
         lembrete_1_dia_ativo: z.boolean().optional(),
         lembrete_manha_ativo: z.boolean().optional(),
+        sinal_ativo: z.boolean().optional(),
+        sinal_tipo: z.enum(['fixo', 'percentual']).optional(),
+        sinal_valor: z.number().min(0).max(100000).optional(),
+        sinal_prazo_min: z.number().int().min(5).max(60).optional(),
+        sinal_devolucao_horas: z.number().int().min(0).max(168).optional(),
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
@@ -1204,6 +1245,28 @@ router.put(
     ) {
       throw forbidden('Lembretes de WhatsApp não estão incluídos no plano Básico. Faça upgrade para o Intermediário ou Completo.');
     }
+    if (body.sinal_ativo === true) {
+      if (!planoDe(empresa.plano).sinalPix) {
+        throw forbidden('O sinal via Pix com confirmação automática está nos planos Intermediário e Completo. Faça upgrade para ativar.');
+      }
+      const chavePix = body.pix_chave ?? empresa.pix_chave;
+      if (!chavePix) throw badRequest('Cadastre a chave Pix acima para ativar o sinal: é nela que o sinal é recebido.');
+      const tipo = body.sinal_tipo ?? (empresa as { sinal_tipo?: string }).sinal_tipo ?? 'fixo';
+      const valor = body.sinal_valor ?? Number((empresa as { sinal_valor?: number }).sinal_valor ?? 15);
+      if (tipo === 'fixo' && valor < 5) throw badRequest('O sinal fixo mínimo é R$ 5,00.');
+      if (tipo === 'percentual' && (valor < 5 || valor > 100)) throw badRequest('O sinal em percentual deve ficar entre 5% e 100%.');
+    }
+    if (body.sinal_ativo === true) {
+      if (!planoDe(empresa.plano).sinalPix) {
+        throw forbidden('O sinal via Pix com confirmação automática está nos planos Intermediário e Completo. Faça upgrade para ativar.');
+      }
+      const chavePix = body.pix_chave ?? empresa.pix_chave;
+      if (!chavePix) throw badRequest('Cadastre a chave Pix acima para ativar o sinal: é nela que o sinal é recebido.');
+      const tipo = body.sinal_tipo ?? (empresa as { sinal_tipo?: string }).sinal_tipo ?? 'fixo';
+      const valor = body.sinal_valor ?? Number((empresa as { sinal_valor?: number }).sinal_valor ?? 15);
+      if (tipo === 'fixo' && valor < 5) throw badRequest('O sinal fixo mínimo é R$ 5,00.');
+      if (tipo === 'percentual' && (valor < 5 || valor > 100)) throw badRequest('O sinal em percentual deve ficar entre 5% e 100%.');
+    }
     if (body.whatsapp_telefone) {
       const normalizado = normalizarWhatsapp(body.whatsapp_telefone);
       if (!normalizado) throw badRequest('WhatsApp da empresa inválido: informe DDD + número');
@@ -1211,6 +1274,15 @@ router.put(
     }
     const { data, error } = await db().from('empresas').update(body).eq('id', empresa.id).select('*').single();
     if (error) throw error;
+    if (body.sinal_ativo === true && data.pix_chave && !(data as { woovi_subconta_criada?: boolean }).woovi_subconta_criada) {
+      const { garantirSubcontaWoovi, wooviConfigurada } = await import('../services/wooviService');
+      if (wooviConfigurada()) {
+        await garantirSubcontaWoovi(data.nome_exibicao, String(data.pix_chave)).catch((e) =>
+          console.error('[sinal] falha ao criar subconta Woovi', e),
+        );
+        await db().from('empresas').update({ woovi_subconta_criada: true }).eq('id', empresa.id);
+      }
+    }
     res.json(data);
   }),
 );

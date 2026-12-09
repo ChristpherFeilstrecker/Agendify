@@ -711,6 +711,8 @@ export async function processarCliqueBotao(
       .eq('id', ag.id);
     if (uError) throw uError;
     await cancelarPendentes();
+    const { tratarSinalNoCancelamento } = await import('./sinalService');
+    await tratarSinalNoCancelamento(ag.id, 'telefone_incorreto');
     await notificar(
       'agendamento_telefone_incorreto',
       'Telefone incorreto no agendamento',
@@ -730,6 +732,8 @@ export async function processarCliqueBotao(
     .eq('id', ag.id);
   if (uError) throw uError;
   await cancelarPendentes();
+  const { tratarSinalNoCancelamento } = await import('./sinalService');
+  await tratarSinalNoCancelamento(ag.id, 'cliente');
   await notificar(
     'agendamento_cancelado_cliente',
     'Agendamento cancelado pelo cliente',

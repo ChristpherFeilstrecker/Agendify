@@ -36,12 +36,15 @@ interface AgendaItem {
   presenca_confirmada?: boolean;
   pago?: boolean;
   retorno_id?: string | null;
+  sinal_status?: string | null;
+  sinal_valor?: number | null;
   cancelado_motivo?: string | null;
   clientes?: { nome: string; telefone: string } | null;
   profissionais?: { nome: string } | null;
   servicos?: { nome: string } | null;
 }
 interface Produto { id: string; nome: string; custo: number }
+interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
 interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
@@ -94,9 +97,10 @@ export default function Admin() {
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [horarios, setHorarios] = useState<Horario[]>([]);
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
+  const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
-  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null }>({});
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
@@ -621,6 +625,10 @@ export default function Admin() {
                 {a.presenca_confirmada && a.status === 'agendado' && <> <span className="selo-status selo-ok" title="Confirmou presença" style={{ padding: '1px 8px' }}>✓</span></>}
                 {a.retorno_id && <span className="muted"> · Retorno</span>}
                 {a.pago && <span className="ok"> · ✓ Pago</span>}
+                {a.sinal_status === 'aguardando' && <span className="selo-status" style={{ padding: '1px 8px' }}>Aguardando sinal</span>}
+                {a.sinal_status === 'pago' && <span className="ok"> · Sinal pago ({formatarPreco(Number(a.sinal_valor ?? 0))})</span>}
+                {a.sinal_status === 'retido' && <span className="muted"> · Sinal retido</span>}
+                {a.sinal_status === 'devolvido' && <span className="muted"> · Sinal devolvido</span>}
                 <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
                 {a.status === 'cancelado' && a.cancelado_motivo === 'telefone_incorreto' && (
                   <div className="erro">Cancelado: o número informou que não fez este agendamento (telefone incorreto). Horário liberado.</div>
@@ -635,6 +643,9 @@ export default function Admin() {
                 )}
                 {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status === 'agendado' && (
                   <>
+                    {a.sinal_status === 'pago' && (
+                      <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/devolver-sinal`, { method: 'POST' }, token); }, 'Sinal devolvido para a cliente.')}>Devolver sinal</button>
+                    )}
                     <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); }, 'Agendamento concluído.')}>Concluir</button>
                     <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); }, 'Agendamento cancelado.')}>Cancelar</button>
                     {a.retorno_id && (
@@ -1259,6 +1270,30 @@ export default function Admin() {
               </table>
             </div>
           )}
+          <h3 style={{ marginTop: 24 }}>Sinais via Pix</h3>
+          <p className="muted">Sinais pagos pelas clientes para confirmar agendamentos. O saldo é sacado automaticamente toda segunda para a sua chave Pix.</p>
+          <div className="acoes">
+            <button className="btn btn-secundario" onClick={() => acao(async () => { setSinais(await api<SinaisResumo>(`/api/admin/${slug}/financeiro/sinais`, {}, token)); }, 'Sinais carregados.')}>Ver sinais</button>
+            {sinais && sinais.saldo_a_sacar > 0 && master && (
+              <button className="btn" onClick={() => acao(async () => { await api<{ valor: number }>(`/api/admin/${slug}/financeiro/sinais/sacar`, { method: 'POST' }, token); setSinais(await api<SinaisResumo>(`/api/admin/${slug}/financeiro/sinais`, {}, token)); }, 'Saque enviado para a sua chave Pix.')}>Sacar {formatarPreco(sinais.saldo_a_sacar)} agora</button>
+            )}
+          </div>
+          {sinais && (
+            <div style={{ marginTop: 12 }}>
+              <p>Saldo a sacar: <strong>{formatarPreco(sinais.saldo_a_sacar)}</strong></p>
+              {sinais.itens.length === 0 && <p className="muted">Nenhum sinal ainda. Ligue o sinal no Perfil para começar.</p>}
+              {sinais.itens.length > 0 && (
+                <table>
+                  <thead><tr><th>Data</th><th>Cliente</th><th>Serviço</th><th>Valor</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {sinais.itens.map((i) => (
+                      <tr key={i.id}><td>{new Date(i.pago_em ?? i.criado_em).toLocaleDateString('pt-BR')}</td><td>{i.cliente_nome ?? '—'}</td><td>{i.servico_nome ?? '—'}</td><td>{formatarPreco(i.valor)}</td><td>{{ pago: 'Recebido', aguardando: 'Aguardando', expirado: 'Expirado', devolvido: 'Devolvido', falhou: 'Falhou' }[i.status] ?? i.status}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1449,7 +1484,7 @@ export default function Admin() {
         <div className="card">
           {master && (<>
           <h2>Perfil da empresa</h2>
-          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null }) }, token); }, 'Perfil salvo.'); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null, sinal_ativo: Boolean(perfil.sinal_ativo), sinal_tipo: perfil.sinal_tipo === 'percentual' ? 'percentual' : 'fixo', sinal_valor: Number(perfil.sinal_valor ?? 15), sinal_prazo_min: Number(perfil.sinal_prazo_min ?? 15), sinal_devolucao_horas: Number(perfil.sinal_devolucao_horas ?? 24) }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <div className="grade-campos grade-2">
@@ -1462,6 +1497,34 @@ export default function Admin() {
               <div><label>Chave Pix</label><input value={perfil.pix_chave ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></div>
               <div><label>Cidade do recebedor</label><input value={perfil.pix_cidade ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" /></div>
             </div>
+            <h3 style={{ marginTop: 24 }}>Sinal via Pix (confirmação automática)</h3>
+            <p className="muted">Com o sinal ligado, a cliente paga um valor via Pix para confirmar o agendamento — o sistema confirma sozinho quando o Pix cai, sem você precisar marcar nada. Se ela não pagar no prazo, o horário libera. O sinal cai na sua chave Pix acima (saque automático toda segunda; taxa de R$ 0,50 por sinal). Disponível nos planos Intermediário e Completo.</p>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" checked={Boolean(perfil.sinal_ativo)} onChange={(e) => setPerfil({ ...perfil, sinal_ativo: e.target.checked })} /> Pedir sinal para confirmar agendamento
+            </label>
+            {perfil.sinal_ativo && (
+              <div className="grade-campos">
+                <div>
+                  <label>Valor do sinal</label>
+                  <select value={perfil.sinal_tipo ?? 'fixo'} onChange={(e) => setPerfil({ ...perfil, sinal_tipo: e.target.value })}>
+                    <option value="fixo">Valor fixo (R$)</option>
+                    <option value="percentual">Percentual do serviço (%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>{perfil.sinal_tipo === 'percentual' ? 'Percentual (%)' : 'Valor (R$)'}</label>
+                  <input type="number" min={5} step={perfil.sinal_tipo === 'percentual' ? 1 : 0.5} value={perfil.sinal_valor ?? 15} onChange={(e) => setPerfil({ ...perfil, sinal_valor: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <label>Prazo para pagar (minutos)</label>
+                  <input type="number" min={5} max={60} value={perfil.sinal_prazo_min ?? 15} onChange={(e) => setPerfil({ ...perfil, sinal_prazo_min: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <label>Devolve o sinal se cancelar até (horas antes)</label>
+                  <input type="number" min={0} max={168} value={perfil.sinal_devolucao_horas ?? 24} onChange={(e) => setPerfil({ ...perfil, sinal_devolucao_horas: Number(e.target.value) })} />
+                </div>
+              </div>
+            )}
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem rotulo="QR Code Pix geral da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="Só é usado se a chave Pix acima estiver vazia. Nesse QR geral, a cliente digita o valor no app do banco." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { planoDe } from '../config/planos';
 import { getSupabase } from '../config/supabase';
 import { notFound, unavailable } from '../utils/errors';
 
@@ -50,6 +51,14 @@ export function empresaPublica(e: Empresa) {
     // Contato público da empresa: é o número que o cliente já usa
     // para falar com o salão e pelo qual os envios saem.
     whatsapp_telefone: e.whatsapp_telefone,
+    // Sinal via Pix: a página de agendamento avisa antes de confirmar.
+    sinal: (() => {
+      const es = e as Empresa & { sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number };
+      const ativo = Boolean(es.sinal_ativo && planoDe(e.plano).sinalPix && e.pix_chave && process.env.WOOVI_APP_ID);
+      return ativo
+        ? { ativo: true, tipo: es.sinal_tipo ?? 'fixo', valor: Number(es.sinal_valor ?? 15), prazo_min: Number(es.sinal_prazo_min ?? 15) }
+        : { ativo: false };
+    })(),
   };
 }
 
