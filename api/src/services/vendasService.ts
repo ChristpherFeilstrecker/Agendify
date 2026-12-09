@@ -75,7 +75,7 @@ async function alertarChristopher(telefone: string, conversa: ConversaVendas): P
     `Segmento: ${conversa.segmento ?? 'não informado'}`,
     `Profissionais: ${conversa.profissionais ?? 'não informado'}`,
     `Motivo: ${conversa.motivoHandoff ?? 'pediu atendimento humano'}`,
-    'Chama ele pelo número da Lia (WhatsApp Business) pra conversa continuar no mesmo fio.',
+    'Chama ele pelo número da Lia (WhatsApp Business no teu celular) pra conversa continuar no mesmo fio.',
   ].join('\n');
   const destino = process.env.CHRISTOPHER_WHATSAPP ?? '5551989477910';
   const conexao = conexaoVendas();
@@ -86,11 +86,11 @@ async function alertarChristopher(telefone: string, conversa: ConversaVendas): P
       .catch(() => false);
     if (!enviado) {
       const { enviarTemplateMetaCloud } = await import('./whatsappService');
-      enviado = await enviarTemplateMetaCloud(conexao, destino, 'alerta_lead_lia', [
-        conversa.empresaLead ?? 'lead novo',
-        telefone,
-        conversa.motivoHandoff ?? 'pediu atendimento humano',
-      ])
+      enviado = await enviarTemplateMetaCloud(conexao, destino, 'alerta_lead_lia', {
+        cliente: conversa.empresaLead ?? 'lead novo',
+        servico: telefone,
+        profissional: conversa.motivoHandoff ?? 'pediu atendimento humano',
+      })
         .then(() => true)
         .catch(() => false);
     }
