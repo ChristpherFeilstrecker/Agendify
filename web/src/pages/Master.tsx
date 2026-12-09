@@ -1050,7 +1050,7 @@ export default function Master() {
         <section>
           <div className="card">
             <h2>Contatos da Lia</h2>
-            <p className="muted">Empresas que a Lia conhece. Quando o SIM chega, ela identifica o contato pelo telefone e assume o roteiro da versão dele: V1 agendamento, V2 comércio, V3 academia, Livrinho para igrejas. Cadastre em lote pedindo a query ao Dovakin, ou um a um aqui.</p>
+            <p className="muted">Empresas que a Lia conhece. Quando o SIM chega, ela identifica o contato pelo telefone e assume a conversa certa para o segmento dele: salões e agendamento, comércios, mensalidades ou o livrinho gospel. Cadastre em lote pedindo a query ao Dovakin, ou um a um aqui.</p>
             <div className="subabas">
               <button className={subAbaContatos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaContatos('consulta')}>Consulta</button>
               <button className={subAbaContatos === 'cadastro' ? 'ativa' : ''} onClick={() => { setSubAbaContatos('cadastro'); setEditandoContato(null); setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' }); }}>Cadastro</button>
