@@ -203,15 +203,15 @@ function textoAbertura(c: ConversaVendas): string[] {
 function textoPlanos(): string {
   return (
     'Os planos são: *Básico R$ 19,90/mês* (agenda + confirmação no WhatsApp), ' +
-    '*Intermediário R$ 29,90/mês* (+ lembretes pra cliente não faltar) e ' +
-    '*Completo R$ 49,00/mês* (+ financeiro e vários profissionais). ' +
+    '*Intermediário R$ 29,90/mês* (+ lembretes pra cliente não faltar, financeiro e venda de produtos) e ' +
+    '*Completo R$ 49,00/mês* (+ profissionais ilimitados, lista de espera e comissões). ' +
     'E tu tem *até 2 meses grátis* pra testar sem compromisso — 2 meses no Intermediário ou Completo com o site, 1 mês no plano sozinho.'
   );
 }
 
 function recomendacao(c: ConversaVendas): string {
   if ((c.profissionais ?? 1) >= 2) {
-    return 'Como vocês são mais de uma pessoa atendendo, o que costuma valer mais é o *Completo*: agenda de todo mundo separada, financeiro por profissional — e os R$ 49,00 divididos entre a equipe saem bem leves.';
+    return 'Como vocês são mais de uma pessoa atendendo, o que costuma valer mais é o *Completo*: agenda de todo mundo separada, comissões calculadas por profissional e lista de espera pra preencher horário vago — e os R$ 49,00 divididos entre a equipe saem bem leves.';
   }
   if (c.dor === 'faltas') {
     return 'Como o que mais te incomoda é falta, o *Intermediário* é o que resolve: ele manda lembrete 1 dia antes e na manhã do horário, e a cliente confirma ou cancela com um toque.';
@@ -290,7 +290,7 @@ const FAQ: EntradaFaq[] = [
     id: 'preco',
     termos: ['preco', 'quanto custa', 'quanto e', 'valor', 'planos', 'mensalidade quanto'],
     resposta:
-      'São 3 planos: *Básico R$ 19,90/mês* (agenda online + confirmação no WhatsApp), *Intermediário R$ 29,90/mês* (tudo do Básico + lembretes 1 dia antes e na manhã do horário, pra reduzir falta) e *Completo R$ 49,00/mês* (tudo + controle financeiro, custo de produto por serviço e vários profissionais). E os 2 primeiros meses são grátis pra testar.',
+      'São 3 planos: *Básico R$ 19,90/mês* (agenda online + confirmação no WhatsApp), *Intermediário R$ 29,90/mês* (tudo do Básico + lembretes 1 dia antes e na manhã do horário, pra reduzir falta, financeiro e venda de produtos) e *Completo R$ 49,00/mês* (tudo + profissionais ilimitados, lista de espera e comissões). E os 2 primeiros meses são grátis pra testar.',
   },
   {
     id: 'teste',
@@ -330,9 +330,9 @@ const FAQ: EntradaFaq[] = [
   },
   {
     id: 'financeiro',
-    termos: ['financeiro', 'lucro', 'controle de caixa', 'quanto ganhei', 'relatorio'],
+    termos: ['financeiro', 'lucro', 'controle de caixa', 'quanto ganhei', 'relatorio', 'despesa', 'conta a pagar', 'demonstrativo', 'crediario', 'parcelado', 'vender produto', 'estoque'],
     resposta:
-      'Tem, no plano Completo: ele soma os serviços concluídos, desconta o custo dos produtos de cada serviço e mostra o lucro do dia, da semana ou do mês — separado por profissional, se quiseres.',
+      'Tem, a partir do plano Intermediário: ele soma os atendimentos concluídos e desconta o custo dos produtos de cada serviço, as comissões e até o custo das mensagens do WhatsApp — então o lucro que aparece é o lucro de verdade, por dia, semana ou mês. Tu também lanças as despesas do salão (aluguel, luz, fornecedor — as fixas repetem todo mês sozinhas) e vês o demonstrativo do mês com tudo que entrou, os custos e o resultado, com planilha pra baixar. E dá pra vender produto pelo link de agendamento: a cliente reserva e paga no Pix, cartão, dinheiro ou crediário parcelado direto contigo — no crediário, o sistema manda o Pix de cada parcela no WhatsApp dela um dia antes de vencer.',
   },
   {
     id: 'cancelar',
