@@ -726,6 +726,17 @@ export default function Master() {
                     >
                       {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
                     </button>
+                    <button
+                      className="btn btn-secundario"
+                      onClick={() =>
+                        void acao(
+                          () => api(`/api/master/empresas/${e.id}/atendente-ia`, { method: 'PUT', body: JSON.stringify({ ativo: !(e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo }) }, token).then(() => undefined),
+                          (e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? `Atendente IA de ${e.nome_exibicao} desligado.` : `Atendente IA de ${e.nome_exibicao} ligado (+R$ 49,90/mês).`,
+                        )
+                      }
+                    >
+                      {(e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? 'Atendente IA: ligado' : 'Atendente IA: desligado'}
+                    </button>
                     <span style={{ alignSelf: 'center', fontWeight: 600 }}>Mês cortesia:</span>
                     <button
                       className="btn btn-secundario"

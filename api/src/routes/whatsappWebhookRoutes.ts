@@ -182,6 +182,17 @@ router.post('/webhook', async (req, res) => {
             console.log('[whatsapp webhook] clique em botão:', resultado.resultado);
             continue;
           }
+          // Atendente IA (adicional): conversa com a cliente usando
+          // os dados do salão; se responder, não manda o link padrão.
+          if (message.type === 'text') {
+            const textoCliente = String(((message.text ?? {}) as Record<string, unknown>).body ?? '');
+            const { processarMensagemAtendenteIa } = await import('../services/atendenteIaService');
+            const respondeu = await processarMensagemAtendenteIa(empresa as Empresa, telefone, textoCliente).catch((err) => {
+              console.error('[atendente-ia] erro no webhook', err);
+              return false;
+            });
+            if (respondeu) continue;
+          }
           // Resposta automática com o link (1x por dia por cliente,
           // para não repetir o link no meio de uma conversa).
           // A vaga de 24h é "reivindicada" com um update condicional:

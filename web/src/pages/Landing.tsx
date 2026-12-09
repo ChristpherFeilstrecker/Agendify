@@ -55,6 +55,10 @@ const beneficios = [
     texto: 'Venda pacotes como "10 sessões de massagem": o saldo fica na ficha da cliente, cada atendimento abate uma sessão e a receita entra no financeiro na venda. Nos planos Intermediário e Completo.',
   },
   {
+    titulo: 'Atendente IA no WhatsApp do salão',
+    texto: 'Adicional de R$ 49,90/mês: uma atendente virtual responde suas clientes na hora com preços, horários e endereço — e agenda pela conversa, sem você parar o atendimento. Quando ela não sabe, chama você.',
+  },
+  {
     titulo: 'Turmas de pilates, yoga e funcional',
     texto: 'Serviço em turma? Defina as vagas por horário e várias clientes agendam a mesma aula até encher. A cliente vê quantas vagas restam e você acompanha a turma na agenda.',
   },

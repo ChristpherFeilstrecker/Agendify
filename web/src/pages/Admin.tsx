@@ -118,7 +118,7 @@ export default function Admin() {
   const [resumoClientes, setResumoClientes] = useState<{ aniversariantes: Array<{ id: string; nome: string; telefone: string; dia: number }>; sumidas: Array<{ id: string; nome: string; telefone: string; ultimo_atendimento?: string; ultimo_servico?: string }> } | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
-  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null; aniversario_frase?: string | null; retorno_frase?: string | null; endereco?: string | null }>({});
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; atendente_ia_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null; aniversario_frase?: string | null; retorno_frase?: string | null; endereco?: string | null }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
@@ -1648,6 +1648,14 @@ export default function Admin() {
           </div>
 
           <h3>Mensagens que trazem a cliente de volta</h3>
+          <div className="card" style={{ marginBottom: 16 }}>
+            <h3>Atendente IA no seu WhatsApp</h3>
+            {perfil?.atendente_ia_ativo ? (
+              <p className="ok">Ativo: a atendente virtual responde suas clientes com preços, horários e agendamento pela conversa. Quando ela não sabe, avisa você aqui no painel.</p>
+            ) : (
+              <p className="muted">Desligado. Com o Atendente IA (adicional de R$ 49,90/mês), suas clientes são respondidas na hora no WhatsApp — preços, horários e até agendamento pela conversa — sem você parar o atendimento. Fale com a PlinWeb no Suporte para ativar.</p>
+            )}
+          </div>
           <p className="muted">Mensagens automáticas de relacionamento (planos Intermediário e Completo). Cada uma custa R$ 0,04 quando entregue fora da janela de 24h, igual aos lembretes.</p>
           <div className="linha">
             <span>Aniversário da cliente (às 9h do dia)</span>

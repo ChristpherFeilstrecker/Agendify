@@ -277,6 +277,33 @@ router.put(
   }),
 );
 
+/* Atendente IA: liga/desliga o adicional por empresa. */
+router.put(
+  '/empresas/:id/atendente-ia',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ ativo: z.boolean() }).parse(req.body);
+    const { data, error } = await db().from('empresas').update({ atendente_ia_ativo: body.ativo }).eq('id', String(req.params.id)).select('id, atendente_ia_ativo').maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Empresa não encontrada');
+    res.json(data);
+  }),
+);
+
+/* Custo de IA por empresa no mês (teto de R$ 30 por salão). */
+router.get(
+  '/ia-uso',
+  asyncHandler(async (req, res) => {
+    const mes = String(req.query.mes ?? new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 7));
+    const { data, error } = await db()
+      .from('ia_uso')
+      .select('empresa_id, mes, mensagens, custo_estimado, empresas(nome_exibicao)')
+      .eq('mes', mes)
+      .order('custo_estimado', { ascending: false });
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
 /* Ajustar a cortesia: soma (ou tira) meses do período de teste. */
 router.put(
   '/empresas/:id/cortesia',
