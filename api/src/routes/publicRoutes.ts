@@ -420,7 +420,7 @@ router.get(
     }
     const { data: agendamentos, error: agError } = await supabase
       .from('agendamentos')
-      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, pago, profissionais(nome), servicos(nome, duracao_minutos)')
+      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, pago, profissional_id, servico_id, profissionais(nome), servicos(nome, duracao_minutos)')
       .eq('cliente_id', cliente.id)
       .order('data_hora_inicio', { ascending: false });
     if (agError) throw agError;
@@ -452,6 +452,62 @@ router.get(
         })
       : { valor: Number(data.preco_cobrado), valor_fixo: false, copia_cola: empresa.pix_copia_cola, qr_code_url: empresa.pix_qr_code_url };
     res.json({ ...data, pix });
+  }),
+);
+
+/* Reagendamento pela própria cliente: troca o horário sem cancelar. */
+router.post(
+  '/:slug/agendamentos/:id/reagendar',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ telefone: z.string().min(1), novo_inicio: z.string().min(1) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const supabase = db();
+    const digitos = somenteDigitos(body.telefone);
+    const { data: agendamento } = await supabase
+      .from('agendamentos')
+      .select('id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos, vagas)')
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .maybeSingle();
+    if (!agendamento) throw notFound('Agendamento não encontrado');
+    const cliente = agendamento.clientes as unknown as { nome: string; telefone: string } | null;
+    if (!cliente || cliente.telefone !== digitos) throw notFound('Agendamento não encontrado');
+    if (agendamento.status !== 'agendado') throw badRequest('Este agendamento não pode ser reagendado');
+    const inicioAntigo = new Date(agendamento.data_hora_inicio);
+    if (inicioAntigo <= new Date()) throw badRequest('Este horário já passou');
+    const novoInicio = new Date(body.novo_inicio);
+    if (Number.isNaN(novoInicio.getTime()) || novoInicio <= new Date()) throw badRequest('Escolha um horário futuro');
+    const servico = agendamento.servicos as unknown as { nome: string; duracao_minutos: number; vagas?: number } | null;
+    const duracao = Math.round((new Date(agendamento.data_hora_fim).getTime() - inicioAntigo.getTime()) / 60_000);
+    const novoFim = adicionarMinutos(novoInicio, duracao);
+    // Libera o próprio horário da checagem: cancela temporariamente a
+    // contagem movendo o agendamento para fora da janela antiga.
+    await garantirSemColisao(agendamento.profissional_id, novoInicio, novoFim, empresa.id, { servicoId: agendamento.servico_id, vagas: Number(servico?.vagas ?? 1) }, agendamento.id);
+    const { error } = await supabase
+      .from('agendamentos')
+      .update({ data_hora_inicio: novoInicio.toISOString(), data_hora_fim: novoFim.toISOString(), presenca_confirmada: false, confirmado_em: null })
+      .eq('id', agendamento.id);
+    if (error) throw error;
+    await confirmarCapacidadeTurma(agendamento.id, agendamento.profissional_id, agendamento.servico_id, novoInicio, novoFim, Number(servico?.vagas ?? 1));
+    // Lembretes antigos saem; nova confirmação + lembretes entram.
+    await supabase.from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('agendamento_id', agendamento.id).eq('status', 'pendente');
+    await enfileirarMensagensAgendamento(empresa, {
+      agendamentoId: agendamento.id,
+      clienteId: agendamento.cliente_id,
+      clienteNome: cliente.nome,
+      clienteTelefone: cliente.telefone,
+      servicoNome: servico?.nome ?? 'Seu serviço',
+      profissionalNome: (agendamento.profissionais as unknown as { nome: string } | null)?.nome ?? '',
+      inicioISO: novoInicio.toISOString(),
+    });
+    // O horário antigo liberado pode ir para a lista de espera.
+    try {
+      const { ofertarVagaLiberada } = await import('../services/listaEsperaService');
+      await ofertarVagaLiberada(empresa, { profissionalId: agendamento.profissional_id, inicio: inicioAntigo, fim: new Date(agendamento.data_hora_fim) });
+    } catch (err) {
+      console.error('[reagendar] falha ao ofertar vaga liberada', err);
+    }
+    res.json({ ok: true, data_hora_inicio: novoInicio.toISOString() });
   }),
 );
 

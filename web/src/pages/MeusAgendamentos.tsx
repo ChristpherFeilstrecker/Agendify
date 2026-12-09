@@ -4,6 +4,8 @@ import { api, aplicarCores, lerBrandingCache, chaveCliente, formatarDataHora, fo
 
 interface ItemAgendamento {
   id: string;
+  profissional_id?: string;
+  servico_id?: string;
   data_hora_inicio: string;
   data_hora_fim: string;
   status: string;
@@ -37,6 +39,10 @@ export default function MeusAgendamentos() {
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [pixCombinado, setPixCombinado] = useState<PixCombinado | null>(null);
   const [copiadoCombinado, setCopiadoCombinado] = useState(false);
+  const [reagendando, setReagendando] = useState<ItemAgendamento | null>(null);
+  const [dataReagendar, setDataReagendar] = useState('');
+  const [horariosReagendar, setHorariosReagendar] = useState<Array<{ inicio: string; vagas_restantes?: number }>>([]);
+  const [reagendadoOk, setReagendadoOk] = useState(false);
 
   const buscar = useCallback(
     async (tel: string) => {
@@ -136,7 +142,12 @@ export default function MeusAgendamentos() {
               {a.pago && <span className="ok"> · ✓ Pago</span>}
               <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
             </div>
-            <button className="btn btn-secundario" onClick={() => abrirDetalhe(a.id)}>Detalhes</button>
+            <div className="acoes">
+              {a.status === 'agendado' && new Date(a.data_hora_inicio) > new Date() && (
+                <button className="btn btn-secundario" onClick={() => { setReagendando(a); setReagendadoOk(false); setDataReagendar(''); setHorariosReagendar([]); }}>Reagendar</button>
+              )}
+              <button className="btn btn-secundario" onClick={() => abrirDetalhe(a.id)}>Detalhes</button>
+            </div>
           </div>
         ))}
         {emAberto.length > 1 && (
@@ -179,6 +190,24 @@ export default function MeusAgendamentos() {
             )}
           </div>
         )}
+        {reagendando && (
+          <div style={{ marginTop: 16 }}>
+            <h3>Reagendar {reagendando.servicos?.nome ?? 'serviço'}</h3>
+            <p className="muted">Horário atual: {formatarDataHora(reagendando.data_hora_inicio)}. Escolha o novo dia e horário:</p>
+            <input type="date" value={dataReagendar} onChange={(e) => { const d = e.target.value; setDataReagendar(d); if (d && reagendando.profissional_id && reagendando.servico_id) { void api<{ horarios: Array<{ inicio: string; vagas_restantes?: number }> }>(`/api/${slug}/disponibilidade?profissional_id=${reagendando.profissional_id}&servico_id=${reagendando.servico_id}&data=${d}`).then((r) => setHorariosReagendar(r.horarios)).catch(() => setHorariosReagendar([])); } }} />
+            {dataReagendar && horariosReagendar.length === 0 && <p className="muted">Sem horários livres neste dia.</p>}
+            <div className="horarios">
+              {horariosReagendar.map((h) => (
+                <button key={h.inicio} className="horario" onClick={() => { void (async () => { try { await api(`/api/${slug}/agendamentos/${reagendando.id}/reagendar`, { method: 'POST', body: JSON.stringify({ telefone: somenteDigitos(telefone), novo_inicio: h.inicio }) }); setReagendadoOk(true); setReagendando(null); await buscar(telefone); } catch (err) { setErro((err as Error).message); } })(); }}>
+                  {new Date(h.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  {h.vagas_restantes !== undefined && <span className="muted" style={{ display: 'block', fontSize: 11 }}>{h.vagas_restantes} vagas</span>}
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-secundario" onClick={() => setReagendando(null)}>Voltar</button>
+          </div>
+        )}
+        {reagendadoOk && <p className="ok">Horário reagendado! Você vai receber a nova confirmação no WhatsApp.</p>}
         <p style={{ marginTop: 16 }}><Link to={`/servicos/${slug}`}>Fazer um novo agendamento</Link></p>
       </div>
 

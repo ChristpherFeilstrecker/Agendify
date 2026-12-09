@@ -116,6 +116,7 @@ export async function garantirSemColisao(
   fim: Date,
   empresaId?: string,
   turma?: { servicoId: string; vagas: number },
+  ignorarAgendamentoId?: string,
 ): Promise<void> {
   if (empresaId) {
     try {
@@ -149,7 +150,7 @@ export async function garantirSemColisao(
     .lt('data_hora_inicio', fim.toISOString())
     .gt('data_hora_fim', inicio.toISOString());
   if (error) throw error;
-  const sobrepostos = data ?? [];
+  const sobrepostos = (data ?? []).filter((o) => o.id !== ignorarAgendamentoId);
   if (!turma || turma.vagas <= 1) {
     if (sobrepostos.length > 0) throw conflict();
     return;

@@ -105,8 +105,13 @@ export default function Admin() {
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [comanda, setComanda] = useState<Comanda | null>(null);
+  const [mensalidades, setMensalidades] = useState<{ planos: Array<{ id: string; nome: string; valor: number; dia_vencimento: number }>; assinaturas: Array<{ id: string; status: string; proximo_vencimento: string; planos_mensalidade?: { nome: string; valor: number } | null; clientes?: { nome: string; telefone: string } | null }>; cobrancas: Array<{ id: string; competencia: string; valor: number; vencimento: string; status: string; assinaturas_mensalidade?: { clientes?: { nome: string } | null } | null }> } | null>(null);
+  const [formMensalidade, setFormMensalidade] = useState({ nome: '', valor: '', dia_vencimento: '10' });
+  const [vales, setVales] = useState<Array<{ id: string; codigo: string; valor: number; saldo: number; status: string; presenteado_nome?: string | null }>>([]);
+  const [formVale, setFormVale] = useState({ valor: '', presenteado_nome: '' });
+  const [horariosPico, setHorariosPico] = useState<Array<{ dia_semana: string; hora: string; total: number }> | null>(null);
   const [caixaDia, setCaixaDia] = useState<{ total: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string }> } | null>(null);
-  const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; observacoes: string; data_nascimento: string } | null>(null);
+  const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; telefone?: string; observacoes: string; data_nascimento: string; fotos?: string[] } | null>(null);
   const [pacotes, setPacotes] = useState<Array<{ id: string; nome: string; servico_id: string; sessoes_total: number; preco: number; validade_dias?: number | null; ativo: boolean; servicos?: { nome: string } | null; pacotes_clientes?: Array<{ count: number }> }>>([]);
   const [formPacote, setFormPacote] = useState({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' });
   const [pacotesCliente, setPacotesCliente] = useState<Array<{ id: string; sessoes_restantes: number; status: string; expira_em?: string | null; pacotes?: { nome: string; sessoes_total: number } | null }>>([]);
@@ -136,7 +141,7 @@ export default function Admin() {
   const [produtoParaAdicionar, setProdutoParaAdicionar] = useState('');
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
-  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'estoque'>('consulta');
+  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'estoque' | 'mensalidades' | 'vales'>('consulta');
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
@@ -770,11 +775,13 @@ export default function Admin() {
                   <option value="pix">Pix</option>
                   <option value="cartao">Cartão</option>
                   <option value="dinheiro">Dinheiro</option>
+                  {perfil?.plano === 'completo' && <option value="vale">Vale-presente</option>}
                   <option value="outro">Outro</option>
                 </select>
+                {perfil?.plano === 'completo' && (<><label>Código do vale (se pagar com vale)</label><input id="comanda-vale" placeholder="VALE-XXXX0000" /></>)}
                 <p style={{ fontSize: 18 }}><strong>Total: R$ {Number(comanda.total).toFixed(2).replace('.', ',')}</strong></p>
                 <div className="acoes">
-                  <button className="btn" onClick={() => acao(async () => { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; await api(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto }) }, token); setComanda(null); await carregarAgenda(); }, 'Comanda fechada! Atendimento concluído e pago.')}>Fechar comanda</button>
+                  <button className="btn" onClick={() => acao(async () => { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; await api(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); await carregarAgenda(); }, 'Comanda fechada! Atendimento concluído e pago.')}>Fechar comanda</button>
                   <button className="btn btn-secundario" onClick={() => setComanda(null)}>Voltar</button>
                 </div>
               </div>
@@ -807,6 +814,30 @@ export default function Admin() {
                     </div></>}
                   </>
                 )}
+                {perfil?.plano !== 'basico' && (
+                  <>
+                    <h3>Mensalidade</h3>
+                    <div className="linha">
+                      <select id="assinar-mensalidade-select" style={{ flex: 1 }} onFocus={() => { if (!mensalidades) void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined); }}>
+                        {(mensalidades?.planos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome} — R$ {Number(p.valor).toFixed(2).replace('.', ',')}/mês</option>)}
+                      </select>
+                      <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('assinar-mensalidade-select') as HTMLSelectElement; await api(`/api/admin/${slug}/mensalidades/planos/${sel.value}/assinar`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); }, 'Mensalidade assinada! A cobrança chega no WhatsApp da cliente.')}>Assinar</button>
+                    </div>
+                  </>
+                )}
+                <h3>Fotos (antes/depois)</h3>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {(fichaCliente.fotos ?? []).map((foto) => (
+                    <div key={foto} style={{ position: 'relative' }}>
+                      <img src={foto} alt="Foto da cliente" style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 10 }} />
+                      <button className="btn btn-perigo" style={{ position: 'absolute', top: 2, right: 2, padding: '2px 7px' }} onClick={() => acao(async () => { const fotos = (fichaCliente.fotos ?? []).filter((f) => f !== foto); await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ fotos }) }, token); setFichaCliente({ ...fichaCliente, fotos }); }, 'Foto removida.')}>×</button>
+                    </div>
+                  ))}
+                </div>
+                <label className="btn btn-secundario" style={{ marginTop: 8, display: 'inline-block', cursor: 'pointer' }}>
+                  Adicionar foto
+                  <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => { const arquivo = e.target.files?.[0]; if (!arquivo) return; void acao(async () => { const url = await enviarImagem(arquivo); const fotos = [...(fichaCliente.fotos ?? []), url]; await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ fotos }) }, token); setFichaCliente({ ...fichaCliente, fotos }); }, 'Foto adicionada à ficha.'); }} />
+                </label>
                 <div className="acoes" style={{ marginTop: 16 }}>
                   <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ observacoes: fichaCliente.observacoes || null, data_nascimento: fichaCliente.data_nascimento || null }) }, token); setFichaCliente(null); await carregarAgenda(); }, 'Ficha salva.')}>Salvar ficha</button>
                   <button className="btn btn-secundario" onClick={() => setFichaCliente(null)}>Voltar</button>
@@ -1214,6 +1245,48 @@ export default function Admin() {
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
             {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('pacotes'); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Pacotes ({pacotes.length})</button>}
           </div>
+          {subAbaServicos === 'mensalidades' && (
+          <div className="card">
+            <h2>Mensalidades das clientes</h2>
+            <p className="muted">Planos mensais (pilates, estética): o sistema gera a cobrança e avisa a cliente no WhatsApp 3 dias antes do vencimento. Você marca pago quando o Pix cair.</p>
+            <h3>Planos</h3>
+            {(mensalidades?.planos ?? []).map((p) => (
+              <div className="linha" key={p.id}><span><strong>{p.nome}</strong> — R$ {Number(p.valor).toFixed(2).replace('.', ',')}/mês · vence dia {p.dia_vencimento}</span></div>
+            ))}
+            <div className="grade-campos grade-2">
+              <div><label>Nome do plano</label><input value={formMensalidade.nome} onChange={(e) => setFormMensalidade({ ...formMensalidade, nome: e.target.value })} placeholder="Ex.: Pilates 2x por semana" /></div>
+              <div><label>Valor mensal (R$)</label><input type="number" step="0.01" min={1} value={formMensalidade.valor} onChange={(e) => setFormMensalidade({ ...formMensalidade, valor: e.target.value })} /></div>
+              <div><label>Dia do vencimento</label><input type="number" min={1} max={28} value={formMensalidade.dia_vencimento} onChange={(e) => setFormMensalidade({ ...formMensalidade, dia_vencimento: e.target.value })} /></div>
+            </div>
+            <button className="btn" style={{ marginTop: 12 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/mensalidades/planos`, { method: 'POST', body: JSON.stringify({ nome: formMensalidade.nome, valor: Number(formMensalidade.valor), dia_vencimento: Number(formMensalidade.dia_vencimento) }) }, token); setFormMensalidade({ nome: '', valor: '', dia_vencimento: '10' }); setMensalidades(await api(`/api/admin/${slug}/mensalidades`, {}, token)); }, 'Plano criado. Assine clientes pela Ficha, na Agenda.')}>Criar plano</button>
+            <h3 style={{ marginTop: 24 }}>Assinantes</h3>
+            {(mensalidades?.assinaturas ?? []).length === 0 && <p className="muted">Nenhuma assinante ainda. Assine pela Ficha da cliente, na Agenda.</p>}
+            {(mensalidades?.assinaturas ?? []).map((a) => (
+              <div className="linha" key={a.id}><span><strong>{a.clientes?.nome ?? 'Cliente'}</strong> — {a.planos_mensalidade?.nome ?? ''} · próximo vencimento {new Date(`${a.proximo_vencimento}T12:00:00`).toLocaleDateString('pt-BR')}</span><span className="pill pill-ok">{a.status}</span></div>
+            ))}
+            <h3 style={{ marginTop: 24 }}>Cobranças</h3>
+            {(mensalidades?.cobrancas ?? []).map((c) => (
+              <div className="linha" key={c.id}>
+                <span>{c.assinaturas_mensalidade?.clientes?.nome ?? 'Cliente'} — {c.competencia} · R$ {Number(c.valor).toFixed(2).replace('.', ',')} · vence {new Date(`${c.vencimento}T12:00:00`).toLocaleDateString('pt-BR')}</span>
+                {c.status === 'pago' ? <span className="pill pill-ok">Pago</span> : <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/mensalidades/cobrancas/${c.id}/pago`, { method: 'PUT' }, token); setMensalidades(await api(`/api/admin/${slug}/mensalidades`, {}, token)); }, 'Mensalidade marcada como paga.')}>Marcar pago</button>}
+              </div>
+            ))}
+          </div>
+          )}
+          {subAbaServicos === 'vales' && (
+          <div className="card">
+            <h2>Vale-presente</h2>
+            <p className="muted">Crie o vale, passe o código para quem comprou e, na hora de pagar, feche a comanda com a forma "Vale-presente" informando o código. O saldo que sobrar continua valendo.</p>
+            {vales.map((v) => (
+              <div className="linha" key={v.id}><span><strong>{v.codigo}</strong>{v.presenteado_nome ? ` — para ${v.presenteado_nome}` : ''} · saldo R$ {Number(v.saldo).toFixed(2).replace('.', ',')} de R$ {Number(v.valor).toFixed(2).replace('.', ',')}</span><span className={v.status === 'ativo' ? 'pill pill-ok' : 'muted'}>{v.status}</span></div>
+            ))}
+            <div className="grade-campos grade-2">
+              <div><label>Valor do vale (R$)</label><input type="number" step="0.01" min={1} value={formVale.valor} onChange={(e) => setFormVale({ ...formVale, valor: e.target.value })} /></div>
+              <div><label>Para quem (opcional)</label><input value={formVale.presenteado_nome} onChange={(e) => setFormVale({ ...formVale, presenteado_nome: e.target.value })} /></div>
+            </div>
+            <button className="btn" style={{ marginTop: 12 }} onClick={() => acao(async () => { const v = await api<{ codigo: string }>(`/api/admin/${slug}/vales`, { method: 'POST', body: JSON.stringify({ valor: Number(formVale.valor), presenteado_nome: formVale.presenteado_nome || undefined }) }, token); setFormVale({ valor: '', presenteado_nome: '' }); setVales(await api(`/api/admin/${slug}/vales`, {}, token)); void v; }, 'Vale criado! Passe o código para a cliente.')}>Criar vale</button>
+          </div>
+          )}
           {subAbaServicos === 'estoque' && (
           <div className="card">
             <h2>Estoque de produtos</h2>
@@ -1462,6 +1535,14 @@ export default function Admin() {
               </table>
             </div>
           )}
+          <h3 style={{ marginTop: 24 }}>Horários de pico</h3>
+          <p className="muted">Os horários que mais enchem nos últimos 90 dias — use para montar promoções nos horários vazios.</p>
+          <div className="acoes">
+            <button className="btn btn-secundario" onClick={() => acao(async () => { const r = await api<{ ranking: Array<{ dia_semana: string; hora: string; total: number }> }>(`/api/admin/${slug}/financeiro/horarios-pico`, {}, token); setHorariosPico(r.ranking); }, 'Horários de pico carregados.')}>Ver horários de pico</button>
+          </div>
+          {horariosPico && horariosPico.map((h, i) => (
+            <div className="linha" key={`${h.dia_semana}-${h.hora}`}><span>{i + 1}. {h.dia_semana} às {h.hora}</span><span>{h.total} agendamentos</span></div>
+          ))}
           <h3 style={{ marginTop: 24 }}>Caixa do dia (comandas)</h3>
           <div className="acoes">
             <button className="btn btn-secundario" onClick={() => acao(async () => { const hoje = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10); setCaixaDia(await api(`/api/admin/${slug}/financeiro/caixa?data=${hoje}`, {}, token)); }, 'Caixa carregado.')}>Ver caixa de hoje</button>

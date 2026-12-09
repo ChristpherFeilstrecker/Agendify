@@ -56,6 +56,8 @@ if (require.main === module) {
         await sinal.processarSaquesSemanais();
         const automaticas = await import('./services/mensagensAutomaticasService');
         await automaticas.processarMensagensAutomaticas();
+        const mensalidades = await import('./services/mensalidadesService');
+        await mensalidades.processarMensalidades();
         const { processarFollowUpsVendas } = await import('./services/vendasService');
         await processarFollowUpsVendas();
         // Lembretes de cobrança da plataforma (dia 8 e dia 15):

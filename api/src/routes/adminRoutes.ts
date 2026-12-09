@@ -994,6 +994,7 @@ router.put(
       .object({
         observacoes: z.string().trim().max(1000).nullable().optional(),
         data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+        fotos: z.array(z.string().url()).max(20).optional(),
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
@@ -1002,7 +1003,7 @@ router.put(
       .update(body)
       .eq('id', String(req.params.id))
       .eq('empresa_id', empresa.id)
-      .select('id, nome, telefone, observacoes, data_nascimento')
+      .select('id, nome, telefone, observacoes, data_nascimento, fotos')
       .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Cliente não encontrado');
@@ -1298,7 +1299,7 @@ router.post(
   '/:slug/comandas/:id/fechar',
   requireAba('agenda'),
   asyncHandler(async (req, res) => {
-    const body = z.object({ forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'pacote', 'outro']), desconto: z.number().min(0).max(100000).optional() }).parse(req.body);
+    const body = z.object({ forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'pacote', 'vale', 'outro']), desconto: z.number().min(0).max(100000).optional(), vale_codigo: z.string().trim().max(40).optional() }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirComandas(empresa);
     const supabase = db();
@@ -1307,6 +1308,15 @@ router.post(
     if (comanda.status !== 'aberta') throw badRequest('Comanda já fechada');
     if (body.desconto !== undefined) await supabase.from('comandas').update({ desconto: body.desconto }).eq('id', comanda.id);
     const total = await recalcularComanda(comanda.id);
+    if (body.forma_pagamento === 'vale') {
+      exigirVales(empresa);
+      const codigo = (body.vale_codigo ?? '').trim().toUpperCase();
+      const { data: vale } = await supabase.from('vales_presente').select('*').eq('empresa_id', empresa.id).eq('codigo', codigo).eq('status', 'ativo').maybeSingle();
+      if (!vale) throw badRequest('Vale-presente não encontrado ou já usado');
+      if (Number(vale.saldo) < total) throw badRequest(`Saldo do vale insuficiente: R$ ${Number(vale.saldo).toFixed(2).replace('.', ',')}`);
+      const novoSaldo = Number(vale.saldo) - total;
+      await supabase.from('vales_presente').update({ saldo: novoSaldo, status: novoSaldo <= 0 ? 'usado' : 'ativo' }).eq('id', vale.id);
+    }
     const agora = new Date().toISOString();
     await supabase.from('comandas').update({ status: 'fechada', forma_pagamento: body.forma_pagamento, fechado_em: agora }).eq('id', comanda.id);
     // Estoque (Completo): abate produtos vendidos na comanda.
@@ -1370,6 +1380,140 @@ router.get(
       total += Number(c.total);
     }
     res.json({ data, total, por_forma: porForma, comandas: comandas ?? [] });
+  }),
+);
+
+router.get(
+  '/:slug/mensalidades',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const supabase = db();
+    const [{ data: planos }, { data: assinaturas }, { data: cobrancas }] = await Promise.all([
+      supabase.from('planos_mensalidade').select('*').eq('empresa_id', empresa.id).order('criado_em'),
+      supabase.from('assinaturas_mensalidade').select('id, status, proximo_vencimento, planos_mensalidade(nome, valor), clientes(nome, telefone)').eq('empresa_id', empresa.id).order('proximo_vencimento'),
+      supabase.from('cobrancas_mensalidade').select('id, competencia, valor, vencimento, status, pago_em, assinaturas_mensalidade(clientes(nome))').eq('empresa_id', empresa.id).order('vencimento', { ascending: false }).limit(60),
+    ]);
+    res.json({ planos: planos ?? [], assinaturas: assinaturas ?? [], cobrancas: cobrancas ?? [] });
+  }),
+);
+
+router.post(
+  '/:slug/mensalidades/planos',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ nome: z.string().trim().min(2).max(120), valor: z.number().positive().max(100000), dia_vencimento: z.number().int().min(1).max(28) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const { data, error } = await db().from('planos_mensalidade').insert({ empresa_id: empresa.id, ...body }).select('*').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.post(
+  '/:slug/mensalidades/planos/:id/assinar',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ cliente_id: z.string().uuid() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const supabase = db();
+    const { data: plano } = await supabase.from('planos_mensalidade').select('*').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle();
+    if (!plano) throw notFound('Plano não encontrado');
+    const hoje = new Date();
+    const candidato = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), plano.dia_vencimento));
+    const vencimento = (candidato > hoje ? candidato : new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth() + 1, plano.dia_vencimento))).toISOString().slice(0, 10);
+    const { data, error } = await supabase
+      .from('assinaturas_mensalidade')
+      .insert({ empresa_id: empresa.id, plano_id: plano.id, cliente_id: body.cliente_id, proximo_vencimento: vencimento })
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/mensalidades/cobrancas/:id/pago',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const { data, error } = await db()
+      .from('cobrancas_mensalidade')
+      .update({ status: 'pago', pago_em: new Date().toISOString() })
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Cobrança não encontrada');
+    res.json(data);
+  }),
+);
+
+function exigirVales(empresa: { plano: string }): void {
+  if (empresa.plano !== 'completo') {
+    throw forbidden('O vale-presente está disponível no plano Completo. Faça upgrade na aba Pagamento.');
+  }
+}
+
+router.get(
+  '/:slug/vales',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirVales(empresa);
+    const { data, error } = await db().from('vales_presente').select('*').eq('empresa_id', empresa.id).order('criado_em', { ascending: false });
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/vales',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ valor: z.number().positive().max(100000), comprador_nome: z.string().trim().max(120).optional(), presenteado_nome: z.string().trim().max(120).optional() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirVales(empresa);
+    const codigo = `VALE-${Math.random().toString(36).slice(2, 6).toUpperCase()}${Math.floor(1000 + Math.random() * 9000)}`;
+    const { data, error } = await db()
+      .from('vales_presente')
+      .insert({ empresa_id: empresa.id, codigo, valor: body.valor, saldo: body.valor, comprador_nome: body.comprador_nome ?? null, presenteado_nome: body.presenteado_nome ?? null })
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.get(
+  '/:slug/financeiro/horarios-pico',
+  requireFinanceiro,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const desde = new Date(Date.now() - 90 * 86_400_000).toISOString();
+    const { data } = await db()
+      .from('agendamentos')
+      .select('data_hora_inicio')
+      .eq('empresa_id', empresa.id)
+      .in('status', ['agendado', 'concluido'])
+      .gte('data_hora_inicio', desde);
+    const contagem = new Map<string, number>();
+    for (const a of data ?? []) {
+      const local = new Date(new Date(a.data_hora_inicio).getTime() - 3 * 60 * 60_000);
+      const chave = `${local.getUTCDay()}-${String(local.getUTCHours()).padStart(2, '0')}:00`;
+      contagem.set(chave, (contagem.get(chave) ?? 0) + 1);
+    }
+    const dias = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const ranking = [...contagem.entries()]
+      .map(([chave, total]) => { const [dia, hora] = chave.split('-'); return { dia_semana: dias[Number(dia)], hora, total }; })
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8);
+    res.json({ ranking });
   }),
 );
 
@@ -1686,6 +1830,27 @@ router.get(
     } catch {
       receitaComandas = 0;
     }
+    // Mensalidades pagas no período.
+    let receitaMensalidades = 0;
+    try {
+      const { data: cobrancasPagas } = await supabase
+        .from('cobrancas_mensalidade')
+        .select('valor, pago_em')
+        .eq('empresa_id', empresa.id)
+        .eq('status', 'pago')
+        .gte('pago_em', inicio.toISOString())
+        .lt('pago_em', fim.toISOString());
+      for (const c of cobrancasPagas ?? []) {
+        receitaMensalidades += Number(c.valor ?? 0);
+        const dia = new Date(new Date(c.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+        atual.receita += Number(c.valor ?? 0);
+        porDia.set(dia, atual);
+      }
+      receita += receitaMensalidades;
+    } catch {
+      receitaMensalidades = 0;
+    }
     // Pacotes: a receita entra na venda (o uso zera o preço do
     // agendamento, então não conta duas vezes).
     let receitaPacotes = 0;
@@ -1719,6 +1884,7 @@ router.get(
         receita,
         receita_pacotes: receitaPacotes,
         receita_comandas: receitaComandas,
+        receita_mensalidades: receitaMensalidades,
         custo_produtos: custoProdutos,
         comissao,
         custo_whatsapp: custoWhatsapp,
