@@ -90,12 +90,14 @@ function montarTextoServico(tipo: string, p: Record<string, string>): string {
     return `Oi! Para agendar seu horário, é só acessar: ${p.link ?? ''}`;
   }
   if (tipo === 'confirmacao') {
-    return `Agendamento confirmado! ${p.servico ?? 'Seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. Te esperamos! — ${p.empresa ?? ''}`.trim();
+    const base = `Agendamento confirmado! ${p.servico ?? 'Seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. Te esperamos! — ${p.empresa ?? ''}`.trim();
+    return p.mapa ? `${base}\n📍 Como chegar: ${p.mapa}` : base;
   }
   if (tipo === 'oferta_vaga') {
     return `Oi, ${p.cliente ?? ''}! Abriu um horário: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. Quer ficar com ele? Responda em até 30 minutos. — ${p.empresa ?? ''}`.trim();
   }
-  return `Lembrete: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. — ${p.empresa ?? ''}`.trim();
+  const lembrete = `Lembrete: ${p.servico ?? 'seu serviço'} com ${p.profissional ?? ''}, ${p.data_hora ?? ''}. — ${p.empresa ?? ''}`.trim();
+  return p.mapa ? `${lembrete}\n📍 Como chegar: ${p.mapa}` : lembrete;
 }
 
 /**
@@ -345,12 +347,16 @@ export async function enfileirarMensagensAgendamento(empresa: Empresa, dados: Da
     if (!destino) return;
     const inicio = new Date(dados.inicioISO);
     const agora = new Date();
-    const parametros = {
+    const endereco = (empresa as Empresa & { endereco?: string | null }).endereco?.trim();
+    const parametros: Record<string, string> = {
       cliente: dados.clienteNome,
       servico: dados.servicoNome,
       profissional: dados.profissionalNome,
       empresa: empresa.nome_exibicao,
       data_hora: formatarDataHoraBR(dados.inicioISO),
+      ...(endereco
+        ? { mapa: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${empresa.nome_exibicao}, ${endereco}`)}` }
+        : {}),
     };
     const linhas: Record<string, unknown>[] = dados.somenteLembretes
       ? []

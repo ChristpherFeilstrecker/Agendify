@@ -729,7 +729,7 @@ router.get(
     const profissionalId = filtroProfissional(req as never);
     const inicio = instanteDeDataHora(data, '00:00');
     const fim = adicionarMinutos(inicio, 24 * 60);
-    const colunasBase = 'id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone), profissionais(nome), servicos(nome, duracao_minutos)';
+    const colunasBase = 'id, cliente_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone, observacoes, data_nascimento), profissionais(nome), servicos(nome, duracao_minutos)';
     const montarQuery = (colunas: string) => {
       let query = db()
         .from('agendamentos')
@@ -916,6 +916,79 @@ router.put(
       });
     }
     res.json(data);
+  }),
+);
+
+router.put(
+  '/:slug/clientes/:id',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        observacoes: z.string().trim().max(1000).nullable().optional(),
+        data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('clientes')
+      .update(body)
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('id, nome, telefone, observacoes, data_nascimento')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Cliente não encontrado');
+    res.json(data);
+  }),
+);
+
+router.get(
+  '/:slug/clientes/resumo',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const supabase = db();
+    const hoje = new Date();
+    const mesAtual = hoje.getMonth() + 1;
+    const { data: clientes } = await supabase
+      .from('clientes')
+      .select('id, nome, telefone, data_nascimento, observacoes')
+      .eq('empresa_id', empresa.id)
+      .order('nome');
+    const aniversariantes = (clientes ?? [])
+      .filter((c) => c.data_nascimento && Number(String(c.data_nascimento).slice(5, 7)) === mesAtual)
+      .map((c) => ({ ...c, dia: Number(String(c.data_nascimento).slice(8, 10)) }))
+      .sort((a, b) => a.dia - b.dia);
+    const limite = new Date(Date.now() - 45 * 86_400_000).toISOString();
+    const { data: concluidos } = await supabase
+      .from('agendamentos')
+      .select('cliente_id, data_hora_inicio, servicos(nome)')
+      .eq('empresa_id', empresa.id)
+      .eq('status', 'concluido')
+      .order('data_hora_inicio', { ascending: false })
+      .limit(1000);
+    const ultimo = new Map<string, { inicio: string; servico: string }>();
+    for (const a of concluidos ?? []) {
+      if (!ultimo.has(a.cliente_id)) {
+        ultimo.set(a.cliente_id, { inicio: a.data_hora_inicio, servico: (a.servicos as unknown as { nome: string } | null)?.nome ?? '' });
+      }
+    }
+    const { data: futuros } = await supabase
+      .from('agendamentos')
+      .select('cliente_id')
+      .eq('empresa_id', empresa.id)
+      .eq('status', 'agendado')
+      .gte('data_hora_inicio', hoje.toISOString());
+    const comFuturo = new Set((futuros ?? []).map((f) => f.cliente_id));
+    const sumidas = (clientes ?? [])
+      .filter((c) => {
+        const u = ultimo.get(c.id);
+        return u && u.inicio < limite && !comFuturo.has(c.id);
+      })
+      .map((c) => ({ ...c, ultimo_atendimento: ultimo.get(c.id)?.inicio, ultimo_servico: ultimo.get(c.id)?.servico }))
+      .sort((a, b) => String(a.ultimo_atendimento).localeCompare(String(b.ultimo_atendimento)));
+    res.json({ aniversariantes, sumidas });
   }),
 );
 
@@ -1248,6 +1321,7 @@ router.put(
         avaliacao_horas_apos: z.number().int().min(1).max(72).optional(),
         google_avaliacao_url: z.string().trim().max(500).nullable().optional(),
         aniversario_frase: z.string().trim().max(300).nullable().optional(),
+        endereco: z.string().trim().max(300).nullable().optional(),
         retorno_frase: z.string().trim().max(300).nullable().optional(),
       })
       .parse(req.body);

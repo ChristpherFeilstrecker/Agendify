@@ -39,7 +39,8 @@ interface AgendaItem {
   sinal_status?: string | null;
   sinal_valor?: number | null;
   cancelado_motivo?: string | null;
-  clientes?: { nome: string; telefone: string } | null;
+  cliente_id?: string;
+  clientes?: { nome: string; telefone: string; observacoes?: string | null; data_nascimento?: string | null } | null;
   profissionais?: { nome: string } | null;
   servicos?: { nome: string } | null;
 }
@@ -90,7 +91,7 @@ export default function Admin() {
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
   const [listaEspera, setListaEspera] = useState<EntradaEspera[]>([]);
   const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
-  const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados'>('agenda');
+  const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados' | 'clientes'>('agenda');
   const [formListaEspera, setFormListaEspera] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO() });
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -98,9 +99,11 @@ export default function Admin() {
   const [horarios, setHorarios] = useState<Horario[]>([]);
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
+  const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; observacoes: string; data_nascimento: string } | null>(null);
+  const [resumoClientes, setResumoClientes] = useState<{ aniversariantes: Array<{ id: string; nome: string; telefone: string; dia: number }>; sumidas: Array<{ id: string; nome: string; telefone: string; ultimo_atendimento?: string; ultimo_servico?: string }> } | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
-  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null; aniversario_frase?: string | null; retorno_frase?: string | null }>({});
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null; aniversario_frase?: string | null; retorno_frase?: string | null; endereco?: string | null }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
@@ -595,6 +598,7 @@ export default function Admin() {
               <button className={`btn ${subAbaAgenda === 'espera' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('espera')}>Lista de espera{listaEspera.length > 0 ? ` (${listaEspera.length})` : ''}</button>
             )}
             <button className={`btn ${subAbaAgenda === 'cancelados' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('cancelados')}>Cancelados</button>
+            <button className={`btn ${subAbaAgenda === 'clientes' ? '' : 'btn-secundario'}`} onClick={() => { setSubAbaAgenda('clientes'); void acao(async () => { setResumoClientes(await api(`/api/admin/${slug}/clientes/resumo`, {}, token)); }, 'Clientes carregadas.'); }}>Clientes</button>
           </div>
           {subAbaAgenda !== 'espera' && (
           <div className="grade-campos grade-2">
@@ -630,6 +634,7 @@ export default function Admin() {
                 {a.sinal_status === 'pago' && <span className="ok"> · Sinal pago ({formatarPreco(Number(a.sinal_valor ?? 0))})</span>}
                 {a.sinal_status === 'retido' && <span className="muted"> · Sinal retido</span>}
                 {a.sinal_status === 'devolvido' && <span className="muted"> · Sinal devolvido</span>}
+                {a.clientes?.observacoes && <div className="muted">📝 {a.clientes.observacoes}</div>}
                 <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.profissionais?.nome} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
                 {a.status === 'cancelado' && a.cancelado_motivo === 'telefone_incorreto' && (
                   <div className="erro">Cancelado: o número informou que não fez este agendamento (telefone incorreto). Horário liberado.</div>
@@ -639,6 +644,9 @@ export default function Admin() {
                 )}
               </div>
               <div className="acoes">
+                {a.cliente_id && (
+                  <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' })}>Ficha</button>
+                )}
                 {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !a.pago }) }, token); }, a.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.')}>{a.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
                 )}
@@ -683,6 +691,48 @@ export default function Admin() {
                 </div>
               ))}
             </>
+          )}
+          {subAbaAgenda === 'clientes' && (
+            <div>
+              <h2>Aniversariantes do mês</h2>
+              {!resumoClientes && <p className="muted">Carregando…</p>}
+              {resumoClientes && resumoClientes.aniversariantes.length === 0 && <p className="muted">Nenhuma aniversariante cadastrada neste mês. Cadastre o aniversário no botão Ficha de cada cliente.</p>}
+              {resumoClientes?.aniversariantes.map((c) => (
+                <div className="linha" key={c.id}>
+                  <div><strong>{c.nome}</strong> ({c.telefone})<div className="muted">Aniversário dia {c.dia}</div></div>
+                  <div className="acoes">
+                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: '', data_nascimento: '' })}>Ficha</button>
+                  </div>
+                </div>
+              ))}
+              <h2 style={{ marginTop: 24 }}>Clientes que sumiram (45+ dias sem atender)</h2>
+              {resumoClientes && resumoClientes.sumidas.length === 0 && <p className="muted">Nenhuma cliente sumida. Agenda em dia!</p>}
+              {resumoClientes?.sumidas.map((c) => (
+                <div className="linha" key={c.id}>
+                  <div><strong>{c.nome}</strong> ({c.telefone})<div className="muted">Último atendimento: {c.ultimo_atendimento ? new Date(c.ultimo_atendimento).toLocaleDateString('pt-BR') : '—'}{c.ultimo_servico ? ` · ${c.ultimo_servico}` : ''}</div></div>
+                  <div className="acoes">
+                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: '', data_nascimento: '' })}>Ficha</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {fichaCliente && (
+            <div className="modal-fundo" onClick={() => setFichaCliente(null)}>
+              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+                <h2>Ficha de {fichaCliente.nome}</h2>
+                <label>Observações (preferências, alergias, recados)</label>
+                <textarea value={fichaCliente.observacoes} onChange={(e) => setFichaCliente({ ...fichaCliente, observacoes: e.target.value })} placeholder="Ex.: alérgica a esmalte X, prefere a Maria, café sem açúcar" />
+                <label>Aniversário</label>
+                <input type="date" value={fichaCliente.data_nascimento} onChange={(e) => setFichaCliente({ ...fichaCliente, data_nascimento: e.target.value })} />
+                <div className="acoes" style={{ marginTop: 16 }}>
+                  <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ observacoes: fichaCliente.observacoes || null, data_nascimento: fichaCliente.data_nascimento || null }) }, token); setFichaCliente(null); await carregarAgenda(); }, 'Ficha salva.')}>Salvar ficha</button>
+                  <button className="btn btn-secundario" onClick={() => setFichaCliente(null)}>Voltar</button>
+                </div>
+              </div>
+            </div>
           )}
           {subAbaAgenda === 'espera' && perfil?.plano === 'completo' && (
             <div>
@@ -1535,7 +1585,7 @@ export default function Admin() {
         <div className="card">
           {master && (<>
           <h2>Perfil da empresa</h2>
-          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null, sinal_ativo: Boolean(perfil.sinal_ativo), sinal_tipo: perfil.sinal_tipo === 'percentual' ? 'percentual' : 'fixo', sinal_valor: Number(perfil.sinal_valor ?? 15), sinal_prazo_min: Number(perfil.sinal_prazo_min ?? 15), sinal_devolucao_horas: Number(perfil.sinal_devolucao_horas ?? 24), google_avaliacao_url: perfil.google_avaliacao_url || null }) }, token); }, 'Perfil salvo.'); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url || null, cor_primaria: perfil.cor_primaria || null, cor_secundaria: perfil.cor_secundaria || null, pix_qr_code_url: perfil.pix_qr_code_url || null, pix_copia_cola: perfil.pix_copia_cola || null, pix_chave: perfil.pix_chave || null, pix_nome_recebedor: perfil.pix_nome_recebedor || null, pix_cidade: perfil.pix_cidade || null, whatsapp_telefone: perfil.whatsapp_telefone || null, sinal_ativo: Boolean(perfil.sinal_ativo), sinal_tipo: perfil.sinal_tipo === 'percentual' ? 'percentual' : 'fixo', sinal_valor: Number(perfil.sinal_valor ?? 15), sinal_prazo_min: Number(perfil.sinal_prazo_min ?? 15), sinal_devolucao_horas: Number(perfil.sinal_devolucao_horas ?? 24), google_avaliacao_url: perfil.google_avaliacao_url || null, endereco: perfil.endereco || null }) }, token); }, 'Perfil salvo.'); }}>
             <label>Nome de exibição</label><input value={perfil.nome_exibicao ?? ''} onChange={(e) => setPerfil({ ...perfil, nome_exibicao: e.target.value })} />
             <CampoImagem rotulo="Logo/imagem da empresa" valor={perfil.imagem_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, imagem_url: url })} aoEnviar={enviarImagem} ajuda="Aparece na tela de login da cliente. Envie o arquivo ou cole uma URL." />
             <div className="grade-campos grade-2">
@@ -1576,6 +1626,10 @@ export default function Admin() {
                 </div>
               </div>
             )}
+            <h3 style={{ marginTop: 24 }}>Endereço do negócio</h3>
+            <p className="muted">Com o endereço cadastrado, a confirmação e os lembretes no WhatsApp levam o link "Como chegar" no mapa — a cliente nova não se perde.</p>
+            <label>Endereço (rua, número, bairro, cidade)</label>
+            <input value={perfil.endereco ?? ''} onChange={(e) => setPerfil({ ...perfil, endereco: e.target.value })} placeholder="Ex.: Av. Bento Gonçalves, 1817, Rio Branco, Rolante/RS" />
             <h3 style={{ marginTop: 24 }}>Avaliação no Google</h3>
             <p className="muted">Cole o link de avaliação do seu negócio no Google (o que abre direto nas estrelinhas). Com a mensagem automática ligada na aba WhatsApp, a cliente recebe o pedido de avaliação depois do atendimento.</p>
             <label>Link de avaliação do Google</label>
