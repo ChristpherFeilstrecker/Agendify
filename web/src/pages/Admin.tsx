@@ -109,7 +109,20 @@ export default function Admin() {
   const [produtosAg, setProdutosAg] = useState<{ agendamentoId: string; itens: Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }> } | null>(null);
   const [reservasProdutos, setReservasProdutos] = useState<{ reservas: Array<{ id: string; cliente_nome: string; cliente_telefone: string; forma_pagamento: string; status: string; total: number; criado_em: string; agendamentos?: { data_hora_inicio: string; servicos?: { nome: string } | null } | null; produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }> }>; balcao: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string | null; fechado_em?: string | null; comanda_itens?: Array<{ descricao: string; quantidade: number; valor_unitario: number; produto_id?: string | null }> }> } | null>(null);
   const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3 });
+  const [pixCrediario, setPixCrediario] = useState<{ titulo: string; valor: number; copia_cola: string; qr_code_url: string; reservaId: string; parcelaId?: string; integral: boolean } | null>(null);
   const [vendasCrediario, setVendasCrediario] = useState<Array<{ id: string; cliente_nome: string; cliente_telefone: string; total: number; status: string; produto_reserva_itens?: Array<{ nome: string; quantidade: number }>; produto_parcelas?: Array<{ id: string; numero: number; valor: number; vencimento: string; status: string; pago_em?: string | null }> }> | null>(null);
+  async function recarregarCrediario() {
+    const r = await api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token);
+    setVendasCrediario(r.vendas ?? []);
+  }
+  async function abrirPixParcela(venda: { id: string; cliente_nome: string }, p: { id: string; numero: number; valor: number }, totalParcelas: number) {
+    const r = await api<{ valor: number; copia_cola: string; qr_code_url: string }>(`/api/admin/${slug}/produto-parcelas/${p.id}/pix`, { method: 'POST' }, token);
+    setPixCrediario({ titulo: `${p.numero === 0 ? 'Entrada' : `Parcela ${p.numero}/${totalParcelas}`} de ${venda.cliente_nome}`, valor: r.valor, copia_cola: r.copia_cola, qr_code_url: r.qr_code_url, reservaId: venda.id, parcelaId: p.id, integral: false });
+  }
+  async function abrirPixIntegral(venda: { id: string; cliente_nome: string }) {
+    const r = await api<{ valor: number; copia_cola: string; qr_code_url: string }>(`/api/admin/${slug}/produto-reservas/${venda.id}/pix-integral`, { method: 'POST' }, token);
+    setPixCrediario({ titulo: `Quitar tudo de ${venda.cliente_nome}`, valor: r.valor, copia_cola: r.copia_cola, qr_code_url: r.qr_code_url, reservaId: venda.id, integral: true });
+  }
   const [despesas, setDespesas] = useState<Array<{ id: string; descricao: string; categoria: string; valor: number; vencimento: string; pago: boolean; recorrente: boolean; origem_id?: string | null }> | null>(null);
   const [mesFinanceiro, setMesFinanceiro] = useState(() => new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 7));
   const [novaDespesa, setNovaDespesa] = useState({ descricao: '', categoria: 'Aluguel', valor: '', vencimento: '', recorrente: false });
@@ -1761,6 +1774,12 @@ export default function Admin() {
               <div className="card" key={venda.id} style={{ marginTop: 12 }}>
                 <strong>{venda.cliente_nome}</strong> ({venda.cliente_telefone}) · {formatarPreco(venda.total)}
                 <div className="muted">{(venda.produto_reserva_itens ?? []).map((i) => `${i.quantidade}× ${i.nome}`).join(', ')}{entrada ? ` · entrada ${formatarPreco(entrada.valor)} (${entrada.status === 'pago' ? 'paga' : 'pendente'})` : ' · sem entrada'} · {pagas - (entrada?.status === 'pago' ? 1 : 0)}/{totalParcelas} parcelas pagas</div>
+                {parcelas.some((p) => p.status === 'pendente') && (
+                  <div className="acoes" style={{ marginTop: 8 }}>
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { await abrirPixIntegral(venda); }, 'QR Code do valor integral gerado.')}>Pagar valor integral</button>
+                    <span className="muted">Falta {formatarPreco(parcelas.filter((p) => p.status === 'pendente').reduce((soma, p) => soma + Number(p.valor), 0))}</span>
+                  </div>
+                )}
                 {parcelas.map((p) => (
                   <div className="linha" key={p.id}>
                     <span>{p.numero === 0 ? 'Entrada' : `Parcela ${p.numero}/${totalParcelas}`} · {formatarPreco(p.valor)} · {p.status === 'pago' ? 'paga' : p.status === 'cancelado' ? 'cancelada' : 'pendente'}</span>
@@ -1768,12 +1787,35 @@ export default function Admin() {
                       <input type="date" defaultValue={p.vencimento} id={`parcela-venc-${p.id}`} disabled={p.status !== 'pendente'} />
                       {p.status === 'pendente' && <button className="btn btn-secundario" onClick={() => acao(async () => { const venc = (document.getElementById(`parcela-venc-${p.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produto-parcelas/${p.id}`, { method: 'PUT', body: JSON.stringify({ vencimento: venc }) }, token); const r = await api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token); setVendasCrediario(r.vendas ?? []); }, 'Vencimento atualizado.')}>Salvar vencimento</button>}
                       {p.status === 'pendente' && <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-parcelas/${p.id}`, { method: 'PUT', body: JSON.stringify({ status: 'pago' }) }, token); const r = await api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token); setVendasCrediario(r.vendas ?? []); }, 'Parcela marcada como paga e lançada no financeiro.')}>Marcar pago</button>}
+                      {p.status === 'pendente' && <button className="btn btn-secundario" onClick={() => acao(async () => { await abrirPixParcela(venda, p, totalParcelas); }, 'QR Code gerado.')}>QR Code</button>}
+                      {p.status === 'pendente' && <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-parcelas/${p.id}/enviar-whatsapp`, { method: 'POST' }, token); }, 'Pix enviado no WhatsApp da cliente.')}>Enviar no WhatsApp</button>}
                     </span>
                   </div>
                 ))}
               </div>
             );
           })}
+          {pixCrediario && (
+            <div className="modal-fundo" onClick={() => setPixCrediario(null)}>
+              <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <h3>{pixCrediario.titulo}</h3>
+                <p><strong>{formatarPreco(pixCrediario.valor)}</strong></p>
+                {pixCrediario.qr_code_url && <img className="qr" src={pixCrediario.qr_code_url} alt="QR Code Pix" />}
+                <p className="muted">Pix copia e cola:</p>
+                <p style={{ wordBreak: 'break-all', fontSize: 13 }}>{pixCrediario.copia_cola}</p>
+                <div className="acoes">
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await navigator.clipboard.writeText(pixCrediario.copia_cola); }, 'Pix copia e cola copiado.')}>Copiar Pix</button>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/${pixCrediario.integral ? `produto-reservas/${pixCrediario.reservaId}/enviar-whatsapp-integral` : `produto-parcelas/${pixCrediario.parcelaId}/enviar-whatsapp`}`, { method: 'POST' }, token); }, 'Pix enviado no WhatsApp da cliente.')}>Enviar no WhatsApp</button>
+                  {pixCrediario.integral ? (
+                    <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-reservas/${pixCrediario.reservaId}/pagar-integral`, { method: 'POST' }, token); setPixCrediario(null); await recarregarCrediario(); }, 'Venda quitada e lançada no financeiro.')}>Marcar pago integral</button>
+                  ) : (
+                    <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-parcelas/${pixCrediario.parcelaId}`, { method: 'PUT', body: JSON.stringify({ status: 'pago' }) }, token); setPixCrediario(null); await recarregarCrediario(); }, 'Parcela marcada como paga e lançada no financeiro.')}>Marcar pago</button>
+                  )}
+                  <button className="btn btn-secundario" onClick={() => setPixCrediario(null)}>Fechar</button>
+                </div>
+              </div>
+            </div>
+          )}
           <h3 style={{ marginTop: 24 }}>Despesas e contas a pagar</h3>
           <p className="muted">Aluguel, luz, fornecedor… lance aqui e marque quando pagar. As despesas pagas entram no lucro e no demonstrativo do mês. Marque "repete todo mês" para o sistema criar a conta automaticamente nos próximos meses.</p>
           <div className="acoes">

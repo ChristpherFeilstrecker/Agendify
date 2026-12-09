@@ -6,8 +6,8 @@ import { buscarEmpresaPorSlug, db, siteAdicionalAtivo, siteInfo } from '../servi
 import { ABAS_PADRAO_PROFISSIONAL, ABAS_PROFISSIONAL, assinarToken, authAdmin, requireAba, requireAlgumaAba, requireFinanceiro, requireMaster } from '../middleware/authAdmin';
 import { asyncHandler } from '../middleware/errorHandler';
 import { badRequest, forbidden, notFound, unauthorized, unavailable } from '../utils/errors';
-import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp, somenteDigitos, telefoneValido } from '../utils/phoneDates';
-import { buscarConexao, custoWhatsappPeriodo, enfileirarMensagensAgendamento, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
+import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp, somenteDigitos, telefoneCanonicoMeta, telefoneValido } from '../utils/phoneDates';
+import { buscarConexao, custoWhatsappPeriodo, enviarTextoServicoMetaCloud, enfileirarMensagensAgendamento, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { garantirSemColisao } from '../services/disponibilidadeService';
 import { planoDe } from '../config/planos';
 import { buscarConfigPlataforma, competenciaDe, limiteAbsorcaoWhatsappTeste, listarMesesAssinatura } from '../services/pagamentoService';
@@ -887,6 +887,129 @@ router.put(
     const { data, error } = await supabase.from('produto_parcelas').update(atualizacao).eq('id', String(req.params.id)).select('*').maybeSingle();
     if (error) throw error;
     res.json(data);
+  }),
+);
+
+async function carregarParcelaCrediario(empresaId: string, parcelaId: string) {
+  const supabase = db();
+  const { data: parcela } = await supabase.from('produto_parcelas').select('id, reserva_id, numero, valor, vencimento, status').eq('id', parcelaId).maybeSingle();
+  if (!parcela) throw notFound('Parcela não encontrada');
+  const { data: reserva } = await supabase.from('produto_reservas').select('id, cliente_nome, cliente_telefone, status, total').eq('id', parcela.reserva_id).eq('empresa_id', empresaId).maybeSingle();
+  if (!reserva) throw notFound('Parcela não encontrada');
+  const { data: todas } = await supabase.from('produto_parcelas').select('numero').eq('reserva_id', reserva.id).gt('numero', 0);
+  return { parcela, reserva, totalParcelas: (todas ?? []).length };
+}
+
+function rotuloParcela(numero: number, totalParcelas: number): string {
+  return numero === 0 ? 'a entrada' : `a parcela ${numero}/${totalParcelas}`;
+}
+
+async function gerarPixCrediario(empresa: { pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; nome_exibicao: string }, valor: number, txidBase: string) {
+  if (!empresa.pix_chave) throw badRequest('Cadastre a chave Pix da empresa na aba Pagamento para gerar o QR Code.');
+  return gerarPixComValor({
+    chave: empresa.pix_chave,
+    nomeRecebedor: empresa.pix_nome_recebedor || empresa.nome_exibicao,
+    cidade: empresa.pix_cidade || 'BRASIL',
+    valor,
+    txid: txidBase.replace(/-/g, '').slice(0, 25),
+  });
+}
+
+async function enviarPixWhatsappCrediario(empresa: { id: string; nome_exibicao: string; demo?: boolean | null }, telefone: string, texto: string) {
+  if (empresa.demo) throw badRequest('Empresa de demonstração não envia WhatsApp. O QR Code e o copia e cola estão na tela para você testar.');
+  const conexao = await buscarConexao(empresa.id);
+  if (!conexao) throw badRequest('Conecte o WhatsApp da empresa na aba WhatsApp para enviar a cobrança.');
+  const destino = telefoneCanonicoMeta(telefone) ?? normalizarWhatsapp(telefone);
+  if (!destino) throw badRequest('Telefone da cliente inválido para WhatsApp.');
+  await enviarTextoServicoMetaCloud(conexao as never, destino, texto);
+}
+
+router.post(
+  '/:slug/produto-parcelas/:id/pix',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const { parcela, reserva, totalParcelas } = await carregarParcelaCrediario(empresa.id, String(req.params.id));
+    if (parcela.status !== 'pendente') throw badRequest('Esta parcela não está pendente.');
+    const pix = await gerarPixCrediario(empresa, Number(parcela.valor), parcela.id);
+    res.json({ valor: Number(parcela.valor), copia_cola: pix.copia_cola, qr_code_url: pix.qr_code_url, cliente_nome: reserva.cliente_nome, rotulo: rotuloParcela(parcela.numero, totalParcelas), vencimento: parcela.vencimento });
+  }),
+);
+
+router.post(
+  '/:slug/produto-parcelas/:id/enviar-whatsapp',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const { parcela, reserva, totalParcelas } = await carregarParcelaCrediario(empresa.id, String(req.params.id));
+    if (parcela.status !== 'pendente') throw badRequest('Esta parcela não está pendente.');
+    const pix = await gerarPixCrediario(empresa, Number(parcela.valor), parcela.id);
+    const valor = `R$ ${Number(parcela.valor).toFixed(2).replace('.', ',')}`;
+    const venc = String(parcela.vencimento).split('-').reverse().join('/');
+    const texto = `Olá, ${reserva.cliente_nome}! Segue o Pix de ${rotuloParcela(parcela.numero, totalParcelas)} do seu produto na ${empresa.nome_exibicao}: ${valor} (vencimento ${venc}).\n\nPague pelo Pix copia e cola:\n${pix.copia_cola}\n\nQualquer dúvida, é só responder por aqui. Obrigada! 💛`;
+    await enviarPixWhatsappCrediario(empresa, reserva.cliente_telefone, texto);
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/produto-reservas/:id/pix-integral',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: reserva } = await supabase.from('produto_reservas').select('id, cliente_nome, cliente_telefone, status').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!reserva) throw notFound('Venda não encontrada');
+    const { data: pendentes } = await supabase.from('produto_parcelas').select('id, valor').eq('reserva_id', reserva.id).eq('status', 'pendente');
+    const lista = pendentes ?? [];
+    if (lista.length === 0) throw badRequest('Não há nada pendente nesta venda.');
+    const total = lista.reduce((soma, p) => soma + Number(p.valor), 0);
+    const pix = await gerarPixCrediario(empresa, total, reserva.id);
+    res.json({ valor: total, copia_cola: pix.copia_cola, qr_code_url: pix.qr_code_url, cliente_nome: reserva.cliente_nome, parcelas_pendentes: lista.length });
+  }),
+);
+
+router.post(
+  '/:slug/produto-reservas/:id/enviar-whatsapp-integral',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: reserva } = await supabase.from('produto_reservas').select('id, cliente_nome, cliente_telefone, status').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!reserva) throw notFound('Venda não encontrada');
+    const { data: pendentes } = await supabase.from('produto_parcelas').select('id, valor').eq('reserva_id', reserva.id).eq('status', 'pendente');
+    const lista = pendentes ?? [];
+    if (lista.length === 0) throw badRequest('Não há nada pendente nesta venda.');
+    const total = lista.reduce((soma, p) => soma + Number(p.valor), 0);
+    const pix = await gerarPixCrediario(empresa, total, reserva.id);
+    const valor = `R$ ${total.toFixed(2).replace('.', ',')}`;
+    const texto = `Olá, ${reserva.cliente_nome}! Segue o Pix para quitar o valor que falta do seu produto na ${empresa.nome_exibicao}: ${valor}.\n\nPague pelo Pix copia e cola:\n${pix.copia_cola}\n\nQualquer dúvida, é só responder por aqui. Obrigada! 💛`;
+    await enviarPixWhatsappCrediario(empresa, reserva.cliente_telefone, texto);
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/produto-reservas/:id/pagar-integral',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: reserva } = await supabase.from('produto_reservas').select('id').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!reserva) throw notFound('Venda não encontrada');
+    const { data: atualizadas, error } = await supabase
+      .from('produto_parcelas')
+      .update({ status: 'pago', pago_em: new Date().toISOString() })
+      .eq('reserva_id', reserva.id)
+      .eq('status', 'pendente')
+      .select('id');
+    if (error) throw error;
+    res.json({ ok: true, parcelas_pagas: (atualizadas ?? []).length });
   }),
 );
 
