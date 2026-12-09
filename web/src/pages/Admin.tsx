@@ -230,7 +230,11 @@ export default function Admin() {
   const carregarAgenda = useCallback(async () => {
     setCarregandoAgenda(true);
     if (!token) return;
-    setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
+    try {
+      setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
+    } finally {
+      setCarregandoAgenda(false);
+    }
     if (perfil?.plano === 'completo') {
       setListaEspera(await api<EntradaEspera[]>(`/api/admin/${slug}/lista-espera`, {}, token).catch(() => []));
     }
