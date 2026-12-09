@@ -229,6 +229,32 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .nome-com-selo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .check-linha { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; margin: 16px 0 4px; cursor: pointer; }
 .check-linha input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: #7C3AED; }
+.check-linha input[type="radio"] { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--cor-primaria, #7C3AED); }
+
+/* Opções de forma de pagamento (reserva de produtos) */
+.formas-pagamento { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.forma-opcao { display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--borda); border-radius: 12px; padding: 12px 14px; cursor: pointer; font-weight: 500; margin: 0; transition: border-color .15s, background .15s; }
+.forma-opcao input[type="radio"] { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--cor-primaria, #7C3AED); }
+.forma-opcao.selecionada { border-color: var(--cor-primaria, #7C3AED); background: color-mix(in srgb, var(--cor-primaria, #7C3AED) 7%, #fff); }
+.forma-opcao small { display: block; font-weight: 400; color: #6b7280; margin-top: 2px; }
+.crediario-campos { border: 1.5px solid var(--borda); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.crediario-campos label { margin-top: 8px; }
+.crediario-campos label:first-child { margin-top: 0; }
+
+/* Abas da área da cliente (Agendar / Produtos / Meus agendamentos) */
+.abas-cliente { display: flex; gap: 8px; margin: 14px 0 18px; }
+.abas-cliente a { flex: 1; text-align: center; padding: 10px 8px; border-radius: 999px; border: 1.5px solid var(--borda); color: inherit; text-decoration: none; font-weight: 600; font-size: 14.5px; background: #fff; }
+.abas-cliente a.ativa { background: var(--cor-primaria, #7C3AED); border-color: var(--cor-primaria, #7C3AED); color: #fff; }
+
+/* Demonstrativo: rótulo e valor lado a lado também no celular */
+@media (max-width: 640px) {
+  .demonstrativo .linha { flex-direction: row; align-items: center; }
+  .demonstrativo .linha > span:last-child { margin-left: auto; white-space: nowrap; }
+  /* Barra inferior do admin: caber mais abas sem arrastar */
+  .admin-nav-inferior button { min-width: 54px; font-size: 10.5px; padding: 6px 2px; }
+  /* Botão flutuante de WhatsApp menor no celular */
+  .landing-whats-fixo { width: 48px; height: 48px; right: 12px; bottom: 12px; }
+}
 .login-card select { width: 100%; }
 .login-card h3 { margin-bottom: 6px; }
 .landing .btn { color: #fff; }

@@ -115,6 +115,11 @@ export default function MeusAgendamentos() {
 
   return (
     <div className="container">
+      <nav className="abas-cliente">
+        <Link to={`/servicos/${slug}`}>Agendar</Link>
+        <Link to={`/produtos/${slug}`}>Produtos</Link>
+        <Link className="ativa" to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link>
+      </nav>
       <div className="card">
         <h1>Meus agendamentos</h1>
         <form

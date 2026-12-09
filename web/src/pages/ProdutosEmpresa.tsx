@@ -111,9 +111,14 @@ export default function ProdutosEmpresa() {
 
   return (
     <div className="container">
+      <nav className="abas-cliente">
+        <Link to={`/servicos/${slug}`}>Agendar</Link>
+        <Link className="ativa" to={`/produtos/${slug}`}>Produtos</Link>
+        <Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link>
+      </nav>
       <div className="card">
         <h1>Produtos</h1>
-        <p className="muted">Escolha o que quer levar, reserve e retire no salão.</p>
+        <p className="muted">Escolha o que quer levar, reserve e retire no salão — sem precisar agendar serviço.</p>
         {carregando && <p className="muted"><span className="spinner" /> Carregando produtos…</p>}
         {!carregando && produtos.length === 0 && <p className="muted">Nenhum produto à venda no momento.</p>}
         {produtos.map((p) => (
@@ -137,12 +142,14 @@ export default function ProdutosEmpresa() {
               </>
             )}
             <label>Como quer pagar? (total {formatarPreco(total)})</label>
-            {formas.pix && <label className="check-linha"><input type="radio" name="forma" checked={forma === 'pix'} onChange={() => setForma('pix')} /> Pix (recebe o código para pagar)</label>}
-            {formas.cartao && <label className="check-linha"><input type="radio" name="forma" checked={forma === 'cartao'} onChange={() => setForma('cartao')} /> Cartão na retirada</label>}
-            {formas.dinheiro && <label className="check-linha"><input type="radio" name="forma" checked={forma === 'dinheiro'} onChange={() => setForma('dinheiro')} /> Dinheiro na retirada</label>}
-            {formas.crediario && <label className="check-linha"><input type="radio" name="forma" checked={forma === 'crediario'} onChange={() => setForma('crediario')} /> Crediário (parcelado direto com o salão, sem cartão)</label>}
+            <div className="formas-pagamento">
+              {formas.pix && <label className={`forma-opcao${forma === 'pix' ? ' selecionada' : ''}`}><input type="radio" name="forma" checked={forma === 'pix'} onChange={() => setForma('pix')} /><span>Pix<small>Recebe o código para pagar agora</small></span></label>}
+              {formas.cartao && <label className={`forma-opcao${forma === 'cartao' ? ' selecionada' : ''}`}><input type="radio" name="forma" checked={forma === 'cartao'} onChange={() => setForma('cartao')} /><span>Cartão<small>Paga na retirada</small></span></label>}
+              {formas.dinheiro && <label className={`forma-opcao${forma === 'dinheiro' ? ' selecionada' : ''}`}><input type="radio" name="forma" checked={forma === 'dinheiro'} onChange={() => setForma('dinheiro')} /><span>Dinheiro<small>Paga na retirada</small></span></label>}
+              {formas.crediario && <label className={`forma-opcao${forma === 'crediario' ? ' selecionada' : ''}`}><input type="radio" name="forma" checked={forma === 'crediario'} onChange={() => setForma('crediario')} /><span>Crediário<small>Parcelado direto com o salão, sem cartão</small></span></label>}
+            </div>
             {forma === 'crediario' && (
-              <>
+              <div className="crediario-campos">
                 <label>Em quantas parcelas?</label>
                 <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))}>
                   {Array.from({ length: maxParcelas }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}× de {formatarPreco(Math.max(0, total - (Number(entrada.replace(',', '.')) || 0)) / n)}</option>)}
@@ -150,7 +157,7 @@ export default function ProdutosEmpresa() {
                 <label>Entrada (opcional, paga agora no Pix)</label>
                 <input value={entrada} onChange={(e) => setEntrada(e.target.value)} placeholder="0,00" inputMode="decimal" />
                 <p className="muted">As parcelas vencem uma por mês. Um dia antes de cada vencimento, te mandamos o Pix da parcela no WhatsApp.</p>
-              </>
+              </div>
             )}
           </>
         )}

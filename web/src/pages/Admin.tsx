@@ -1825,7 +1825,7 @@ export default function Admin() {
           <h3 style={{ marginTop: 24 }}>Demonstrativo do mês</h3>
           <p className="muted">O resultado do mês escolhido acima: tudo que entrou, os custos dos atendimentos e as despesas pagas.</p>
           {demonstrativo && (
-            <div className="card">
+            <div className="card demonstrativo">
               <strong>Receitas</strong>
               <div className="linha"><span>Serviços</span><span>{formatarPreco(demonstrativo.receitas.servicos ?? 0)}</span></div>
               <div className="linha"><span>Comandas (balcão)</span><span>{formatarPreco(demonstrativo.receitas.comandas ?? 0)}</span></div>

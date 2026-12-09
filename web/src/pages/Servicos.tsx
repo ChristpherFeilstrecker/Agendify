@@ -16,6 +16,13 @@ export default function Servicos() {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [carregandoServicos, setCarregandoServicos] = useState(false);
+  const [temProdutos, setTemProdutos] = useState(false);
+
+  useEffect(() => {
+    api<{ produtos: unknown[] }>(`/api/${slug}/produtos`)
+      .then((r) => setTemProdutos((r.produtos ?? []).length > 0))
+      .catch(() => undefined);
+  }, [slug]);
 
   useEffect(() => {
     const cache = lerBrandingCache(slug);
@@ -83,6 +90,12 @@ export default function Servicos() {
       </div>
       {erro && <p className="erro">{erro}</p>}
 
+      <nav className="abas-cliente">
+        <Link className="ativa" to={`/servicos/${slug}`}>Agendar</Link>
+        {temProdutos && <Link to={`/produtos/${slug}`}>Produtos</Link>}
+        <Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link>
+      </nav>
+
       <div className="card">
         <h2>1. Profissional</h2>
         {carregando && <p className="muted">Carregando…</p>}
@@ -118,7 +131,6 @@ export default function Servicos() {
         </div>
       )}
 
-      <p><Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link> · <Link to={`/produtos/${slug}`}>Produtos à venda</Link></p>
     </div>
   );
 }

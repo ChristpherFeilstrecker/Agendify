@@ -308,12 +308,14 @@ export default function Agendamento() {
             {itensSelecionados.length > 0 && (
               <>
                 <label>Como quer pagar os produtos? (total {formatarPreco(totalProdutos)})</label>
-                {formasProduto.pix && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'pix'} onChange={() => setFormaProduto('pix')} /> Pix (recebe o código para pagar)</label>}
-                {formasProduto.cartao && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'cartao'} onChange={() => setFormaProduto('cartao')} /> Cartão na retirada</label>}
-                {formasProduto.dinheiro && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'dinheiro'} onChange={() => setFormaProduto('dinheiro')} /> Dinheiro na retirada</label>}
-                {formasProduto.crediario && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'crediario'} onChange={() => setFormaProduto('crediario')} /> Crediário (parcelado direto com o salão, sem cartão)</label>}
+                <div className="formas-pagamento">
+                  {formasProduto.pix && <label className={`forma-opcao${formaProduto === 'pix' ? ' selecionada' : ''}`}><input type="radio" name="forma-produto" checked={formaProduto === 'pix'} onChange={() => setFormaProduto('pix')} /><span>Pix<small>Recebe o código para pagar agora</small></span></label>}
+                  {formasProduto.cartao && <label className={`forma-opcao${formaProduto === 'cartao' ? ' selecionada' : ''}`}><input type="radio" name="forma-produto" checked={formaProduto === 'cartao'} onChange={() => setFormaProduto('cartao')} /><span>Cartão<small>Paga na retirada, no dia do atendimento</small></span></label>}
+                  {formasProduto.dinheiro && <label className={`forma-opcao${formaProduto === 'dinheiro' ? ' selecionada' : ''}`}><input type="radio" name="forma-produto" checked={formaProduto === 'dinheiro'} onChange={() => setFormaProduto('dinheiro')} /><span>Dinheiro<small>Paga na retirada, no dia do atendimento</small></span></label>}
+                  {formasProduto.crediario && <label className={`forma-opcao${formaProduto === 'crediario' ? ' selecionada' : ''}`}><input type="radio" name="forma-produto" checked={formaProduto === 'crediario'} onChange={() => setFormaProduto('crediario')} /><span>Crediário<small>Parcelado direto com o salão, sem cartão</small></span></label>}
+                </div>
                 {formaProduto === 'crediario' && (
-                  <>
+                  <div className="crediario-campos">
                     <label>Em quantas parcelas?</label>
                     <select value={parcelasProduto} onChange={(e) => setParcelasProduto(Number(e.target.value))}>
                       {Array.from({ length: maxParcelas }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}× de {formatarPreco(Math.max(0, totalProdutos - (Number(entradaProduto.replace(',', '.')) || 0)) / n)}</option>)}
@@ -321,7 +323,7 @@ export default function Agendamento() {
                     <label>Entrada (opcional, paga agora no Pix)</label>
                     <input value={entradaProduto} onChange={(e) => setEntradaProduto(e.target.value)} placeholder="0,00" inputMode="decimal" />
                     <p className="muted">As parcelas vencem uma por mês. Um dia antes de cada vencimento, te mandamos o Pix da parcela no WhatsApp.</p>
-                  </>
+                  </div>
                 )}
                 <p className="muted">Ao confirmar o agendamento, os produtos ficam reservados para você.</p>
               </>
