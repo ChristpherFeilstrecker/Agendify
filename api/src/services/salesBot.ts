@@ -212,8 +212,25 @@ function recomendacao(c: ConversaVendas): string {
   return 'Pro teu caso, o *Básico* já resolve: agenda online com confirmação no WhatsApp por R$ 19,90. Se depois quiseres os lembretes, é só subir de plano.';
 }
 
+function textoApresentacaoAcademia(c: ConversaVendas): string[] {
+  const msgs = [
+    'Perfeito, obrigada! Pra academias funciona assim: o aluno (ou o pai do aluno) entra no site da tua academia, vê as modalidades e os horários das turmas, e agenda a aula experimental sozinho — sem baixar aplicativo, só nome e telefone. A confirmação chega no WhatsApp dele na hora.',
+    `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${LINKS.demoAcademia} — é uma academia de mentira (jiu-jitsu, muay thai e kids), pode agendar aula experimental à vontade pra testar.`,
+    'No painel tu controlas as turmas com vagas, a ficha de cada aluno e as mensalidades: o sistema avisa quem está com a mensalidade atrasada e lembra o aluno no WhatsApp antes do vencimento. Adeus caderno.',
+    textoPlanos(),
+    'Pra academia, o que costuma valer mais é o *Intermediário com o site*: mensalidades, turmas e o site com modalidades e grade de horários — e ainda ganha os 2 meses grátis.',
+    'Quer que eu te mande o link pra testar grátis, ou preferes tirar alguma dúvida antes?',
+  ];
+  if (c.demoAcesso) {
+    const acessoAcademia = c.demoAcesso.replace(/salao-teste/g, 'academia-teste');
+    msgs.splice(2, 0, `E se quiseres ver o painel por dentro — turmas, mensalidades, tudo — entra na nossa demonstração: ${acessoAcademia} Pode mexer à vontade, é um ambiente de teste.`);
+  }
+  return msgs;
+}
+
 function textoApresentacao(c: ConversaVendas): string[] {
   const ehAcademia = /academia|artes marciais|jiu|muay|boxe|karat|jud|taekwondo|pilates/i.test(c.segmento ?? '');
+  if (ehAcademia) return textoApresentacaoAcademia(c);
   const msgs = [
     'Perfeito, obrigada! Funciona assim: tua cliente recebe o link do teu negócio, escolhe profissional, serviço e horário sozinha — sem baixar aplicativo, só nome e telefone. O horário cai na tua agenda e ela recebe a confirmação no WhatsApp na hora.',
     `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${ehAcademia ? LINKS.demoAcademia : LINKS.demo} — é ${ehAcademia ? 'uma academia' : 'um salão'} de mentira, pode agendar à vontade pra testar.`,
@@ -621,15 +638,16 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   if (contemAlguma(texto, TERMOS_DESCONTO.map(normalizar))) return handoff(c, 'negociação de preço');
   if (contemAlguma(texto, TERMOS_RECLAMACAO.map(normalizar))) return handoff(c, 'reclamação');
 
-  // 2.5) Roteiros especiais (v2 comércio, v3 academia, livrinho igreja):
-  // a Lia apresenta e passa ao Christopher, que continua do número pessoal.
+  // 2.5) Roteiros especiais: academia (v3) já é produto real e segue o
+  // fluxo completo de venda (apresentação própria via textoApresentacao);
+  // comércio (v2) e livrinho ainda são apresentação + Christopher continua.
+  if (c.roteiro === 'v3') c.roteiro = 'v1';
   if (c.roteiro && c.roteiro !== 'v1' && c.estado === 'inicio') {
     if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
       const nome = c.empresaLead ? ` ${c.empresaLead}` : '';
       const apresentacoes: Record<string, string> = {
         livrinho: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher preparou um livrinho de figurinhas gospel para igrejas e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para mostrar os modelos e os pacotes, tá? 🙏`,
-        v3: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher está preparando um sistema de mensalidades para academias (ficha do aluno, controle de quem pagou, avisos) e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para te mostrar, tá?`,
-        v2: `Oi! Aqui é a Lia, da PlinWeb 😊 O Christopher está preparando um sistema de vendas e estoque para pequenos comércios (Pix com valor exato, financeiro do dia) e pediu para eu te apresentar. Ele mesmo vai te chamar em seguida para te mostrar, tá?`,
+        v2: `Oi! Aqui é a Lia, da PlinWeb 😊 A PlinWeb agora também tem sistema para pequenos comércios: cadastro de produtos, venda com Pix de valor exato na tela, estoque e financeiro do dia — inclusive venda por peso, por metro e por dose. O Christopher mesmo vai te chamar em seguida para te mostrar funcionando, tá?`,
       };
       c.estado = 'handoff';
       c.motivoHandoff = `roteiro ${c.roteiro} — apresentação feita, Christopher continua`;
