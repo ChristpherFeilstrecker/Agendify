@@ -90,14 +90,14 @@ const planos = [
     nome: 'Intermediário',
     preco: '29,90',
     resumo: 'Para reduzir faltas e organizar a rotina.',
-    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento e reagendamento pelo WhatsApp e pelo site', 'Comanda digital e caixa do dia', 'Mensalidades recorrentes das clientes', 'Horários de pico para montar promoções', 'Até 3 profissionais, cada um com sua agenda'],
+    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Controle de estoque de produtos com alerta de estoque baixo', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento e reagendamento pelo WhatsApp e pelo site', 'Comanda digital e caixa do dia', 'Mensalidades recorrentes das clientes', 'Horários de pico para montar promoções', 'Até 3 profissionais, cada um com sua agenda'],
     destaque: true,
   },
   {
     nome: 'Completo',
     preco: '49,00',
     resumo: 'Para negócios com equipe e controle total.',
-    itens: ['Tudo do plano Intermediário', 'Profissionais ilimitados, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar', 'Controle de estoque de produtos com alerta de estoque baixo', 'Vale-presente com saldo'],
+    itens: ['Tudo do plano Intermediário', 'Profissionais ilimitados, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar', 'Vale-presente com saldo'],
     destaque: false,
   },
 ];

@@ -1284,7 +1284,7 @@ export default function Admin() {
             <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
             {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('pacotes'); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Pacotes ({pacotes.length})</button>}
-            {master && perfil?.plano === 'completo' && <button className={subAbaServicos === 'estoque' ? 'ativa' : ''} onClick={() => setSubAbaServicos('estoque')}>Estoque</button>}
+            {master && (perfil?.plano === 'completo' || perfil?.plano === 'intermediario') && <button className={subAbaServicos === 'estoque' ? 'ativa' : ''} onClick={() => setSubAbaServicos('estoque')}>Estoque</button>}
             {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'mensalidades' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('mensalidades'); void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined); }}>Mensalidades</button>}
             {master && perfil?.plano === 'completo' && <button className={subAbaServicos === 'vales' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('vales'); void api(`/api/admin/${slug}/vales`, {}, token).then((r) => setVales(r as typeof vales)).catch(() => undefined); }}>Vale-presente</button>}
           </div>
