@@ -35,7 +35,7 @@ export default function Cadastro() {
   const [whatsapp, setWhatsapp] = useState('');
   const [plano, setPlano] = useState(planoInicial);
   const [site, setSite] = useState(false);
-  const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd'>('a');
+  const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd' | 'e'>('a');
   const [usuario, setUsuario] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
