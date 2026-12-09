@@ -65,26 +65,47 @@ async function salvarConversa(
 }
 
 async function alertarChristopher(telefone: string, conversa: ConversaVendas): Promise<void> {
-  // Alerta por e-mail (o número da plataforma é o próprio WhatsApp
-  // do Christopher; ele não pode mandar mensagem para si mesmo).
-  try {
-    const { enviarEmail } = await import('./emailService');
-    await enviarEmail({
-      para: 'contato@pw.tec.br',
-      assunto: `Lia: um lead pediu atendimento humano (${telefone})`,
-      texto: [
-        'Um lead da Lia pediu para falar com uma pessoa.',
-        '',
-        `Telefone: ${telefone}`,
-        `Segmento: ${conversa.segmento ?? 'não informado'}`,
-        `Profissionais: ${conversa.profissionais ?? 'não informado'}`,
-        `Motivo: ${conversa.motivoHandoff ?? 'pediu atendimento humano'}`,
-        '',
-        'Chame a pessoa pelo número comercial da PlinWeb (o mesmo da Lia).',
-      ].join('\n'),
-    });
-  } catch (err) {
-    console.error('[vendas] falha ao alertar Christopher', err);
+  // Alerta no WhatsApp pessoal do Christopher, enviado DO número da Lia:
+  // número do cliente + resumo da conversa, para ele chamar o lead.
+  // Fora da janela de 24h usa o template utilitário alerta_lead_lia;
+  // o e-mail fica como reserva.
+  const resumo = [
+    `Lia: um lead quer falar contigo 📞`,
+    `Cliente: ${conversa.empresaLead ?? 'negócio não identificado'} — ${telefone}`,
+    `Segmento: ${conversa.segmento ?? 'não informado'}`,
+    `Profissionais: ${conversa.profissionais ?? 'não informado'}`,
+    `Motivo: ${conversa.motivoHandoff ?? 'pediu atendimento humano'}`,
+    'Chama ele pelo número da Lia (WhatsApp Business) pra conversa continuar no mesmo fio.',
+  ].join('\n');
+  const destino = process.env.CHRISTOPHER_WHATSAPP ?? '5551989477910';
+  const conexao = conexaoVendas();
+  let enviado = false;
+  if (conexao) {
+    enviado = await enviarTextoServicoMetaCloud(conexao, destino, resumo)
+      .then(() => true)
+      .catch(() => false);
+    if (!enviado) {
+      const { enviarTemplateMetaCloud } = await import('./whatsappService');
+      enviado = await enviarTemplateMetaCloud(conexao, destino, 'alerta_lead_lia', [
+        conversa.empresaLead ?? 'lead novo',
+        telefone,
+        conversa.motivoHandoff ?? 'pediu atendimento humano',
+      ])
+        .then(() => true)
+        .catch(() => false);
+    }
+  }
+  if (!enviado) {
+    try {
+      const { enviarEmail } = await import('./emailService');
+      await enviarEmail({
+        para: 'contato@pw.tec.br',
+        assunto: `Lia: um lead pediu atendimento humano (${telefone})`,
+        texto: resumo,
+      });
+    } catch (err) {
+      console.error('[vendas] falha ao alertar Christopher', err);
+    }
   }
 }
 
