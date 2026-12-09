@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { GUIAS, slugTopico } from '../tutoriaisConteudo';
 import { api, ApiError, apiForm, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
@@ -109,7 +110,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'config';
+type Aba = 'empresas' | 'pagamentos' | 'tutoriais' | 'suporte' | 'config';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -122,6 +123,8 @@ export default function Master() {
   const [aba, setAba] = useState<Aba>('empresas');
   const [tutoriais, setTutoriais] = useState<{ chave: string; titulo: string; descricao: string; video_url: string | null; atualizado_em: string }[]>([]);
   const [tutoriaisErro, setTutoriaisErro] = useState('');
+  const [videosTopicos, setVideosTopicos] = useState<Array<{ chave: string; topico: string; video_url: string }>>([]);
+  const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [empresas, setEmpresas] = useState<EmpresaMaster[]>([]);
@@ -461,8 +464,9 @@ export default function Master() {
   async function carregarTutoriais() {
     try {
       if (!sessao) return;
-      const r = await api<{ tutoriais: typeof tutoriais }>('/api/master/tutoriais', {}, sessao.token);
+      const r = await api<{ tutoriais: typeof tutoriais; videos?: typeof videosTopicos }>('/api/master/tutoriais', {}, sessao.token);
       setTutoriais(r.tutoriais);
+      setVideosTopicos(r.videos ?? []);
       setTutoriaisErro('');
     } catch (e) {
       setTutoriaisErro(e instanceof Error ? e.message : 'Não foi possível carregar os tutoriais.');
@@ -471,14 +475,16 @@ export default function Master() {
 
   useEffect(() => {
     if (aba === 'tutoriais') void carregarTutoriais();
+    if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba]);
 
-  async function enviarVideoTutorial(chave: string, arquivo: File) {
+  async function enviarVideoTutorial(chave: string, arquivo: File, topico = 'principal') {
     setOcupado(true);
     try {
       const form = new FormData();
       form.append('arquivo', arquivo);
+      form.append('topico', topico);
       if (!sessao) return;
       await apiForm(`/api/master/tutoriais/${chave}/video`, form, sessao.token);
       await carregarTutoriais();
@@ -489,12 +495,12 @@ export default function Master() {
     }
   }
 
-  async function removerVideoTutorial(chave: string) {
-    if (!confirm('Remover o vídeo deste tutorial? A página pública volta a mostrar "Vídeo em breve".')) return;
+  async function removerVideoTutorial(chave: string, topico = 'principal') {
+    if (!confirm('Remover o vídeo deste tópico? A página pública volta a mostrar "Vídeo em breve".')) return;
     setOcupado(true);
     try {
       if (!sessao) return;
-      await api(`/api/master/tutoriais/${chave}/video`, { method: 'DELETE' }, sessao.token);
+      await api(`/api/master/tutoriais/${chave}/video?topico=${encodeURIComponent(topico)}`, { method: 'DELETE' }, sessao.token);
       await carregarTutoriais();
     } catch (e) {
       alert(e instanceof Error ? e.message : 'Não foi possível remover o vídeo.');
@@ -507,6 +513,7 @@ export default function Master() {
     { id: 'empresas' as Aba, rotulo: 'Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4M8 7h2m4 0h2M8 11h2m4 0h2" /></svg>) },
     { id: 'pagamentos' as Aba, rotulo: 'Pagamentos', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>) },
     { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
+    { id: 'suporte' as Aba, rotulo: 'Suporte', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
   ];
 
@@ -979,27 +986,59 @@ export default function Master() {
         <section>
           <div className="card">
             <h2>Vídeos de tutorial</h2>
-            <p className="muted">Estes vídeos aparecem na página pública <a href="/tutoriais" target="_blank" rel="noreferrer">pw.tec.br/tutoriais</a>, uma aba para cada parte do painel da empresa. Envie um vídeo novo para substituir o atual (MP4, WEBM ou MOV, até 100MB).</p>
+            <p className="muted">Cada aba do painel é dividida em assuntos, e cada assunto tem seu vídeo curto (MP4, WEBM ou MOV, até 100MB). Grave um vídeo por assunto, sem pressa: aba complexa, mais vídeos.</p>
             {tutoriaisErro && <p className="erro">{tutoriaisErro}</p>}
           </div>
           {tutoriais.map((t) => (
             <div className="card" key={t.chave}>
               <h3 style={{ marginTop: 0 }}>{t.titulo}</h3>
               <p className="muted">{t.descricao}</p>
-              {t.video_url ? (
-                <>
-                  <video src={t.video_url} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 480, borderRadius: 12, background: '#000', aspectRatio: '16/9' }} />
-                  <p className="muted">Vídeo no ar{t.atualizado_em ? ` · atualizado em ${new Date(t.atualizado_em).toLocaleDateString('pt-BR')}` : ''}</p>
-                </>
-              ) : (
-                <p className="muted">Sem vídeo ainda — a página pública mostra "Vídeo em breve" nesta aba.</p>
-              )}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <label className="btn" style={{ cursor: 'pointer' }}>
-                  {t.video_url ? 'Trocar vídeo' : 'Enviar vídeo'}
-                  <input type="file" accept="video/mp4,video/webm,video/quicktime" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarVideoTutorial(t.chave, f); e.target.value = ''; }} />
-                </label>
-                {t.video_url && <button className="btn btn-secundario" onClick={() => void removerVideoTutorial(t.chave)}>Remover vídeo</button>}
+              {(GUIAS[t.chave]?.secoes ?? []).map((secao) => {
+                const slug = slugTopico(secao.titulo);
+                const video = videosTopicos.find((v) => v.chave === t.chave && v.topico === slug)?.video_url;
+                return (
+                  <div key={slug} style={{ borderTop: '1px solid var(--borda, #e5e7eb)', padding: '10px 0' }}>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <strong>{secao.titulo}</strong>
+                      <span className={video ? 'pill pill-ok' : 'muted'}>{video ? 'Vídeo no ar' : 'Vídeo em breve'}</span>
+                    </div>
+                    {video && <video src={video} controls playsInline preload="metadata" style={{ width: '100%', maxWidth: 360, borderRadius: 12, background: '#000', aspectRatio: '16/9', marginTop: 8 }} />}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <label className="btn btn-secundario" style={{ cursor: 'pointer' }}>
+                        {video ? 'Trocar vídeo' : 'Enviar vídeo curto'}
+                        <input type="file" accept="video/mp4,video/webm,video/quicktime" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviarVideoTutorial(t.chave, f, slug); e.target.value = ''; }} />
+                      </label>
+                      {video && <button className="btn btn-perigo" onClick={() => void removerVideoTutorial(t.chave, slug)}>Remover</button>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {aba === 'suporte' && (
+        <section>
+          <div className="card">
+            <h2>Casos de suporte</h2>
+            <p className="muted">Dúvidas que a IA de suporte não resolveu. Responda o salão, marque como resolvido — e quando gravar o vídeo do assunto, marque "Vídeo criado" para a IA passar a resolver sozinha.</p>
+          </div>
+          {casosSuporte.length === 0 && <div className="card"><p className="muted">Nenhum caso aberto. 🎉</p></div>}
+          {casosSuporte.map((caso) => (
+            <div className="card" key={caso.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <strong>{caso.empresas?.nome_exibicao ?? 'Empresa'}</strong>
+                <span className={caso.status === 'aberto' ? 'pill' : 'pill pill-ok'}>{caso.status === 'aberto' ? 'Aberto' : caso.status === 'resolvido' ? 'Resolvido' : 'Vídeo criado'}</span>
+              </div>
+              <p className="muted">{new Date(caso.criado_em).toLocaleString('pt-BR')} · Aba: {caso.aba ?? '-'} · Tópico: {caso.topico ?? '-'}</p>
+              <p><strong>Dúvida:</strong> {caso.duvida}</p>
+              {caso.resposta_ia && <p className="muted"><strong>IA tentou:</strong> {caso.resposta_ia}</p>}
+              <label>Sua resposta / observação</label>
+              <textarea id={`caso-resposta-${caso.id}`} rows={2} defaultValue={caso.resposta ?? ''} style={{ width: '100%' }} />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <button className="btn btn-secundario" onClick={() => void acao(async () => { const resposta = (document.getElementById(`caso-resposta-${caso.id}`) as HTMLTextAreaElement).value; await api(`/api/master/suporte-casos/${caso.id}`, { method: 'PUT', body: JSON.stringify({ status: 'resolvido', resposta }) }, sessao!.token); setCasosSuporte(await api('/api/master/suporte-casos', {}, sessao!.token)); }, 'Caso marcado como resolvido.')}>Marcar resolvido</button>
+                <button className="btn btn-secundario" onClick={() => void acao(async () => { const resposta = (document.getElementById(`caso-resposta-${caso.id}`) as HTMLTextAreaElement).value; await api(`/api/master/suporte-casos/${caso.id}`, { method: 'PUT', body: JSON.stringify({ status: 'video_criado', resposta }) }, sessao!.token); setCasosSuporte(await api('/api/master/suporte-casos', {}, sessao!.token)); }, 'Marcado: vídeo criado para este caso.')}>Vídeo criado</button>
               </div>
             </div>
           ))}

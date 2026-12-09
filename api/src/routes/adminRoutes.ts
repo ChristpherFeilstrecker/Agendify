@@ -2294,6 +2294,92 @@ router.get(
   }),
 );
 
+/* Suporte guiado: a IA responde com base nos tutoriais da aba. */
+router.post(
+  '/:slug/suporte/ia',
+  requireAba('suporte'),
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        aba: z.string().trim().max(60),
+        aba_titulo: z.string().trim().max(120),
+        mensagem: z.string().trim().min(1).max(1000),
+        contexto: z.string().trim().max(12000),
+      })
+      .parse(req.body);
+    await buscarEmpresaPorSlug(slugDe(req));
+    const chave = process.env.IA_API_KEY;
+    if (!chave) {
+      res.json({ resposta: null, escalou: false, sem_ia: true });
+      return;
+    }
+    const url = process.env.IA_API_URL ?? 'https://api.openai.com/v1/chat/completions';
+    const modelo = process.env.IA_MODELO ?? 'gpt-4o-mini';
+    const sistema = `Você é o suporte da PlinWeb ajudando o dono de um salão a usar o painel, na aba "${body.aba_titulo}". Responda em português brasileiro, de forma curta e passo a passo, usando SOMENTE o conteúdo dos tutoriais abaixo. Se o conteúdo responder à dúvida, explique e termine indicando o tópico do tutorial (pelo título exato) para a pessoa assistir ao vídeo curto. Se o conteúdo NÃO responder, responda apenas: NAO_SEI.
+
+Tutoriais da aba ${body.aba_titulo}:
+${body.contexto}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chave}` },
+      body: JSON.stringify({ model: modelo, messages: [{ role: 'system', content: sistema }, { role: 'user', content: body.mensagem }], temperature: 0.3 }),
+    }).catch(() => null);
+    if (!resp || !resp.ok) {
+      res.json({ resposta: null, escalou: false, sem_ia: true });
+      return;
+    }
+    const corpo = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const texto = (corpo.choices?.[0]?.message?.content ?? '').trim();
+    if (!texto || texto.startsWith('NAO_SEI')) {
+      res.json({ resposta: null, escalou: false });
+      return;
+    }
+    res.json({ resposta: texto, escalou: false });
+  }),
+);
+
+/* Escalação: a dúvida vira caso para o Christopher e futura pauta de vídeo. */
+router.post(
+  '/:slug/suporte/escalar',
+  requireAba('suporte'),
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        aba: z.string().trim().max(60).optional(),
+        topico: z.string().trim().max(200).optional(),
+        duvida: z.string().trim().min(1).max(2000),
+        resposta_ia: z.string().trim().max(4000).optional(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('suporte_casos')
+      .insert({ empresa_id: empresa.id, usuario_admin_id: req.admin!.sub, aba: body.aba ?? null, topico: body.topico ?? null, duvida: body.duvida, resposta_ia: body.resposta_ia ?? null })
+      .select('*')
+      .single();
+    if (error) throw error;
+    await db().from('historico_chat').insert({ empresa_id: empresa.id, usuario_admin_id: req.admin!.sub, mensagem: body.duvida, resposta: 'Sua dúvida foi enviada para a equipe PlinWeb. Respondemos em breve.' });
+    try {
+      const { enviarEmail } = await import('../services/emailService');
+      await enviarEmail({
+        para: 'contato@pw.tec.br',
+        assunto: `[Suporte PlinWeb] ${empresa.nome_exibicao}: dúvida na aba ${body.aba ?? '-'}`,
+        texto: `Empresa: ${empresa.nome_exibicao} (${empresa.slug})
+Aba: ${body.aba ?? '-'}
+Tópico: ${body.topico ?? '-'}
+
+Dúvida:
+${body.duvida}
+
+Caso #${data.id} — responda pelo Master, aba Suporte.`,
+      });
+    } catch (err) {
+      console.error('[suporte] falha ao enviar e-mail de escalação', err);
+    }
+    res.status(201).json(data);
+  }),
+);
+
 router.post(
   '/:slug/suporte',
   requireAba('suporte'),

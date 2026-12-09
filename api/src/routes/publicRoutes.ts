@@ -393,10 +393,11 @@ router.get(
   asyncHandler(async (_req, res) => {
     const { data, error } = await db().from('tutoriais').select('chave, titulo, descricao, video_url, ordem').order('ordem');
     if (error) {
-      res.json({ tutoriais: [] });
+      res.json({ tutoriais: [], videos: [] });
       return;
     }
-    res.json({ tutoriais: data ?? [] });
+    const { data: videos } = await db().from('tutoriais_videos').select('chave, topico, video_url');
+    res.json({ tutoriais: data ?? [], videos: videos ?? [] });
   }),
 );
 

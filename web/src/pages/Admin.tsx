@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { GUIAS, slugTopico } from '../tutoriaisConteudo';
 import { api, ApiError, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 
 function formatarMesAno(anoMes: string): string {
@@ -109,6 +110,10 @@ export default function Admin() {
   const [formMensalidade, setFormMensalidade] = useState({ nome: '', valor: '', dia_vencimento: '10' });
   const [vales, setVales] = useState<Array<{ id: string; codigo: string; valor: number; saldo: number; status: string; presenteado_nome?: string | null }>>([]);
   const [formVale, setFormVale] = useState({ valor: '', presenteado_nome: '' });
+  const [suporteAba, setSuporteAba] = useState('');
+  const [suporteTopico, setSuporteTopico] = useState('');
+  const [suporteResposta, setSuporteResposta] = useState('');
+  const [suporteDuvida, setSuporteDuvida] = useState('');
   const [horariosPico, setHorariosPico] = useState<Array<{ dia_semana: string; hora: string; total: number }> | null>(null);
   const [caixaDia, setCaixaDia] = useState<{ total: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string }> } | null>(null);
   const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; telefone?: string; observacoes: string; data_nascimento: string; fotos?: string[] } | null>(null);
@@ -2196,8 +2201,67 @@ export default function Admin() {
       {aba === 'suporte' && (
         <div className="card">
           <h2>Suporte</h2>
-          <p className="muted">Aprenda a usar cada parte do painel com vídeos curtos:</p>
-          <p><a className="btn btn-secundario" href="/tutoriais" target="_blank" rel="noreferrer">Ver tutoriais em vídeo</a></p>
+          <p className="muted">Vamos resolver juntos: primeiro me diga <strong>sobre qual parte do painel</strong> é a sua dúvida.</p>
+          <div className="abas" style={{ flexWrap: 'wrap' }}>
+            {Object.entries({ comecando: 'Começando', agenda: 'Agenda', equipe: 'Equipe', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', folgas: 'Férias e folgas' }).map(([chave, rotulo]) => (
+              <button key={chave} className={suporteAba === chave ? 'ativa' : ''} onClick={() => { setSuporteAba(chave); setSuporteTopico(''); setSuporteResposta(''); }}>{rotulo}</button>
+            ))}
+          </div>
+          {suporteAba && GUIAS[suporteAba] && (
+            <>
+              <p style={{ marginTop: 14 }}><strong>Sobre qual assunto?</strong></p>
+              <div className="abas" style={{ flexWrap: 'wrap' }}>
+                {GUIAS[suporteAba].secoes.map((secao) => (
+                  <button key={secao.titulo} className={suporteTopico === secao.titulo ? 'ativa' : ''} onClick={() => { setSuporteTopico(secao.titulo); setSuporteResposta(secao.texto); }}>{secao.titulo}</button>
+                ))}
+                <button className={suporteTopico === 'nenhum' ? 'ativa' : ''} onClick={() => { setSuporteTopico('nenhum'); setSuporteResposta(''); }}>Nenhum desses</button>
+              </div>
+            </>
+          )}
+          {suporteTopico && suporteTopico !== 'nenhum' && suporteResposta && (
+            <div className="card" style={{ marginTop: 14 }}>
+              <h3>{suporteTopico}</h3>
+              <p>{suporteResposta}</p>
+              <div className="acoes">
+                <a className="btn" href={`/tutoriais/${suporteAba}#${slugTopico(suporteTopico)}`} target="_blank" rel="noreferrer">Ver o vídeo curto deste assunto</a>
+              </div>
+              <p className="muted">No link você assiste ao vídeo e já vê os outros assuntos da aba — às vezes a dúvida vizinha resolve também.</p>
+              <p><strong>Resolveu?</strong></p>
+              <div className="acoes">
+                <button className="btn btn-secundario" onClick={() => { setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); }}>Sim, obrigado!</button>
+                <button className="btn btn-secundario" onClick={() => setSuporteTopico('nenhum')}>Ainda não</button>
+              </div>
+            </div>
+          )}
+          {suporteTopico === 'nenhum' && (
+            <div style={{ marginTop: 14 }}>
+              <label>Conte sua dúvida com suas palavras</label>
+              <textarea value={suporteDuvida} onChange={(e) => setSuporteDuvida(e.target.value)} rows={3} placeholder="Ex.: a cliente agendou mas não recebeu a confirmação no WhatsApp" />
+              <div className="acoes" style={{ marginTop: 8 }}>
+                <button className="btn" disabled={!suporteDuvida.trim()} onClick={() => acao(async () => {
+                  const contexto = GUIAS[suporteAba] ? GUIAS[suporteAba].secoes.map((secao) => `### ${secao.titulo}\n${secao.texto}`).join('\n\n') : '';
+                  const r = await api<{ resposta: string | null }>(`/api/admin/${slug}/suporte/ia`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, aba_titulo: suporteAba, mensagem: suporteDuvida, contexto }) }, token);
+                  if (r.resposta) { setSuporteResposta(r.resposta); }
+                  else {
+                    await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida }) }, token);
+                    setSuporteResposta('ESCALADO');
+                  }
+                  setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token));
+                }, 'Pronto!')}>Perguntar</button>
+              </div>
+              {suporteResposta && suporteResposta !== 'ESCALADO' && (
+                <div className="card" style={{ marginTop: 12 }}>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{suporteResposta}</p>
+                  <div className="acoes">
+                    <a className="btn btn-secundario" href={`/tutoriais/${suporteAba}`} target="_blank" rel="noreferrer">Ver os vídeos desta aba</a>
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }, 'Dúvida enviada para a equipe.')}>Não resolveu, falar com a equipe</button>
+                  </div>
+                </div>
+              )}
+              {suporteResposta === 'ESCALADO' && <p className="ok">Sua dúvida foi enviada para a equipe PlinWeb. Respondemos em breve — e ela pode virar um vídeo novo no tutorial, para ajudar outras empresas também.</p>}
+            </div>
+          )}
+          <h3 style={{ marginTop: 24 }}>Histórico</h3>
           <button className="btn btn-secundario" onClick={() => acao(async () => { setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token)); }, 'Histórico carregado.')}>Carregar histórico</button>
           {mensagens.map((m) => (
             <div className="linha" key={m.id}>
@@ -2207,12 +2271,6 @@ export default function Admin() {
               </div>
             </div>
           ))}
-          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/suporte`, { method: 'POST', body: JSON.stringify({ mensagem: novaMensagem }) }, token); setNovaMensagem(''); setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token)); }, 'Mensagem enviada.'); }}>
-            <label>Nova mensagem</label>
-            <textarea value={novaMensagem} onChange={(e) => setNovaMensagem(e.target.value)} required />
-            <button className="btn" type="submit">Enviar</button>
-          </form>
-          <p className="muted">A resposta automática da IA e o escalonamento para o WhatsApp entram na próxima etapa.</p>
         </div>
       )}
     </div>

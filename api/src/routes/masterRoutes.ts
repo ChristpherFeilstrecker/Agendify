@@ -577,13 +577,44 @@ const uploadVideo = multer({
   },
 });
 
+/* ---------- Casos de suporte (dúvidas que viram tutorial) ---------- */
+router.get(
+  '/suporte-casos',
+  asyncHandler(async (_req, res) => {
+    const { data, error } = await db()
+      .from('suporte_casos')
+      .select('id, aba, topico, duvida, resposta_ia, status, resposta, criado_em, empresas(nome_exibicao, slug)')
+      .order('criado_em', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.put(
+  '/suporte-casos/:id',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ status: z.enum(['aberto', 'resolvido', 'video_criado']), resposta: z.string().trim().max(2000).optional() }).parse(req.body);
+    const { data, error } = await db()
+      .from('suporte_casos')
+      .update({ status: body.status, resposta: body.resposta ?? null, resolvido_em: body.status === 'aberto' ? null : new Date().toISOString() })
+      .eq('id', String(req.params.id))
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Caso não encontrado');
+    res.json(data);
+  }),
+);
+
 router.get(
   '/tutoriais',
   authPlataforma,
   asyncHandler(async (_req, res) => {
     const { data, error } = await db().from('tutoriais').select('chave, titulo, descricao, video_url, ordem, atualizado_em').order('ordem');
     if (error) throw unavailable('Rode o script 23-tutoriais.sql no Supabase para ativar os tutoriais.');
-    res.json({ tutoriais: data ?? [] });
+    const { data: videos } = await db().from('tutoriais_videos').select('chave, topico, video_url, atualizado_em');
+    res.json({ tutoriais: data ?? [], videos: videos ?? [] });
   }),
 );
 
@@ -606,7 +637,8 @@ router.post(
     const { data: tutorial } = await db().from('tutoriais').select('chave').eq('chave', chave).maybeSingle();
     if (!tutorial) throw notFound('Tutorial não encontrado. Rode o script 23-tutoriais.sql no Supabase.');
     const url = await uploadVideoPublico(req.file, chave);
-    const { error } = await db().from('tutoriais').update({ video_url: url, atualizado_em: new Date().toISOString() }).eq('chave', chave);
+    const topico = String((req.body as Record<string, unknown>)?.topico ?? 'principal');
+    const { error } = await db().from('tutoriais_videos').upsert({ chave, topico, video_url: url, atualizado_em: new Date().toISOString() }, { onConflict: 'chave,topico' });
     if (error) throw error;
     res.status(201).json({ url });
   }),
@@ -617,7 +649,8 @@ router.delete(
   authPlataforma,
   asyncHandler(async (req, res) => {
     const chave = String(req.params.chave ?? '');
-    const { error } = await db().from('tutoriais').update({ video_url: null, atualizado_em: new Date().toISOString() }).eq('chave', chave);
+    const topico = String(req.query.topico ?? 'principal');
+    const { error } = await db().from('tutoriais_videos').delete().eq('chave', chave).eq('topico', topico);
     if (error) throw error;
     res.json({ ok: true });
   }),
