@@ -665,6 +665,53 @@ function exigirProdutos(empresa: { plano: string }): void {
   }
 }
 
+interface AvisoEstoque { produto_id: string; nome: string; necessario: number; disponivel: number }
+
+/** Quantidades efetivas de um atendimento: padrão do serviço,
+ * com as edições deste atendimento por cima (script 53). */
+async function produtosEfetivosAgendamento(supabase: ReturnType<typeof db>, agendamentoId: string, servicoId: string): Promise<Map<string, number>> {
+  const mapa = new Map<string, number>();
+  const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', servicoId);
+  for (const v of vinculos ?? []) mapa.set(v.produto_id, Number(v.quantidade));
+  try {
+    const { data: editados, error } = await supabase.from('agendamento_produtos').select('produto_id, quantidade').eq('agendamento_id', agendamentoId);
+    if (!error) for (const e of editados ?? []) mapa.set(e.produto_id, Number(e.quantidade));
+  } catch { /* tabela ainda não criada: usa o padrão */ }
+  return mapa;
+}
+
+async function listarProdutosAgendamento(supabase: ReturnType<typeof db>, agendamentoId: string, servicoId: string) {
+  const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', servicoId);
+  const padrao = new Map<string, number>((vinculos ?? []).map((v) => [v.produto_id, Number(v.quantidade)]));
+  const efetivos = await produtosEfetivosAgendamento(supabase, agendamentoId, servicoId);
+  const ids = [...efetivos.keys()];
+  if (ids.length === 0) return [];
+  const { data: produtos } = await supabase.from('produtos').select('id, nome, custo, estoque_qtd').in('id', ids);
+  return (produtos ?? []).map((p) => ({
+    produto_id: p.id,
+    nome: p.nome,
+    custo: Number(p.custo ?? 0),
+    estoque_qtd: p.estoque_qtd === null || p.estoque_qtd === undefined ? null : Number(p.estoque_qtd),
+    quantidade_padrao: padrao.get(p.id) ?? 0,
+    quantidade: efetivos.get(p.id) ?? 0,
+  }));
+}
+
+/** sinal -1 baixa, +1 devolve. Devolve avisos quando falta estoque. */
+async function movimentarEstoque(supabase: ReturnType<typeof db>, itens: Map<string, number>, sinal: 1 | -1): Promise<AvisoEstoque[]> {
+  const avisos: AvisoEstoque[] = [];
+  for (const [produtoId, quantidade] of itens) {
+    if (quantidade === 0) continue;
+    const { data: prod } = await supabase.from('produtos').select('nome, estoque_qtd').eq('id', produtoId).maybeSingle();
+    if (!prod || prod.estoque_qtd === null || prod.estoque_qtd === undefined) continue;
+    const atual = Number(prod.estoque_qtd);
+    const baixa = sinal === -1 ? quantidade : -quantidade;
+    if (baixa > atual) avisos.push({ produto_id: produtoId, nome: prod.nome, necessario: baixa, disponivel: atual });
+    await supabase.from('produtos').update({ estoque_qtd: Math.max(0, atual - baixa) }).eq('id', produtoId);
+  }
+  return avisos;
+}
+
 router.get(
   '/:slug/produtos',
   requireMaster,
@@ -972,29 +1019,20 @@ router.put(
       .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Agendamento não encontrado');
-    // Estoque (Completo): concluir abate os produtos do serviço;
-    // sair de concluído devolve.
+    // Estoque (Intermediário+): concluir abate os produtos usados
+    // (quantidade editável por atendimento); sair de concluído devolve.
+    let avisosEstoque: AvisoEstoque[] = [];
     if (planoDe(empresa.plano).estoqueProdutos) {
       try {
         const supabase = db();
         const atual = data as unknown as { servico_id: string; estoque_baixado?: boolean };
         if (body.status === 'concluido' && !atual.estoque_baixado) {
-          const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', atual.servico_id);
-          for (const v of vinculos ?? []) {
-            const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', v.produto_id).maybeSingle();
-            if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
-              await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(prod.estoque_qtd) - Number(v.quantidade)) }).eq('id', v.produto_id);
-            }
-          }
+          const efetivos = await produtosEfetivosAgendamento(supabase, String(req.params.id), atual.servico_id);
+          avisosEstoque = await movimentarEstoque(supabase, efetivos, -1);
           await supabase.from('agendamentos').update({ estoque_baixado: true }).eq('id', String(req.params.id));
         } else if (body.status !== 'concluido' && atual.estoque_baixado) {
-          const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', atual.servico_id);
-          for (const v of vinculos ?? []) {
-            const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', v.produto_id).maybeSingle();
-            if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
-              await supabase.from('produtos').update({ estoque_qtd: Number(prod.estoque_qtd) + Number(v.quantidade) }).eq('id', v.produto_id);
-            }
-          }
+          const efetivos = await produtosEfetivosAgendamento(supabase, String(req.params.id), atual.servico_id);
+          await movimentarEstoque(supabase, efetivos, 1);
           await supabase.from('agendamentos').update({ estoque_baixado: false }).eq('id', String(req.params.id));
         }
       } catch (err) {
@@ -1018,7 +1056,54 @@ router.put(
         fim: new Date(String((data as { data_hora_fim: string }).data_hora_fim)),
       });
     }
-    res.json(data);
+    res.json({ ...(data as Record<string, unknown>), avisos_estoque: avisosEstoque });
+  }),
+);
+
+router.get(
+  '/:slug/agenda/:id/produtos',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
+    const supabase = db();
+    const { data: agendamento } = await supabase.from('agendamentos').select('servico_id, status, estoque_baixado').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!agendamento) throw notFound('Agendamento não encontrado');
+    res.json(await listarProdutosAgendamento(supabase, String(req.params.id), agendamento.servico_id));
+  }),
+);
+
+router.put(
+  '/:slug/agenda/:id/produtos',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ produtos: z.array(z.object({ produto_id: z.string().uuid(), quantidade: z.number().min(0) })) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
+    const supabase = db();
+    const { data: agendamento } = await supabase.from('agendamentos').select('servico_id, status, estoque_baixado').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!agendamento) throw notFound('Agendamento não encontrado');
+    const antigos = await produtosEfetivosAgendamento(supabase, String(req.params.id), agendamento.servico_id);
+    // Grava as quantidades deste atendimento (script 53). Sem a tabela,
+    // mantém o padrão do serviço.
+    const { error: delError } = await supabase.from('agendamento_produtos').delete().eq('agendamento_id', String(req.params.id));
+    if (!delError && body.produtos.length > 0) {
+      await supabase.from('agendamento_produtos').insert(body.produtos.map((p) => ({ agendamento_id: String(req.params.id), produto_id: p.produto_id, quantidade: p.quantidade })));
+    }
+    const novos = await produtosEfetivosAgendamento(supabase, String(req.params.id), agendamento.servico_id);
+    let avisos: AvisoEstoque[] = [];
+    if (planoDe(empresa.plano).estoqueProdutos && agendamento.estoque_baixado) {
+      // Já baixado: ajusta o estoque pela diferença.
+      const delta = new Map<string, number>();
+      for (const id of new Set([...antigos.keys(), ...novos.keys()])) {
+        const d = (novos.get(id) ?? 0) - (antigos.get(id) ?? 0);
+        if (d !== 0) delta.set(id, d);
+      }
+      avisos = await movimentarEstoque(supabase, delta, -1);
+    }
+    res.json({ produtos: await listarProdutosAgendamento(supabase, String(req.params.id), agendamento.servico_id), avisos_estoque: avisos });
   }),
 );
 
@@ -1355,15 +1440,13 @@ router.post(
     }
     const agora = new Date().toISOString();
     await supabase.from('comandas').update({ status: 'fechada', forma_pagamento: body.forma_pagamento, fechado_em: agora }).eq('id', comanda.id);
-    // Estoque (Completo): abate produtos vendidos na comanda.
+    // Estoque (Intermediário+): abate produtos vendidos na comanda.
+    let avisosEstoque: AvisoEstoque[] = [];
     if (planoDe(empresa.plano).estoqueProdutos) {
       const { data: itens } = await supabase.from('comanda_itens').select('produto_id, quantidade').eq('comanda_id', comanda.id).not('produto_id', 'is', null);
-      for (const item of itens ?? []) {
-        const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', item.produto_id).maybeSingle();
-        if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
-          await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(prod.estoque_qtd) - Number(item.quantidade)) }).eq('id', item.produto_id);
-        }
-      }
+      const vendidos = new Map<string, number>();
+      for (const item of itens ?? []) vendidos.set(item.produto_id, (vendidos.get(item.produto_id) ?? 0) + Number(item.quantidade));
+      avisosEstoque = await movimentarEstoque(supabase, vendidos, -1);
     }
     // Agendamento vinculado: conclui e marca pago; a receita passa a
     // ser a da comanda (preco_cobrado zerado para não contar 2x).
@@ -1377,18 +1460,13 @@ router.post(
       if (planoDe(empresa.plano).estoqueProdutos) {
         const { data: agendamento } = await supabase.from('agendamentos').select('servico_id, estoque_baixado').eq('id', comanda.agendamento_id).maybeSingle();
         if (agendamento && !agendamento.estoque_baixado) {
-          const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', agendamento.servico_id);
-          for (const v of vinculos ?? []) {
-            const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', v.produto_id).maybeSingle();
-            if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
-              await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(prod.estoque_qtd) - Number(v.quantidade)) }).eq('id', v.produto_id);
-            }
-          }
+          const efetivos = await produtosEfetivosAgendamento(supabase, comanda.agendamento_id, agendamento.servico_id);
+          avisosEstoque = [...avisosEstoque, ...(await movimentarEstoque(supabase, efetivos, -1))];
           await supabase.from('agendamentos').update({ estoque_baixado: true }).eq('id', comanda.agendamento_id);
         }
       }
     }
-    res.json({ ok: true, total });
+    res.json({ ok: true, total, avisos_estoque: avisosEstoque });
   }),
 );
 
@@ -1795,17 +1873,38 @@ router.get(
 
     const servicoIds = [...new Set((concluidos ?? []).map((a) => a.servico_id))];
     let custoPorServico = new Map<string, number>();
+    const padraoPorServicoProduto = new Map<string, number>();
+    const custoPorProduto = new Map<string, number>();
     if (servicoIds.length > 0) {
       const { data: vinculos, error: vError } = await supabase
         .from('servico_produtos')
-        .select('servico_id, quantidade, produtos(custo)')
+        .select('servico_id, produto_id, quantidade, produtos(custo)')
         .in('servico_id', servicoIds);
       if (vError) throw vError;
       for (const v of vinculos ?? []) {
         const custo = Number((v as { produtos?: { custo?: number } }).produtos?.custo ?? 0);
         custoPorServico.set(v.servico_id, (custoPorServico.get(v.servico_id) ?? 0) + custo * Number(v.quantidade));
+        padraoPorServicoProduto.set(`${v.servico_id}:${v.produto_id}`, Number(v.quantidade));
+        custoPorProduto.set(v.produto_id, custo);
       }
     }
+    // Quantidades editadas por atendimento ajustam o custo (script 53).
+    const custoPorAgendamento = new Map<string, number>();
+    try {
+      const agendamentoIds = (concluidos ?? []).map((a) => a.id);
+      if (agendamentoIds.length > 0) {
+        const { data: editados, error: eError } = await supabase.from('agendamento_produtos').select('agendamento_id, produto_id, quantidade').in('agendamento_id', agendamentoIds);
+        if (!eError) {
+          const servicoDoAgendamento = new Map((concluidos ?? []).map((a) => [a.id, a.servico_id]));
+          for (const e of editados ?? []) {
+            const servicoId = servicoDoAgendamento.get(e.agendamento_id);
+            const padrao = padraoPorServicoProduto.get(`${servicoId}:${e.produto_id}`) ?? 0;
+            const custoUnit = custoPorProduto.get(e.produto_id) ?? 0;
+            custoPorAgendamento.set(e.agendamento_id, (custoPorAgendamento.get(e.agendamento_id) ?? 0) + (Number(e.quantidade) - padrao) * custoUnit);
+          }
+        }
+      }
+    } catch { /* tabela ainda não criada */ }
 
     let receita = 0;
     let custoProdutos = 0;
@@ -1813,7 +1912,7 @@ router.get(
     const porDia = new Map<string, { servicos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }>();
     for (const a of concluidos ?? []) {
       const preco = Number(a.preco_cobrado ?? 0);
-      const custo = custoPorServico.get(a.servico_id) ?? 0;
+      const custo = (custoPorServico.get(a.servico_id) ?? 0) + (custoPorAgendamento.get(a.id) ?? 0);
       const com = Number(a.comissao_valor ?? 0);
       receita += preco;
       custoProdutos += custo;

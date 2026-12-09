@@ -106,6 +106,7 @@ export default function Admin() {
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [comanda, setComanda] = useState<Comanda | null>(null);
+  const [produtosAg, setProdutosAg] = useState<{ agendamentoId: string; itens: Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }> } | null>(null);
   const [mensalidades, setMensalidades] = useState<{ planos: Array<{ id: string; nome: string; valor: number; dia_vencimento: number }>; assinaturas: Array<{ id: string; status: string; proximo_vencimento: string; planos_mensalidade?: { nome: string; valor: number } | null; clientes?: { nome: string; telefone: string } | null }>; cobrancas: Array<{ id: string; competencia: string; valor: number; vencimento: string; status: string; assinaturas_mensalidade?: { clientes?: { nome: string } | null } | null }> } | null>(null);
   const [formMensalidade, setFormMensalidade] = useState({ nome: '', valor: '', dia_vencimento: '10' });
   const [vales, setVales] = useState<Array<{ id: string; codigo: string; valor: number; saldo: number; status: string; presenteado_nome?: string | null }>>([]);
@@ -668,6 +669,9 @@ export default function Admin() {
           {subAbaAgenda === 'agenda' && (
             <div className="acoes" style={{ margin: '12px 0' }}>
               <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
+              {perfil?.plano !== 'basico' && (
+                <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({}) }, token)); }, 'Venda aberta. Adicione os produtos.')}>Vender produto</button>
+              )}
             </div>
           )}
           {subAbaAgenda === 'agenda' && carregandoAgenda && <p className="muted"><span className="spinner" /> Carregando agendamentos…</p>}
@@ -696,6 +700,9 @@ export default function Admin() {
                 {perfil?.plano !== 'basico' && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({ agendamento_id: a.id }) }, token)); }, 'Comanda aberta.')}>Comanda</button>
                 )}
+                {perfil?.plano !== 'basico' && a.status !== 'cancelado' && (
+                  <button className="btn btn-secundario" onClick={async () => { if (produtosAg?.agendamentoId === a.id) { setProdutosAg(null); return; } try { const itens = await api<Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }>>(`/api/admin/${slug}/agenda/${a.id}/produtos`, {}, token); setProdutosAg({ agendamentoId: a.id, itens }); if (itens.length === 0) setAviso('Este serviço não tem produtos cadastrados. Cadastre em Serviços, no campo Adicionar produto.'); } catch (err) { tratarErro(err); } }}>Produtos usados</button>
+                )}
                 {a.cliente_id && (
                   <button className="btn btn-secundario" onClick={() => { setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' }); void api(`/api/admin/${slug}/clientes/${a.cliente_id}/pacotes`, {}, token).then((p) => setPacotesCliente(p as typeof pacotesCliente)).catch(() => setPacotesCliente([])); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Ficha</button>
                 )}
@@ -714,7 +721,7 @@ export default function Admin() {
                     {a.sinal_status === 'pago' && (
                       <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/devolver-sinal`, { method: 'POST' }, token); }, 'Sinal devolvido para a cliente.')}>Devolver sinal</button>
                     )}
-                    <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); }, 'Agendamento concluído.')}>Concluir</button>
+                    <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Agendamento concluído. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}. Reponha na aba Estoque.` : 'Agendamento concluído.'); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Concluir</button>
                     <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); }, 'Agendamento cancelado.')}>Cancelar</button>
                     {a.retorno_id && (
                       <button className="btn btn-perigo" onClick={async () => {
@@ -730,6 +737,26 @@ export default function Admin() {
                   </>
                 )}
               </div>
+              {produtosAg?.agendamentoId === a.id && produtosAg.itens.length > 0 && (
+                <div className="card" style={{ marginTop: 8 }}>
+                  <strong>Produtos usados neste atendimento</strong>
+                  <p className="muted">Ajuste a quantidade se usar mais ou menos que o padrão do serviço. Ao concluir, o estoque baixa por estas quantidades.</p>
+                  {produtosAg.itens.map((item) => (
+                    <div className="linha" key={item.produto_id}>
+                      <div>
+                        {item.nome}
+                        <div className="muted">Padrão do serviço: {item.quantidade_padrao}{item.estoque_qtd === null ? ' · sem controle de estoque' : ` · ${item.estoque_qtd} em estoque`}</div>
+                        {item.estoque_qtd !== null && item.estoque_qtd < item.quantidade && <div className="erro">Estoque insuficiente para este atendimento.</div>}
+                      </div>
+                      <input type="number" step="0.01" min={0} style={{ width: 90 }} defaultValue={item.quantidade} id={`ag-prod-${item.produto_id}`} />
+                    </div>
+                  ))}
+                  <div className="acoes">
+                    <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const r = await api<{ produtos: typeof produtosAg.itens; avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/agenda/${a.id}/produtos`, { method: 'PUT', body: JSON.stringify({ produtos: produtosAg.itens.map((item) => ({ produto_id: item.produto_id, quantidade: Number((document.getElementById(`ag-prod-${item.produto_id}`) as HTMLInputElement).value) || 0 })) }) }, token); setProdutosAg({ agendamentoId: a.id, itens: r.produtos }); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Quantidades salvas. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}.` : 'Quantidades salvas.'); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Salvar quantidades</button>
+                    <button className="btn btn-secundario" onClick={() => setProdutosAg(null)}>Fechar</button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
           {subAbaAgenda === 'cancelados' && agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum cancelamento neste dia.</p>}
@@ -816,7 +843,7 @@ export default function Admin() {
                 {perfil?.plano === 'completo' && (<><label>Código do vale (se pagar com vale)</label><input id="comanda-vale" placeholder="VALE-XXXX0000" /></>)}
                 <p style={{ fontSize: 18 }}><strong>Total: R$ {Number(comanda.total).toFixed(2).replace('.', ',')}</strong></p>
                 <div className="acoes">
-                  <button className="btn" onClick={() => acao(async () => { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; await api(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); await carregarAgenda(); }, 'Comanda fechada! Atendimento concluído e pago.')}>Fechar comanda</button>
+                  <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Comanda fechada. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}. Reponha na aba Estoque.` : 'Comanda fechada!'); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Fechar comanda</button>
                   <button className="btn btn-secundario" onClick={() => setComanda(null)}>Voltar</button>
                 </div>
               </div>
