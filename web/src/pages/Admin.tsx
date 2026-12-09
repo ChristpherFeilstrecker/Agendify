@@ -995,7 +995,7 @@ export default function Admin() {
       )}
 
       {aba === 'profissionais' && (() => {
-        const limiteProfissionais = perfil.plano === 'completo' ? null : 1;
+        const limiteProfissionais = perfil.plano === 'completo' ? null : perfil.plano === 'intermediario' ? 3 : 1;
         const noLimite = limiteProfissionais !== null && profissionais.length >= limiteProfissionais;
         const horariosDoProf = profSelecionado ? horarios.filter((h) => h.profissional_id === profSelecionado.id) : [];
         return (
@@ -1112,7 +1112,7 @@ export default function Admin() {
             <div className="card">
               <h2>Cadastrar profissional</h2>
               {noLimite ? (
-                <p>Seu plano permite 1 profissional, e você já tem {profissionais[0]?.nome} cadastrada. Pra adicionar mais profissionais, mude pro plano Completo na aba Pagamento.</p>
+                <p>Seu plano permite {limiteProfissionais} {limiteProfissionais === 1 ? 'profissional' : 'profissionais'}, e você já atingiu esse limite. Pra adicionar mais, mude de plano na aba Pagamento.</p>
               ) : (
                 <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { await api(`/api/admin/${slug}/profissionais`, { method: 'POST', body: JSON.stringify({ nome: formProf.nome, especialidade: formProf.especialidade || null, descricao: formProf.descricao || null, foto_url: formProf.foto_url || null, login: cadastroComLogin ? formUsuario : null }) }, token); setFormProf({ nome: '', especialidade: '', descricao: '', foto_url: '' }); setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false, abas_permitidas: [...ABAS_PADRAO_PROFISSIONAL] }); setSubAbaEquipe('profissionais'); }, 'Profissional cadastrado.'); }}>
                   <label>Nome</label><input value={formProf.nome} onChange={(e) => setFormProf({ ...formProf, nome: e.target.value })} required />
