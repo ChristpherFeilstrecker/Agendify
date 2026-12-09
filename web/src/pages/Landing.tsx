@@ -320,7 +320,7 @@ export default function Landing() {
           <p>Cadastre sua empresa em poucos minutos e já comece a receber agendamentos com o seu link próprio.</p>
           <div className="landing-ctas">
             <a className="btn btn-grande" href="/cadastro">Cadastrar minha empresa</a>
-            <a className="btn btn-secundario btn-grande" href="/salao-teste">Testar como cliente</a>
+            <a className="btn btn-secundario btn-grande" href="/studio-bella">Testar como cliente</a>
           </div>
         </section>
       </main>

@@ -181,7 +181,7 @@ function extrairNumero(texto: string): number | null {
 
 const LINKS = {
   cadastro: 'pw.tec.br/cadastro',
-  demo: 'pw.tec.br/salao-teste',
+  demo: 'pw.tec.br/studio-bella',
   demoAcademia: 'pw.tec.br/academia-teste',
   tutoriais: 'pw.tec.br/tutoriais',
 };
@@ -228,7 +228,7 @@ function textoApresentacaoAcademia(c: ConversaVendas): string[] {
     'Quer que eu te mande o link pra testar grátis, ou preferes tirar alguma dúvida antes?',
   ];
   if (c.demoAcesso) {
-    const acessoAcademia = c.demoAcesso.replace(/salao-teste/g, 'academia-teste');
+    const acessoAcademia = c.demoAcesso.replace(/studio-bella/g, 'academia-teste');
     msgs.splice(2, 0, `E se quiseres ver o painel por dentro — turmas, mensalidades, tudo — entra na nossa demonstração: ${acessoAcademia} Pode mexer à vontade, é um ambiente de teste.`);
   }
   return msgs;

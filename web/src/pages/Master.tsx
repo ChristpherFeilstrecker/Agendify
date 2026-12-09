@@ -1374,7 +1374,7 @@ export default function Master() {
             <label>Texto do acesso demo que a Lia envia</label>
             <textarea
               rows={3}
-              placeholder="Ex.: pw.tec.br/admin/salao-teste — usuário: admin · senha: teste123 (o mesmo acesso vale para pw.tec.br/admin/academia-teste)"
+              placeholder="Ex.: pw.tec.br/admin/studio-bella — usuário: admin · senha: admin123 (o mesmo acesso vale para pw.tec.br/admin/academia-teste)"
               value={config.demo_acesso_texto ?? ''}
               onChange={(e) => setConfig({ ...config, demo_acesso_texto: e.target.value })}
             />
