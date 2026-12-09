@@ -174,7 +174,7 @@ router.put(
     const body = z
       .object({
         senha_atual: z.string().min(1, 'Informe a senha atual'),
-        nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres'),
+        nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres').optional(),
         nome_usuario: z.string().trim().min(2, 'Nome de usuário com pelo menos 2 caracteres').optional(),
         email: z.string().email('E-mail inválido').optional(),
       })
@@ -190,7 +190,17 @@ router.put(
     if (!usuario) throw unauthorized('Sessão inválida, entre de novo');
     const ok = await bcrypt.compare(body.senha_atual, usuario.senha_hash);
     if (!ok) throw unauthorized('Senha atual incorreta');
-    const senha_hash = await bcrypt.hash(body.nova_senha, 10);
+    if (body.email) {
+      const { data: outro } = await db()
+        .from('usuarios_admin')
+        .select('id')
+        .eq('empresa_id', req.admin!.empresa_id)
+        .ilike('email', body.email)
+        .neq('id', usuario.id)
+        .maybeSingle();
+      if (outro) throw badRequest('Este e-mail já está em uso por outro login desta empresa');
+    }
+    const senha_hash = body.nova_senha ? await bcrypt.hash(body.nova_senha, 10) : usuario.senha_hash;
     const { data: atualizado, error: updateError } = await db()
       .from('usuarios_admin')
       .update({

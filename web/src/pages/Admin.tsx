@@ -223,6 +223,9 @@ export default function Admin() {
   const [confirmarSenhaProf, setConfirmarSenhaProf] = useState('');
   const [modalCriarLogin, setModalCriarLogin] = useState(false);
   const [modalSenha, setModalSenha] = useState(false);
+  const [novoEmailAcesso, setNovoEmailAcesso] = useState('');
+  const [senhaAtualEmail, setSenhaAtualEmail] = useState('');
+  useEffect(() => { if (sessao?.usuario.email) setNovoEmailAcesso(sessao.usuario.email); }, [sessao?.usuario.email]);
 
   // Equipe: com uma única profissional (planos Básico/Intermediário),
   // ela já entra selecionada, sem precisar escolher.
@@ -2336,7 +2339,14 @@ export default function Admin() {
           </>)}
           <h2 style={{ marginTop: master ? 32 : 0 }}>Minha conta</h2>
           <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong>{sessao.usuario.email ? ` · E-mail: ${sessao.usuario.email}` : ''}</p>
-          <button className="btn" type="button" onClick={() => setModalSenha(true)}>Redefinir senha</button>
+          <form onSubmit={(e) => { e.preventDefault(); void acao(async () => { const r = await api<{ usuario: { nome_usuario: string; email: string } }>(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify({ senha_atual: senhaAtualEmail, email: novoEmailAcesso }) }, token); const novaSessao = { ...sessao, usuario: { ...sessao.usuario, nome_usuario: r.usuario.nome_usuario, email: r.usuario.email } }; setSessao(novaSessao); localStorage.setItem(chaveAdmin(slug), JSON.stringify(novaSessao)); setSenhaAtualEmail(''); }, 'E-mail de acesso atualizado.'); }}>
+            <label>E-mail de acesso (para entrar e recuperar a senha)</label>
+            <input type="email" value={novoEmailAcesso} onChange={(e) => setNovoEmailAcesso(e.target.value)} required />
+            <label>Senha atual</label>
+            <CampoSenha value={senhaAtualEmail} onChange={setSenhaAtualEmail} />
+            <button className="btn" type="submit">Salvar e-mail</button>
+          </form>
+          <button className="btn btn-secundario" type="button" onClick={() => setModalSenha(true)} style={{ marginTop: 8 }}>Redefinir senha</button>
         </div>
       )}
       {modalTrocarSenha && profSelecionado && (() => {
