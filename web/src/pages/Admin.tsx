@@ -142,12 +142,6 @@ export default function Admin() {
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'estoque' | 'mensalidades' | 'vales'>('consulta');
-  useEffect(() => {
-    if (!token) return;
-    if (subAbaServicos === 'mensalidades') void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined);
-    if (subAbaServicos === 'vales') void api(`/api/admin/${slug}/vales`, {}, token).then((r) => setVales(r as typeof vales)).catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subAbaServicos, slug, token]);
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
@@ -233,6 +227,12 @@ export default function Admin() {
   }, [slug, token, sessao?.usuario.papel]);
 
   const [carregandoAgenda, setCarregandoAgenda] = useState(false);
+  useEffect(() => {
+    if (!token) return;
+    if (subAbaServicos === 'mensalidades') void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined);
+    if (subAbaServicos === 'vales') void api(`/api/admin/${slug}/vales`, {}, token).then((r) => setVales(r as typeof vales)).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subAbaServicos, slug, token]);
   const carregarAgenda = useCallback(async () => {
     setCarregandoAgenda(true);
     if (!token) return;
