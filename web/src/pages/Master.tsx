@@ -141,6 +141,7 @@ export default function Master() {
   const [tutoriaisErro, setTutoriaisErro] = useState('');
   const [dominios, setDominios] = useState<Array<{ empresa_id: string; slug: string; empresa: string; whatsapp: string | null; dominio: string; tipo: string | null; contratado_em: string; vencimento: string | null; dias_restantes: number | null; pago: boolean | null; pendente: boolean }>>([]);
   const [pixDominio, setPixDominio] = useState<{ dominio: string; empresa: string; valor: number; copia_cola: string; qr_code_url: string } | null>(null);
+  const [diagLia, setDiagLia] = useState<Record<string, unknown> | null>(null);
   const [videosTopicos, setVideosTopicos] = useState<Array<{ chave: string; topico: string; video_url: string }>>([]);
   type ContatoLia = { id: string; nome: string; telefone: string; tipo: string; roteiro: string; cidade?: string | null; endereco?: string | null; situacao: string; observacoes?: string | null };
   const [contatosLia, setContatosLia] = useState<ContatoLia[]>([]);
@@ -1357,6 +1358,14 @@ export default function Master() {
       )}
 
       {aba === 'config' && (
+        <>
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h2>Diagnóstico da Lia</h2>
+          <p className="muted">Estado da conexão do número de vendas (Lia) com a Meta.</p>
+          <button className="btn btn-secundario" onClick={() => acao(async () => { setDiagLia(await api('/api/master/vendas/diag', {}, sessao!.token)); }, 'Diagnóstico atualizado.')}>Verificar agora</button>
+          {diagLia && <pre style={{ whiteSpace: 'pre-wrap', fontSize: 13, marginTop: 12 }}>{JSON.stringify(diagLia, null, 2)}</pre>}
+        </div>
+
         <div className="card">
           <h2>Meus dados de recebimento</h2>
           <p className="muted">É este QR Pix e copia e cola que as empresas veem na aba Pagamento do admin delas.</p>
@@ -1451,6 +1460,7 @@ export default function Master() {
           <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong> · E-mail: {sessao.usuario.email}</p>
           <button className="btn" type="button" onClick={() => setModalSenha(true)}>Redefinir senha</button>
         </div>
+        </>
       )}
       <ModalRedefinirSenha
         aberto={modalSenha}

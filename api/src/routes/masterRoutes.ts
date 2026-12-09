@@ -456,6 +456,44 @@ router.get(
 );
 
 router.get(
+  '/vendas/diag',
+  asyncHandler(async (_req, res) => {
+    const { env } = await import('../config/env');
+    const wabaId = process.env.LIA_WABA_ID ?? '';
+    const diag: Record<string, unknown> = {
+      sales_bot_enabled: process.env.SALES_BOT_ENABLED === 'true',
+      vendas_phone_number_id: process.env.VENDAS_META_PHONE_NUMBER_ID ?? null,
+      lia_waba_id: wabaId || null,
+      token_configurado: Boolean(env.whatsappMetaAccessToken),
+    };
+    if (wabaId && env.whatsappMetaAccessToken) {
+      const headers = { Authorization: `Bearer ${env.whatsappMetaAccessToken}` };
+      const base = `https://graph.facebook.com/${env.whatsappGraphVersion}/${wabaId}`;
+      try {
+        const sub = await fetch(`${base}/subscribed_apps`, { headers });
+        diag.subscribed_apps = { status: sub.status, corpo: (await sub.text()).slice(0, 300) };
+      } catch (err) {
+        diag.subscribed_apps = { erro: String(err) };
+      }
+      try {
+        const tpl = await fetch(`${base}/message_templates?fields=name,status&limit=50`, { headers });
+        const corpo = (await tpl.json()) as { data?: Array<{ name: string; status: string }> };
+        diag.templates = (corpo.data ?? []).map((t) => `${t.name}: ${t.status}`);
+      } catch (err) {
+        diag.templates = { erro: String(err) };
+      }
+    }
+    const { data: conversas } = await db()
+      .from('vendas_conversas')
+      .select('telefone, ultima_mensagem_em, followup_em')
+      .order('ultima_mensagem_em', { ascending: false })
+      .limit(5);
+    diag.ultimas_conversas = conversas ?? [];
+    res.json(diag);
+  }),
+);
+
+router.get(
   '/dominios',
   asyncHandler(async (_req, res) => {
     const { data, error } = await db()
