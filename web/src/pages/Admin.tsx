@@ -141,6 +141,12 @@ export default function Admin() {
   const [produtoParaAdicionar, setProdutoParaAdicionar] = useState('');
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    if (subAbaServicos === 'mensalidades') void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined);
+    if (subAbaServicos === 'vales') void api(`/api/admin/${slug}/vales`, {}, token).then((r) => setVales(r as typeof vales)).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subAbaServicos, slug, token]);
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'estoque' | 'mensalidades' | 'vales'>('consulta');
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
