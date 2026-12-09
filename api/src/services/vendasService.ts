@@ -32,6 +32,64 @@ function conexaoVendas(): ConexaoWhatsapp | null {
   return { meta_phone_number_id: id } as ConexaoWhatsapp;
 }
 
+let wabaLiaConfigurada = false;
+
+/**
+ * Liga a WABA da Lia ao app e cria os templates dela (uma vez por
+ * processo; tudo idempotente). Sem a assinatura do app, os webhooks
+ * do número da Lia nunca chegam — foi a causa-raiz do problema de
+ * entrega de 2026-12-08. Ativa com LIA_WABA_ID no servidor.
+ */
+export async function configurarWabaLia(): Promise<void> {
+  const wabaId = process.env.LIA_WABA_ID;
+  if (!wabaId || wabaLiaConfigurada) return;
+  const { env } = await import('../config/env');
+  if (!env.whatsappMetaAccessToken) return;
+  wabaLiaConfigurada = true;
+  const base = `https://graph.facebook.com/${env.whatsappGraphVersion}/${wabaId}`;
+  const headers = { Authorization: `Bearer ${env.whatsappMetaAccessToken}`, 'Content-Type': 'application/json' };
+  try {
+    const sub = await fetch(`${base}/subscribed_apps`, { method: 'POST', headers });
+    console.log('[lia] subscribed_apps:', sub.status, (await sub.text()).slice(0, 200));
+  } catch (err) {
+    console.error('[lia] falha ao assinar app na WABA', err);
+  }
+  const templates = [
+    {
+      name: 'lia_acompanhamento',
+      language: 'pt_BR',
+      category: 'MARKETING',
+      components: [
+        {
+          type: 'BODY',
+          text: 'Oi! Aqui é a Lia, da PlinWeb. Só passando pra saber se conseguiste dar uma olhada na demonstração: {{1}}. Qualquer dúvida, me chama por aqui. Se não quiser mais mensagens, responda PARAR.',
+          example: { body_text: [['https://pw.tec.br/studio-bella/site']] },
+        },
+      ],
+    },
+    {
+      name: 'alerta_lead_lia',
+      language: 'pt_BR',
+      category: 'UTILITY',
+      components: [
+        {
+          type: 'BODY',
+          text: 'Lia: um lead quer falar contigo. Cliente: {{1}} — {{2}}. Motivo: {{3}}. Chama ele do teu número pessoal — o número da Lia é só pra vender.',
+          example: { body_text: [['Studio Bella', '51999990000', 'pediu atendimento humano']] },
+        },
+      ],
+    },
+  ];
+  for (const tpl of templates) {
+    try {
+      const resp = await fetch(`${base}/message_templates`, { method: 'POST', headers, body: JSON.stringify(tpl) });
+      console.log('[lia] template', tpl.name, resp.status, (await resp.text()).slice(0, 200));
+    } catch (err) {
+      console.error('[lia] falha ao criar template', tpl.name, err);
+    }
+  }
+}
+
 export function ehNumeroDeVendas(phoneNumberId: string): boolean {
   return Boolean(process.env.VENDAS_META_PHONE_NUMBER_ID) && phoneNumberId === process.env.VENDAS_META_PHONE_NUMBER_ID;
 }

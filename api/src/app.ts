@@ -66,7 +66,8 @@ if (require.main === module) {
         await produtoReservas.processarLembretesParcelas();
         const dominio = await import('./services/dominioService');
         await dominio.processarLembretesDominio();
-        const { processarFollowUpsVendas } = await import('./services/vendasService');
+        const { processarFollowUpsVendas, configurarWabaLia } = await import('./services/vendasService');
+        await configurarWabaLia();
         await processarFollowUpsVendas();
         // Lembretes de cobrança da plataforma (dia 8 e dia 15):
         // desligados até COBRANCA_LEMBRETE_ATIVO=true + número da Meta.
