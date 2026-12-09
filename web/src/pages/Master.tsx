@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GUIAS, slugTopico } from '../tutoriaisConteudo';
-import { api, ApiError, apiForm, chaveMaster, formatarDataHora, formatarPreco, ROTULO_STATUS_PAGAMENTO } from '../api';
+import { api, ApiError, apiForm, chaveMaster, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO } from '../api';
+
+/** Telefone de celular com o 9 na frente (adiciona se faltar) e máscara. */
+function telefoneCom9(valor: string): string {
+  let d = valor.replace(/\D/g, '');
+  if (d.startsWith('55') && d.length >= 12) d = d.slice(2);
+  if (d.length === 10 && /[6-9]/.test(d[2])) d = d.slice(0, 2) + '9' + d.slice(2);
+  return mascaraTelefone(d);
+}
 import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
 import CampoImagem from '../components/CampoImagem';
@@ -131,6 +139,7 @@ export default function Master() {
   type ContatoLia = { id: string; nome: string; telefone: string; tipo: string; roteiro: string; cidade?: string | null; endereco?: string | null; situacao: string; observacoes?: string | null };
   const [contatosLia, setContatosLia] = useState<ContatoLia[]>([]);
   const [buscaContato, setBuscaContato] = useState('');
+  const [copiadoContato, setCopiadoContato] = useState('');
   const [novoContato, setNovoContato] = useState({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
   const SEGMENTOS_LIA: Array<{ tipo: string; roteiro: string }> = [
     { tipo: 'Salão de beleza', roteiro: 'v1' },
@@ -152,7 +161,32 @@ export default function Master() {
     { tipo: 'Outro', roteiro: 'v1' },
   ];
   const ROTULO_ROTEIRO: Record<string, string> = { v1: 'Salões e agendamento', v2: 'Comércios', v3: 'Mensalidades', livrinho: 'Livrinho gospel' };
-  const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro'>('consulta');
+  const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro' | 'conversas'>('consulta');
+  const [abaConversa, setAbaConversa] = useState<'v1' | 'v3' | 'v2' | 'livrinho'>('v1');
+  const [contatoConversa, setContatoConversa] = useState('');
+  const [copiadaConversa, setCopiadaConversa] = useState('');
+  const TEXTOS_CONVERSA: Record<string, Array<{ titulo: string; texto: string }>> = {
+    v1: [
+      { titulo: 'Opção 1 — Direta e curta', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 A gente ajuda salões a receber agendamento online pelo WhatsApp: a cliente marca sozinha pelo link e recebe a confirmação na hora. Posso te mandar um vídeo rapidinho mostrando como funciona? É só responder SIM.' },
+      { titulo: 'Opção 2 — Começando pela dor', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, de Rolante. Cansada de parar o atendimento pra responder WhatsApp e marcar horário no caderno? A PlinWeb organiza isso: a cliente agenda sozinha pelo link do teu salão e ainda recebe lembrete pra não faltar. Quer que eu te mostre como funciona? Responde SIM que eu te mando 😊' },
+      { titulo: 'Opção 3 — Oferecendo a demonstração', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 Posso te mandar o link de uma demonstração pra tu mexer e ver como tuas clientes agendariam no teu salão? É um salão de mentira, pode testar à vontade. Responde SIM que eu mando.' },
+    ],
+    v3: [
+      { titulo: 'Opção 1 — Direta e curta', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 A gente ajuda academias a organizar turmas e mensalidades: o aluno agenda a aula experimental pelo site da academia e o sistema avisa quem está com a mensalidade atrasada. Posso te mandar um vídeo rapidinho mostrando como funciona? É só responder SIM.' },
+      { titulo: 'Opção 2 — Começando pela dor', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, de Rolante. Controlar turma e mensalidade no caderno ou na planilha dá trabalho, né? A PlinWeb organiza isso: turmas com vagas, ficha do aluno, aviso de mensalidade atrasada e aula experimental agendada pelo site. Quer que eu te mostre? Responde SIM 😊' },
+      { titulo: 'Opção 3 — Oferecendo a demonstração', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 Posso te mandar o link de uma demonstração pra tu mexer e ver como ficaria o site da tua academia, com modalidades, horários e agendamento de aula experimental? É uma academia de mentira, pode testar à vontade. Responde SIM que eu mando.' },
+    ],
+    v2: [
+      { titulo: 'Opção 1 — Direta e curta', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 A gente tem um sistema de vendas pra pequenos comércios: venda com Pix de valor exato na tela, estoque e financeiro do dia. Posso te mandar um vídeo rapidinho mostrando como funciona? É só responder SIM.' },
+      { titulo: 'Opção 2 — Começando pela dor', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, de Rolante. Fechar o caixa no fim do dia e controlar o estoque na mão dá trabalho, né? A PlinWeb organiza isso: cada venda baixa o estoque sozinha, o Pix já sai com o valor exato e o financeiro do dia fica pronto. Quer que eu te mostre? Responde SIM 😊' },
+      { titulo: 'Opção 3 — Oferecendo a demonstração', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 Posso te mostrar como funciona nosso sistema de vendas pra comércios — inclusive venda por peso, por metro e por dose, com o lucro de cada garrafa calculado? Responde SIM que eu te mostro.' },
+    ],
+    livrinho: [
+      { titulo: 'Opção 1 — Direta e curta', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 A gente preparou um livrinho de figurinhas gospel para igrejas, pensado pra envolver as crianças e as famílias. Posso te mostrar os modelos e como funciona? É só responder SIM 🙏' },
+      { titulo: 'Opção 2 — Começando pela dor', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, de Rolante. Que tal uma atividade que empolga as crianças da igreja e ainda aproxima as famílias? A gente preparou um livrinho de figurinhas gospel para igrejas. Quer que eu te mostre os modelos? Responde SIM 🙏' },
+      { titulo: 'Opção 3 — Oferecendo a demonstração', texto: 'Oi, {nome}! Aqui é a Lia, da PlinWeb, aqui de Rolante 😊 Posso te mandar fotos do livrinho de figurinhas gospel que preparamos para igrejas, pra tu ver como ele é? Responde SIM que eu mando 🙏' },
+    ],
+  };
   const [editandoContato, setEditandoContato] = useState<string | null>(null);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
@@ -1067,15 +1101,56 @@ export default function Master() {
             <div className="subabas">
               <button className={subAbaContatos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaContatos('consulta')}>Consulta</button>
               <button className={subAbaContatos === 'cadastro' ? 'ativa' : ''} onClick={() => { setSubAbaContatos('cadastro'); setEditandoContato(null); setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' }); }}>Cadastro</button>
+              <button className={subAbaContatos === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaContatos('conversas')}>Conversas</button>
             </div>
           </div>
+
+          {subAbaContatos === 'conversas' && (() => {
+            const contatosSegmento = contatosLia.filter((ct) => ct.roteiro === abaConversa);
+            const contatoSel = contatosSegmento.find((ct) => ct.id === contatoConversa) ?? contatosSegmento[0];
+            const preencher = (texto: string) => contatoSel ? texto.replace('{nome}', contatoSel.nome) : texto.replace('Oi, {nome}!', 'Oi!');
+            return (
+              <>
+                <div className="card">
+                  <h3>Conversas iniciais</h3>
+                  <p className="muted">Escolha o segmento e o contato: o nome já entra no texto. Copie, cole no WhatsApp e, quando a pessoa responder SIM, a Lia assume a conversa.</p>
+                  <div className="subabas">
+                    <button className={abaConversa === 'v1' ? 'ativa' : ''} onClick={() => { setAbaConversa('v1'); setContatoConversa(''); }}>Salões e agendamento</button>
+                    <button className={abaConversa === 'v3' ? 'ativa' : ''} onClick={() => { setAbaConversa('v3'); setContatoConversa(''); }}>Academias</button>
+                    <button className={abaConversa === 'v2' ? 'ativa' : ''} onClick={() => { setAbaConversa('v2'); setContatoConversa(''); }}>Comércios</button>
+                    <button className={abaConversa === 'livrinho' ? 'ativa' : ''} onClick={() => { setAbaConversa('livrinho'); setContatoConversa(''); }}>Igrejas</button>
+                  </div>
+                  <label>Contato
+                    <select value={contatoSel?.id ?? ''} onChange={(e) => setContatoConversa(e.target.value)}>
+                      {contatosSegmento.length === 0 && <option value="">Nenhum contato neste segmento</option>}
+                      {contatosSegmento.map((ct) => <option key={ct.id} value={ct.id}>{ct.nome} — {telefoneCom9(ct.telefone)}</option>)}
+                    </select>
+                  </label>
+                </div>
+                {TEXTOS_CONVERSA[abaConversa].map((op, i) => {
+                  const textoFinal = preencher(op.texto);
+                  const chave = `${abaConversa}-${i}`;
+                  return (
+                    <div className="card" key={chave}>
+                      <strong>{op.titulo}</strong>
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{textoFinal}</p>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn" onClick={() => { void navigator.clipboard.writeText(textoFinal).then(() => setCopiadaConversa(chave)).catch(() => undefined); }}>{copiadaConversa === chave ? 'Copiado!' : 'Copiar mensagem'}</button>
+                        {contatoSel && <a className="btn btn-secundario" href={`https://wa.me/55${contatoSel.telefone.replace(/\D/g, '').replace(/^55/, '')}?text=${encodeURIComponent(textoFinal)}`} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            );
+          })()}
 
           {subAbaContatos === 'cadastro' && (
             <div className="card">
               <h3>{editandoContato ? 'Editar contato' : 'Cadastrar contato'}</h3>
               <div className="form-grid">
                 <label>Nome da empresa<input value={novoContato.nome} onChange={(e) => setNovoContato({ ...novoContato, nome: e.target.value })} placeholder="Ex.: Salão da Maria" /></label>
-                <label>WhatsApp (com DDD)<input value={novoContato.telefone} onChange={(e) => setNovoContato({ ...novoContato, telefone: e.target.value })} placeholder="(51) 99999-0000" /></label>
+                <label>WhatsApp (com DDD)<input value={novoContato.telefone} onChange={(e) => setNovoContato({ ...novoContato, telefone: mascaraTelefone(e.target.value) })} onBlur={(e) => setNovoContato({ ...novoContato, telefone: telefoneCom9(e.target.value) })} placeholder="(51) 99999-0000" /></label>
                 <label>Segmento
                   <select value={novoContato.tipo} onChange={(e) => { const seg = SEGMENTOS_LIA.find((x) => x.tipo === e.target.value); setNovoContato({ ...novoContato, tipo: e.target.value, roteiro: seg?.roteiro ?? novoContato.roteiro }); }}>
                     {SEGMENTOS_LIA.map((seg) => <option key={seg.tipo} value={seg.tipo}>{seg.tipo}</option>)}
@@ -1121,7 +1196,11 @@ export default function Master() {
                     <strong>{ct.nome}</strong>
                     <span className="muted">{ct.tipo} · Lia: {ROTULO_ROTEIRO[ct.roteiro] ?? ct.roteiro}</span>
                   </div>
-                  <p className="muted">{ct.telefone}{ct.cidade ? ` · ${ct.cidade}` : ''}{ct.endereco ? ` · ${ct.endereco}` : ''}{ct.observacoes ? ` · ${ct.observacoes}` : ''}</p>
+                  <p className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span>{telefoneCom9(ct.telefone)}</span>
+                    <button className="btn btn-secundario" style={{ padding: '2px 10px' }} onClick={() => { void navigator.clipboard.writeText(telefoneCom9(ct.telefone)).then(() => setCopiadoContato(ct.id)).catch(() => undefined); }}>{copiadoContato === ct.id ? 'Copiado!' : 'Copiar'}</button>
+                    <span>{ct.cidade ? ` · ${ct.cidade}` : ''}{ct.endereco ? ` · ${ct.endereco}` : ''}{ct.observacoes ? ` · ${ct.observacoes}` : ''}</span>
+                  </p>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     <select value={ct.situacao} onChange={(e) => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'PUT', body: JSON.stringify({ situacao: e.target.value }) }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Situação atualizada.')}>
                       <option value="aguardando_sim">Aguardando SIM</option>
