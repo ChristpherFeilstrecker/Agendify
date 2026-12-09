@@ -72,6 +72,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     }
     throw error;
   }
+  if (!empresa) throw new Error('Falha ao criar empresa');
   const senha_hash = await bcrypt.hash(dados.master.senha, 10);
   const { data: master, error: masterError } = await db()
     .from('usuarios_admin')
