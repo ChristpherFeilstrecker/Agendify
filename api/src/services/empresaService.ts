@@ -10,6 +10,7 @@ export function db(): SupabaseClient {
 }
 
 export interface Empresa {
+  demo?: boolean;
   id: string;
   slug: string;
   nome_exibicao: string;

@@ -130,6 +130,10 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
   if (!conexao) return;
   const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
   const { conversa } = await carregarConversa(telefone);
+  try {
+    const { data: cfg } = await db().from('plataforma_config').select('demo_acesso_texto').eq('id', 1).maybeSingle();
+    conversa.demoAcesso = (cfg as { demo_acesso_texto?: string | null } | null)?.demo_acesso_texto ?? null;
+  } catch { /* sem config, segue sem o texto demo */ }
   const resultado = processarMensagemVendas(conversa, texto);
   if (!resultado) {
     // Bot desligado: só registra o contato, sem responder.

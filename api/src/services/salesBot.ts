@@ -47,6 +47,7 @@ export interface ConversaVendas {
   /** Nome do negócio quando o lead já é conhecido (lista de prospecção). */
   empresaLead: string | null;
   segmento: string | null;
+  demoAcesso?: string | null;
   comoAgendaHoje: 'caderno' | 'whatsapp' | 'sistema' | 'outro' | null;
   sistemaAtual: string | null;
   profissionais: number | null;
@@ -175,6 +176,7 @@ function extrairNumero(texto: string): number | null {
 const LINKS = {
   cadastro: 'pw.tec.br/cadastro',
   demo: 'pw.tec.br/salao-teste',
+  demoAcademia: 'pw.tec.br/academia-teste',
   tutoriais: 'pw.tec.br/tutoriais',
 };
 
@@ -211,13 +213,17 @@ function recomendacao(c: ConversaVendas): string {
 }
 
 function textoApresentacao(c: ConversaVendas): string[] {
+  const ehAcademia = /academia|artes marciais|jiu|muay|boxe|karat|jud|taekwondo|pilates/i.test(c.segmento ?? '');
   const msgs = [
     'Perfeito, obrigada! Funciona assim: tua cliente recebe o link do teu negócio, escolhe profissional, serviço e horário sozinha — sem baixar aplicativo, só nome e telefone. O horário cai na tua agenda e ela recebe a confirmação no WhatsApp na hora.',
-    `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${LINKS.demo} — é um salão de mentira, pode agendar à vontade pra testar.`,
+    `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${ehAcademia ? LINKS.demoAcademia : LINKS.demo} — é ${ehAcademia ? 'uma academia' : 'um salão'} de mentira, pode agendar à vontade pra testar.`,
     textoPlanos(),
     recomendacao(c),
     'Quer que eu te mande o link pra testar grátis, ou preferes tirar alguma dúvida antes?',
   ];
+  if (c.demoAcesso) {
+    msgs.splice(2, 0, `E se quiseres ver o painel por dentro — agenda, financeiro, tudo — entra na nossa demonstração: ${c.demoAcesso} Pode mexer à vontade, é um ambiente de teste.`);
+  }
   return msgs;
 }
 

@@ -171,6 +171,7 @@ router.put(
         pix_nome_recebedor: z.string().trim().max(60).nullable().optional(),
         pix_cidade: z.string().trim().max(30).nullable().optional(),
         limite_absorcao_whatsapp_teste: z.number().min(0).max(1000).optional(),
+        demo_acesso_texto: z.string().trim().max(500).nullable().optional(),
       })
       .parse(req.body);
     if (body.whatsapp_telefone) {

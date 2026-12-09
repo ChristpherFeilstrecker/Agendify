@@ -580,6 +580,11 @@ export default function Admin() {
               <strong>Comprovante recebido.</strong> Seu serviço segue liberado enquanto conferimos o pagamento{assinatura.tolerancia_ate ? ` (prazo de conferência até ${formatarDataCurta(assinatura.tolerancia_ate)})` : ''}. Você verá um aviso aqui quando for confirmado.
             </div>
           ) : null}
+          {perfil?.demo && (
+            <div className="card" style={{ borderColor: '#059669', background: '#ECFDF5', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
+              <strong>Demonstração pública da PlinWeb.</strong> Pode mexer à vontade — é um ambiente de teste. Só a senha, o Pix e o WhatsApp ficam fixos, para todo mundo conseguir entrar.
+            </div>
+          )}
           {assinaturaPronta && assinatura?.situacao === 'teste' && (
             <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
               Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.

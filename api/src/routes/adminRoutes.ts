@@ -18,6 +18,11 @@ import { uploadImagemPublica } from '../services/storageService';
 import { gerarPixComValor } from '../services/pixService';
 
 const router = Router();
+const MSG_DEMO = 'Empresa de demonstração pública: esse item fica fixo para todo mundo conseguir testar. Pode mexer no resto à vontade!';
+function exigirNaoDemo(empresa: { demo?: boolean }): void {
+  if (empresa.demo) throw forbidden(MSG_DEMO);
+}
+
 const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.slug);
 
 /* ---------- Login ---------- */
@@ -109,6 +114,10 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = z.object({ email: z.string().email('Informe um e-mail válido') }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if ((empresa as { demo?: boolean }).demo) {
+      res.json({ ok: true, mensagem: 'Se este e-mail estiver cadastrado, você recebe um link para redefinir a senha.' });
+      return;
+    }
     const { data: usuario } = await db()
       .from('usuarios_admin')
       .select('id, email')
@@ -138,6 +147,7 @@ router.post(
       .object({ token: z.string().min(1), nova_senha: z.string().min(6, 'Nova senha com pelo menos 6 caracteres') })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirNaoDemo(empresa);
     const registro = await validarTokenRedefinicao(body.token);
     if (!registro.usuario_admin_id) throw badRequest('Link de redefinição inválido');
     const senha_hash = await bcrypt.hash(body.nova_senha, 10);
@@ -218,6 +228,7 @@ router.get(
   '/:slug/profissionais',
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirNaoDemo(empresa);
     let q = db().from('profissionais').select('*').eq('empresa_id', empresa.id).order('nome');
     // Profissional restrito enxerga apenas o próprio cadastro.
     if (req.admin?.papel !== 'master' && !req.admin?.pode_ver_outros_profissionais) {
@@ -340,6 +351,7 @@ router.get(
   requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirNaoDemo(empresa);
     const primeira = await db()
       .from('usuarios_admin')
       .select('id, nome_usuario, email, papel, pode_ver_outros_profissionais, pode_ver_financeiro, criado_em, profissional_id, abas_permitidas')
@@ -433,6 +445,7 @@ router.delete(
   requireMaster,
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirNaoDemo(empresa);
     const { error } = await db()
       .from('usuarios_admin')
       .delete()
@@ -451,6 +464,7 @@ router.put(
   asyncHandler(async (req, res) => {
     const body = z.object({ nova_senha: z.string().min(6, 'Senha com pelo menos 6 caracteres') }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirNaoDemo(empresa);
     const senha_hash = await bcrypt.hash(body.nova_senha, 10);
     const { data, error } = await db()
       .from('usuarios_admin')
@@ -1989,6 +2003,17 @@ router.put(
       const valor = body.sinal_valor ?? Number((empresa as { sinal_valor?: number }).sinal_valor ?? 15);
       if (tipo === 'fixo' && valor < 5) throw badRequest('O sinal fixo mínimo é R$ 5,00.');
       if (tipo === 'percentual' && (valor < 5 || valor > 100)) throw badRequest('O sinal em percentual deve ficar entre 5% e 100%.');
+    }
+    if ((empresa as { demo?: boolean }).demo) {
+      const fixos: [string, unknown][] = [
+        ['pix_chave', empresa.pix_chave ?? null], ['pix_copia_cola', empresa.pix_copia_cola ?? null],
+        ['pix_qr_code_url', empresa.pix_qr_code_url ?? null], ['pix_nome_recebedor', empresa.pix_nome_recebedor ?? null],
+        ['pix_cidade', empresa.pix_cidade ?? null], ['whatsapp_telefone', empresa.whatsapp_telefone ?? null],
+      ];
+      for (const [campo, atual] of fixos) {
+        const novo = (body as Record<string, unknown>)[campo];
+        if (novo !== undefined && novo !== atual) throw forbidden(MSG_DEMO);
+      }
     }
     if (body.whatsapp_telefone) {
       const normalizado = normalizarWhatsapp(body.whatsapp_telefone);

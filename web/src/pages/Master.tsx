@@ -91,6 +91,7 @@ interface ConfigPlataforma {
   pix_nome_recebedor?: string | null;
   pix_cidade?: string | null;
   limite_absorcao_whatsapp_teste?: number | string | null;
+  demo_acesso_texto?: string | null;
 }
 interface RelatorioWhatsapp {
   mes: string;
@@ -1223,6 +1224,15 @@ export default function Master() {
               </div>
             </div>
             <p className="muted">Durante a cortesia, o uso de WhatsApp até esse valor no mês é por sua conta. Passou disso, a empresa paga o uso integral do mês, na fatura do dia 1º com vencimento dia 10. Coloque 0 para cobrar qualquer uso desde o primeiro centavo.</p>
+            <h3 style={{ marginTop: 24 }}>Demonstração pública</h3>
+            <label>Texto do acesso demo que a Lia envia</label>
+            <textarea
+              rows={3}
+              placeholder="Ex.: pw.tec.br/admin/salao-teste — usuário: admin · senha: teste123 (o mesmo acesso vale para pw.tec.br/admin/academia-teste)"
+              value={config.demo_acesso_texto ?? ''}
+              onChange={(e) => setConfig({ ...config, demo_acesso_texto: e.target.value })}
+            />
+            <p className="muted">A Lia inclui esse texto na apresentação, para o interessado entrar no painel do Salão Teste ou da Academia Teste e mexer à vontade. Nessas empresas, senha, Pix e WhatsApp ficam travados. Deixe vazio para a Lia não oferecer o acesso.</p>
             <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
             <CampoImagem
               rotulo="Meu QR Code Pix geral"
