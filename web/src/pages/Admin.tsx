@@ -314,6 +314,9 @@ export default function Admin() {
       return;
     }
     setErro(err instanceof Error ? err.message : 'Algo deu errado. Tente de novo.');
+  }
+
+  useEffect(() => {
     if (!token) return;
     carregarBase().catch(tratarErro);
     carregarAgenda().catch(tratarErro);
