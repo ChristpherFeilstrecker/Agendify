@@ -48,7 +48,7 @@ interface AgendaItem {
   profissionais?: { nome: string } | null;
   servicos?: { nome: string; vagas?: number } | null;
 }
-interface Produto { id: string; nome: string; custo: number; preco_venda?: number | null; estoque_qtd?: number | null; estoque_minimo?: number }
+interface Produto { id: string; nome: string; custo: number; preco_venda?: number | null; estoque_qtd?: number | null; estoque_minimo?: number; disponivel_venda?: boolean }
 interface ComandaItem { id: string; tipo: string; descricao: string; quantidade: number; valor_unitario: number }
 interface Comanda { id: string; cliente_nome?: string | null; total: number; desconto: number; itens: ComandaItem[] }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
@@ -57,7 +57,7 @@ interface MensagemSuporte { id: string; mensagem: string; resposta: string | nul
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-type Aba = 'agenda' | 'profissionais' | 'servicos' | 'folgas' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
+type Aba = 'agenda' | 'profissionais' | 'servicos' | 'folgas' | 'produtos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
 /** Abas que o master pode liberar para um profissional (Pagamento e Equipe são só do master). */
 const ABAS_PROFISSIONAL: { chave: Aba; rotulo: string }[] = [
   { chave: 'agenda', rotulo: 'Agenda' },
@@ -107,6 +107,9 @@ export default function Admin() {
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [comanda, setComanda] = useState<Comanda | null>(null);
   const [produtosAg, setProdutosAg] = useState<{ agendamentoId: string; itens: Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }> } | null>(null);
+  const [reservasProdutos, setReservasProdutos] = useState<{ reservas: Array<{ id: string; cliente_nome: string; cliente_telefone: string; forma_pagamento: string; status: string; total: number; criado_em: string; agendamentos?: { data_hora_inicio: string; servicos?: { nome: string } | null } | null; produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }> }>; balcao: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string | null; fechado_em?: string | null; comanda_itens?: Array<{ descricao: string; quantidade: number; valor_unitario: number; produto_id?: string | null }> }> } | null>(null);
+  const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3 });
+  const [vendasCrediario, setVendasCrediario] = useState<Array<{ id: string; cliente_nome: string; cliente_telefone: string; total: number; status: string; produto_reserva_itens?: Array<{ nome: string; quantidade: number }>; produto_parcelas?: Array<{ id: string; numero: number; valor: number; vencimento: string; status: string; pago_em?: string | null }> }> | null>(null);
   const [mensalidades, setMensalidades] = useState<{ planos: Array<{ id: string; nome: string; valor: number; dia_vencimento: number }>; assinaturas: Array<{ id: string; status: string; proximo_vencimento: string; planos_mensalidade?: { nome: string; valor: number } | null; clientes?: { nome: string; telefone: string } | null }>; cobrancas: Array<{ id: string; competencia: string; valor: number; vencimento: string; status: string; assinaturas_mensalidade?: { clientes?: { nome: string } | null } | null }> } | null>(null);
   const [formMensalidade, setFormMensalidade] = useState({ nome: '', valor: '', dia_vencimento: '10' });
   const [vales, setVales] = useState<Array<{ id: string; codigo: string; valor: number; saldo: number; status: string; presenteado_nome?: string | null }>>([]);
@@ -276,6 +279,26 @@ export default function Admin() {
       api<{ folgas: Folga[] }>(`/api/admin/${slug}/folgas`, {}, token)
         .then((r) => { setFolgas(r.folgas); setFolgasErro(''); })
         .catch((err: Error) => setFolgasErro(err.message));
+    }
+  }, [aba, slug, token]);
+
+  useEffect(() => {
+    if (aba === 'financeiro' && token && master) {
+      api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token)
+        .then((r) => setVendasCrediario(r.vendas ?? []))
+        .catch(() => setVendasCrediario([]));
+    }
+  }, [aba, slug, token, master]);
+
+  useEffect(() => {
+    if (aba === 'produtos' && token) {
+      api(`/api/admin/${slug}/produto-reservas`, {}, token)
+        .then((r) => setReservasProdutos(r as typeof reservasProdutos))
+        .catch((err: Error) => setErro(err.message));
+      api<{ formas: { pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }; max_parcelas: number }>(`/api/${slug}/produtos`)
+        .then((r) => setFormasVenda({ ...r.formas, max_parcelas: r.max_parcelas ?? 3 }))
+        .catch(() => undefined);
+      api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token).then(setProdutos).catch(() => undefined);
     }
   }, [aba, slug, token]);
 
@@ -514,7 +537,7 @@ export default function Admin() {
   const abasVisiveis = (bloqueada
     ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
-      ? ((['agenda', 'profissionais', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => a !== 'financeiro' || abasUsuario.includes('financeiro')))
+      ? ((['agenda', 'profissionais', 'servicos', 'folgas', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || perfil?.plano !== 'basico')))
       : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
   useEffect(() => {
     if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
@@ -530,6 +553,7 @@ export default function Admin() {
     pagamento: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>),
     perfil: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>),
     suporte: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>),
+    produtos: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>),
     folgas: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>),
   };
 
@@ -596,7 +620,7 @@ export default function Admin() {
       <div className="abas abas-principal">
         {abasVisiveis.map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', folgas: 'Férias e folgas', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', folgas: 'Férias e folgas', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
@@ -607,7 +631,7 @@ export default function Admin() {
               {ICONES_ABA[a]}
               {a === 'pagamento' && assinatura?.situacao === 'pendente' && <span className="master-nav-badge">!</span>}
             </span>
-            <span>{{ agenda: 'Agenda', profissionais: 'Equipe', servicos: 'Serviços', folgas: 'Folgas', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+            <span>{{ agenda: 'Agenda', profissionais: 'Equipe', servicos: 'Serviços', folgas: 'Folgas', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
           </button>
         ))}
       </nav>
@@ -1368,8 +1392,16 @@ export default function Admin() {
               <div className="linha" key={prod.id}>
                 <div>
                   <strong>{prod.nome}</strong>
-                  <div className="muted">Custo R$ {Number(prod.custo).toFixed(2).replace('.', ',')}{prod.estoque_qtd === null || prod.estoque_qtd === undefined ? ' · sem controle de estoque' : ` · ${prod.estoque_qtd} em estoque`}</div>
+                  <div className="muted">Custo R$ {Number(prod.custo).toFixed(2).replace('.', ',')}{prod.preco_venda !== null && prod.preco_venda !== undefined ? ` · venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : ''}{prod.estoque_qtd === null || prod.estoque_qtd === undefined ? ' · sem controle de estoque' : ` · ${prod.estoque_qtd} em estoque`}</div>
                   {baixo && <span className="pill" style={{ background: '#b91c1c', color: '#fff' }}>Estoque baixo</span>}
+                  <label className="check-linha">
+                    <input type="checkbox" checked={Boolean(prod.disponivel_venda)} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto disponível para venda no link.' : 'Produto retirado da venda no link.')} />
+                    Vender no link de agendamento
+                  </label>
+                  <div className="acoes">
+                    <input type="number" step="0.01" min={0} style={{ width: 110 }} placeholder="Preço de venda" defaultValue={prod.preco_venda ?? ''} id={`estoque-preco-${prod.id}`} />
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { const preco = (document.getElementById(`estoque-preco-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ preco_venda: preco === '' ? null : Number(preco) }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, 'Preço de venda salvo.')}>Salvar preço</button>
+                  </div>
                 </div>
                 <div className="acoes">
                   <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Qtd" defaultValue={prod.estoque_qtd ?? ''} id={`estoque-qtd-${prod.id}`} />
@@ -1501,6 +1533,78 @@ export default function Admin() {
         );
       })()}
 
+      {aba === 'produtos' && (
+        <div className="card">
+          <h2>Produtos</h2>
+          <p className="muted">Venda de produtos pelo link de agendamento: a cliente reserva, escolhe como pagar e retira no salão. Marque quais produtos aparecem para venda na aba Serviços → Estoque.</p>
+          <h3>Formas de pagamento aceitas</h3>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.pix} onChange={(e) => setFormasVenda({ ...formasVenda, pix: e.target.checked })} /> Pix (a cliente recebe o código para pagar)</label>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.cartao} onChange={(e) => setFormasVenda({ ...formasVenda, cartao: e.target.checked })} /> Cartão na retirada</label>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.dinheiro} onChange={(e) => setFormasVenda({ ...formasVenda, dinheiro: e.target.checked })} /> Dinheiro na retirada</label>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.crediario} onChange={(e) => setFormasVenda({ ...formasVenda, crediario: e.target.checked })} /> Crediário (parcelado direto com você, sem cartão)</label>
+          {formasVenda.crediario && (
+            <>
+              <label>Máximo de parcelas no crediário</label>
+              <input type="number" min={1} max={24} value={formasVenda.max_parcelas} onChange={(e) => setFormasVenda({ ...formasVenda, max_parcelas: Number(e.target.value) || 1 })} />
+              <p className="muted">A cliente escolhe as parcelas e a entrada (opcional). Um dia antes de cada vencimento, o sistema manda o Pix da parcela no WhatsApp dela.</p>
+            </>
+          )}
+          <div className="acoes">
+            <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Formas de pagamento salvas.')}>Salvar formas de pagamento</button>
+          </div>
+          <h3>Produtos à venda no link</h3>
+          {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre em Serviços, no campo Adicionar produto, ou na aba Estoque.</p>}
+          {produtos.map((prod) => (
+            <div className="linha" key={prod.id}>
+              <div>
+                <strong>{prod.nome}</strong>
+                <div className="muted">{prod.preco_venda !== null && prod.preco_venda !== undefined ? `Venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : 'Sem preço de venda — informe em Serviços → Estoque'}{prod.estoque_qtd !== null && prod.estoque_qtd !== undefined ? ` · ${prod.estoque_qtd} em estoque` : ''}</div>
+              </div>
+              <label className="check-linha">
+                <input type="checkbox" checked={Boolean(prod.disponivel_venda)} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto disponível para venda no link.' : 'Produto retirado da venda no link.')} />
+                Vender no link
+              </label>
+            </div>
+          ))}
+          <h3>Reservas de produtos</h3>
+          {!reservasProdutos && <p className="muted">Carregando…</p>}
+          {reservasProdutos && reservasProdutos.reservas.length === 0 && <p className="muted">Nenhuma reserva ainda. Quando uma cliente reservar um produto pelo link, aparece aqui.</p>}
+          {reservasProdutos?.reservas.map((r) => (
+            <div className="linha" key={r.id}>
+              <div>
+                <strong>{r.cliente_nome}</strong> ({r.cliente_telefone}) · R$ {Number(r.total).toFixed(2).replace('.', ',')}
+                <div className="muted">
+                  {(r.produto_reserva_itens ?? []).map((i) => `${i.quantidade}× ${i.nome}`).join(', ')} · {r.forma_pagamento === 'pix' ? 'Pix' : r.forma_pagamento === 'cartao' ? 'Cartão na retirada' : r.forma_pagamento === 'crediario' ? 'Crediário' : 'Dinheiro na retirada'}
+                  {r.agendamentos ? ` · junto do agendamento de ${formatarDataHora(r.agendamentos.data_hora_inicio)}` : ' · só produto'}
+                </div>
+                <span className={`selo-status ${r.status === 'pago' || r.status === 'entregue' ? 'selo-ok' : r.status === 'cancelado' ? 'selo-erro' : 'selo-teste'}`}>{r.status === 'reservado' ? 'Aguardando confirmação' : r.status === 'pago' ? 'Compra confirmada · pago' : r.status === 'entregue' ? 'Entregue' : 'Cancelado'}</span>
+              </div>
+              {r.status !== 'cancelado' && (
+                <div className="acoes">
+                  {r.status === 'reservado' && <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-reservas/${r.id}`, { method: 'PUT', body: JSON.stringify({ status: 'confirmado' }) }, token); setReservasProdutos(await api(`/api/admin/${slug}/produto-reservas`, {}, token)); }, r.forma_pagamento === 'crediario' ? 'Compra confirmada! A entrada entrou no financeiro e as parcelas estão na aba Financeiro → Produtos parcelados.' : 'Compra confirmada e lançada no financeiro.')}>Confirmar compra</button>}
+                  {r.status === 'pago' && <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-reservas/${r.id}`, { method: 'PUT', body: JSON.stringify({ status: 'entregue' }) }, token); setReservasProdutos(await api(`/api/admin/${slug}/produto-reservas`, {}, token)); }, 'Produto entregue.')}>Entregue</button>}
+                  <button className="btn btn-perigo" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-reservas/${r.id}`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); setReservasProdutos(await api(`/api/admin/${slug}/produto-reservas`, {}, token)); }, 'Reserva cancelada e estoque devolvido.')}>Cancelar</button>
+                </div>
+              )}
+            </div>
+          ))}
+          {reservasProdutos && reservasProdutos.balcao.length > 0 && (
+            <>
+              <h3>Vendas no balcão (só produto)</h3>
+              {reservasProdutos.balcao.map((c) => (
+                <div className="linha" key={c.id}>
+                  <div>
+                    <strong>{c.cliente_nome || 'Venda no balcão'}</strong> · R$ {Number(c.total).toFixed(2).replace('.', ',')}
+                    <div className="muted">{(c.comanda_itens ?? []).filter((i) => i.produto_id).map((i) => `${i.quantidade}× ${i.descricao}`).join(', ')}{c.fechado_em ? ` · ${formatarDataHora(c.fechado_em)}` : ''}</div>
+                  </div>
+                  <span className="selo-status selo-ok">Pago</span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
       {aba === 'folgas' && (
         <div>
           <div className="card">
@@ -1628,6 +1732,32 @@ export default function Admin() {
               ))}
             </div>
           )}
+          <h3 style={{ marginTop: 24 }}>Produtos parcelados (crediário)</h3>
+          <p className="muted">Vendas no crediário: a entrada entra no financeiro no dia da compra; cada parcela entra quando é paga. Um dia antes do vencimento, a cliente recebe o Pix da parcela no WhatsApp.</p>
+          {vendasCrediario === null && <p className="muted">Carregando…</p>}
+          {vendasCrediario !== null && vendasCrediario.length === 0 && <p className="muted">Nenhuma venda no crediário ainda. Ative o crediário na aba Produtos.</p>}
+          {vendasCrediario?.map((venda) => {
+            const parcelas = [...(venda.produto_parcelas ?? [])].sort((a, b) => a.numero - b.numero);
+            const pagas = parcelas.filter((p) => p.status === 'pago').length;
+            const totalParcelas = parcelas.filter((p) => p.numero > 0).length;
+            const entrada = parcelas.find((p) => p.numero === 0);
+            return (
+              <div className="card" key={venda.id} style={{ marginTop: 12 }}>
+                <strong>{venda.cliente_nome}</strong> ({venda.cliente_telefone}) · {formatarPreco(venda.total)}
+                <div className="muted">{(venda.produto_reserva_itens ?? []).map((i) => `${i.quantidade}× ${i.nome}`).join(', ')}{entrada ? ` · entrada ${formatarPreco(entrada.valor)} (${entrada.status === 'pago' ? 'paga' : 'pendente'})` : ' · sem entrada'} · {pagas - (entrada?.status === 'pago' ? 1 : 0)}/{totalParcelas} parcelas pagas</div>
+                {parcelas.map((p) => (
+                  <div className="linha" key={p.id}>
+                    <span>{p.numero === 0 ? 'Entrada' : `Parcela ${p.numero}/${totalParcelas}`} · {formatarPreco(p.valor)} · {p.status === 'pago' ? 'paga' : p.status === 'cancelado' ? 'cancelada' : 'pendente'}</span>
+                    <span className="acoes">
+                      <input type="date" defaultValue={p.vencimento} id={`parcela-venc-${p.id}`} disabled={p.status !== 'pendente'} />
+                      {p.status === 'pendente' && <button className="btn btn-secundario" onClick={() => acao(async () => { const venc = (document.getElementById(`parcela-venc-${p.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produto-parcelas/${p.id}`, { method: 'PUT', body: JSON.stringify({ vencimento: venc }) }, token); const r = await api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token); setVendasCrediario(r.vendas ?? []); }, 'Vencimento atualizado.')}>Salvar vencimento</button>}
+                      {p.status === 'pendente' && <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/produto-parcelas/${p.id}`, { method: 'PUT', body: JSON.stringify({ status: 'pago' }) }, token); const r = await api<{ vendas: typeof vendasCrediario }>(`/api/admin/${slug}/produto-parcelas`, {}, token); setVendasCrediario(r.vendas ?? []); }, 'Parcela marcada como paga e lançada no financeiro.')}>Marcar pago</button>}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
           <h3 style={{ marginTop: 24 }}>Sinais via Pix</h3>
           <p className="muted">Sinais pagos pelas clientes para confirmar agendamentos. O saldo é sacado automaticamente toda segunda para a sua chave Pix.</p>
           <div className="acoes">

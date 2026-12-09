@@ -657,7 +657,7 @@ router.delete(
 );
 
 /* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
-const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), preco_venda: z.number().min(0).nullable().optional(), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional() });
+const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), preco_venda: z.number().min(0).nullable().optional(), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional(), disponivel_venda: z.boolean().optional() });
 
 function exigirProdutos(empresa: { plano: string }): void {
   if (!planoDe(empresa.plano).financeiro) {
@@ -761,6 +761,148 @@ router.delete(
     const { error } = await db().from('produtos').delete().eq('id', String(req.params.id)).eq('empresa_id', empresa.id);
     if (error) throw error;
     res.status(204).send();
+  }),
+);
+
+/* ---------- Venda de produtos pelo link (reservas) ---------- */
+router.get(
+  '/:slug/produto-reservas',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: reservas, error } = await supabase
+      .from('produto_reservas')
+      .select('*, produto_reserva_itens(nome, quantidade, valor_unitario), agendamentos(data_hora_inicio, servicos(nome))')
+      .eq('empresa_id', empresa.id)
+      .order('criado_em', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    // Vendas só de produto no balcão (comandas sem agendamento).
+    let balcao: unknown[] = [];
+    try {
+      const { data: comandas } = await supabase
+        .from('comandas')
+        .select('id, cliente_nome, total, forma_pagamento, fechado_em, comanda_itens(descricao, quantidade, valor_unitario, produto_id)')
+        .eq('empresa_id', empresa.id)
+        .eq('status', 'fechada')
+        .is('agendamento_id', null)
+        .order('fechado_em', { ascending: false })
+        .limit(50);
+      balcao = (comandas ?? []).filter((c) => ((c.comanda_itens as Array<{ produto_id?: string | null }> | null) ?? []).some((i) => i.produto_id));
+    } catch { /* sem comandas */ }
+    res.json({ reservas: reservas ?? [], balcao });
+  }),
+);
+
+router.put(
+  '/:slug/produto-reservas/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({ status: z.enum(['reservado', 'confirmado', 'pago', 'entregue', 'cancelado']) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: atual } = await supabase.from('produto_reservas').select('id, status, pago_em, forma_pagamento').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!atual) throw notFound('Reserva não encontrada');
+    if (body.status === 'cancelado' && atual.status !== 'cancelado') {
+      const { cancelarReservaProduto } = await import('../services/produtoReservasService');
+      await cancelarReservaProduto(empresa as never, String(req.params.id));
+    }
+    // Confirmar a compra (no atendimento): à vista entra no financeiro;
+    // no crediário, a entrada entra no financeiro do dia e as parcelas
+    // ficam na aba de crediário.
+    let novoStatus: string = body.status;
+    let pagoEm = atual.pago_em;
+    if (body.status === 'confirmado') {
+      if (atual.forma_pagamento === 'crediario') {
+        novoStatus = 'entregue';
+        await supabase.from('produto_parcelas').update({ status: 'pago', pago_em: new Date().toISOString() }).eq('reserva_id', String(req.params.id)).eq('numero', 0).eq('status', 'pendente');
+      } else {
+        novoStatus = 'pago';
+        pagoEm = new Date().toISOString();
+      }
+    } else if (body.status === 'pago' || body.status === 'entregue') {
+      if (!pagoEm && atual.forma_pagamento !== 'crediario') pagoEm = new Date().toISOString();
+    }
+    const { data, error } = await supabase
+      .from('produto_reservas')
+      .update({ status: novoStatus, pago_em: body.status === 'reservado' ? null : pagoEm })
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+router.get(
+  '/:slug/produto-parcelas',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: reservas, error } = await supabase
+      .from('produto_reservas')
+      .select('id, cliente_nome, cliente_telefone, total, status, criado_em, produto_reserva_itens(nome, quantidade), produto_parcelas(id, numero, valor, vencimento, status, pago_em)')
+      .eq('empresa_id', empresa.id)
+      .eq('forma_pagamento', 'crediario')
+      .neq('status', 'cancelado')
+      .order('criado_em', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    res.json({ vendas: reservas ?? [] });
+  }),
+);
+
+router.put(
+  '/:slug/produto-parcelas/:id',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        status: z.enum(['pendente', 'pago']).optional(),
+        vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const supabase = db();
+    const { data: parcela } = await supabase.from('produto_parcelas').select('id, reserva_id, status').eq('id', String(req.params.id)).maybeSingle();
+    if (!parcela) throw notFound('Parcela não encontrada');
+    const { data: reserva } = await supabase.from('produto_reservas').select('id').eq('id', parcela.reserva_id).eq('empresa_id', empresa.id).maybeSingle();
+    if (!reserva) throw notFound('Parcela não encontrada');
+    const atualizacao: Record<string, unknown> = {};
+    if (body.status) {
+      atualizacao.status = body.status;
+      atualizacao.pago_em = body.status === 'pago' ? new Date().toISOString() : null;
+    }
+    if (body.vencimento) {
+      atualizacao.vencimento = body.vencimento;
+      atualizacao.lembrete_enviado = false;
+    }
+    const { data, error } = await supabase.from('produto_parcelas').update(atualizacao).eq('id', String(req.params.id)).select('*').maybeSingle();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+router.put(
+  '/:slug/venda-config',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({ pix: z.boolean(), cartao: z.boolean(), dinheiro: z.boolean(), crediario: z.boolean().optional(), max_parcelas: z.number().int().min(1).max(24).optional() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirProdutos(empresa);
+    const { error } = await db()
+      .from('empresas')
+      .update({ venda_pix: body.pix, venda_cartao: body.cartao, venda_dinheiro: body.dinheiro, venda_crediario: body.crediario ?? false, crediario_max_parcelas: body.max_parcelas ?? 3 })
+      .eq('id', empresa.id);
+    if (error) throw badRequest('Não foi possível salvar. A venda de produtos ainda está sendo ativada nesta empresa.');
+    res.json({ ok: true });
   }),
 );
 
@@ -2009,6 +2151,67 @@ router.get(
     } catch {
       receitaPacotes = 0;
     }
+    // Reservas de produtos pagas no período (venda pelo link).
+    // Crediário entra pelas parcelas pagas (abaixo), não pela reserva.
+    let receitaReservas = 0;
+    try {
+      const { data: reservasPagas } = await supabase
+        .from('produto_reservas')
+        .select('id, total, pago_em')
+        .eq('empresa_id', empresa.id)
+        .neq('forma_pagamento', 'crediario')
+        .in('status', ['pago', 'entregue'])
+        .gte('pago_em', inicio.toISOString())
+        .lt('pago_em', fim.toISOString());
+      if ((reservasPagas ?? []).length > 0) {
+        const { data: itensReservas } = await supabase.from('produto_reserva_itens').select('reserva_id, quantidade, custo_unitario').in('reserva_id', (reservasPagas ?? []).map((r) => r.id));
+        const custoPorReserva = new Map<string, number>();
+        for (const item of itensReservas ?? []) custoPorReserva.set(item.reserva_id, (custoPorReserva.get(item.reserva_id) ?? 0) + Number(item.quantidade) * Number(item.custo_unitario ?? 0));
+        for (const r of reservasPagas ?? []) {
+          const custoReserva = custoPorReserva.get(r.id) ?? 0;
+          receitaReservas += Number(r.total ?? 0);
+          custoProdutos += custoReserva;
+          const dia = new Date(new Date(r.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+          const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+          atual.receita += Number(r.total ?? 0);
+          atual.custo_produtos += custoReserva;
+          porDia.set(dia, atual);
+        }
+      }
+      receita += receitaReservas;
+    } catch {
+      receitaReservas = 0;
+    }
+    // Crediário: receita e custo proporcionais às parcelas pagas.
+    try {
+      const { data: parcelasPagas } = await supabase
+        .from('produto_parcelas')
+        .select('valor, pago_em, reserva_id')
+        .eq('status', 'pago')
+        .gte('pago_em', inicio.toISOString())
+        .lt('pago_em', fim.toISOString());
+      const reservaIds = [...new Set((parcelasPagas ?? []).map((p) => p.reserva_id))];
+      if (reservaIds.length > 0) {
+        const { data: reservas } = await supabase.from('produto_reservas').select('id, total').eq('empresa_id', empresa.id).in('id', reservaIds);
+        const { data: itens } = await supabase.from('produto_reserva_itens').select('reserva_id, quantidade, custo_unitario').in('reserva_id', reservaIds);
+        const totalPorReserva = new Map((reservas ?? []).map((r) => [r.id, Number(r.total ?? 0)]));
+        const custoPorReserva = new Map<string, number>();
+        for (const item of itens ?? []) custoPorReserva.set(item.reserva_id, (custoPorReserva.get(item.reserva_id) ?? 0) + Number(item.quantidade) * Number(item.custo_unitario ?? 0));
+        for (const p of parcelasPagas ?? []) {
+          if (!totalPorReserva.has(p.reserva_id)) continue;
+          const totalReserva = totalPorReserva.get(p.reserva_id) ?? 0;
+          const proporcao = totalReserva > 0 ? Number(p.valor) / totalReserva : 0;
+          const custoParcela = (custoPorReserva.get(p.reserva_id) ?? 0) * proporcao;
+          receita += Number(p.valor);
+          custoProdutos += custoParcela;
+          const dia = new Date(new Date(p.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+          const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+          atual.receita += Number(p.valor);
+          atual.custo_produtos += custoParcela;
+          porDia.set(dia, atual);
+        }
+      }
+    } catch { /* crediário ainda não ativo */ }
     for (const valores of porDia.values()) {
       valores.lucro = valores.receita - valores.custo_produtos - valores.comissao - valores.custo_whatsapp;
     }

@@ -32,6 +32,43 @@ export default function Agendamento() {
   const [segundosRestantes, setSegundosRestantes] = useState(0);
   const [copiado, setCopiado] = useState(false);
   const [naListaEspera, setNaListaEspera] = useState(false);
+  const [produtosVenda, setProdutosVenda] = useState<Array<{ id: string; nome: string; preco: number; esgotado: boolean }>>([]);
+  const [formasProduto, setFormasProduto] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }>({ pix: true, cartao: true, dinheiro: true, crediario: false });
+  const [maxParcelas, setMaxParcelas] = useState(3);
+  const [parcelasProduto, setParcelasProduto] = useState(3);
+  const [entradaProduto, setEntradaProduto] = useState('');
+  const [qtdProdutos, setQtdProdutos] = useState<Record<string, number>>({});
+  const [formaProduto, setFormaProduto] = useState<'pix' | 'cartao' | 'dinheiro' | 'crediario'>('pix');
+  const [reservaProduto, setReservaProduto] = useState<{ total: number; forma_pagamento: string; itens: Array<{ nome: string; quantidade: number; valor_unitario: number }>; parcelas?: Array<{ numero: number; valor: number; vencimento: string }>; pix: { copia_cola: string; qr_code_url: string } | null } | null>(null);
+  const [erroProduto, setErroProduto] = useState('');
+
+  useEffect(() => {
+    api<{ produtos: Array<{ id: string; nome: string; preco: number; esgotado: boolean }>; formas: { pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }; max_parcelas: number }>(`/api/${slug}/produtos`)
+      .then((r) => {
+        setProdutosVenda(r.produtos ?? []);
+        setFormasProduto(r.formas);
+        setMaxParcelas(r.max_parcelas ?? 3);
+        setParcelasProduto(Math.min(3, r.max_parcelas ?? 3));
+        setFormaProduto(r.formas.pix ? 'pix' : r.formas.cartao ? 'cartao' : 'dinheiro');
+      })
+      .catch(() => undefined);
+  }, [slug]);
+
+  const itensSelecionados = produtosVenda.filter((p) => (qtdProdutos[p.id] ?? 0) > 0).map((p) => ({ produto_id: p.id, quantidade: qtdProdutos[p.id] }));
+  const totalProdutos = itensSelecionados.reduce((soma, item) => soma + (produtosVenda.find((p) => p.id === item.produto_id)?.preco ?? 0) * item.quantidade, 0);
+
+  async function reservarProdutos(agendamentoId: string) {
+    if (!cliente || itensSelecionados.length === 0) return;
+    try {
+      const r = await api<{ total: number; forma_pagamento: string; itens: Array<{ nome: string; quantidade: number; valor_unitario: number }>; parcelas?: Array<{ numero: number; valor: number; vencimento: string }>; pix: { copia_cola: string; qr_code_url: string } | null }>(`/api/${slug}/produtos/reservar`, {
+        method: 'POST',
+        body: JSON.stringify({ cliente_id: cliente.id, agendamento_id: agendamentoId, forma_pagamento: formaProduto, itens: itensSelecionados, ...(formaProduto === 'crediario' ? { parcelas: parcelasProduto, entrada: Number(entradaProduto.replace(',', '.')) || 0 } : {}) }),
+      });
+      setReservaProduto(r);
+    } catch (err) {
+      setErroProduto((err as Error).message);
+    }
+  }
 
   useEffect(() => {
     const cache = lerBrandingCache(slug);
@@ -54,6 +91,7 @@ export default function Agendamento() {
           if (r.sinal_status === 'pago') {
             setConfirmado(aguardandoSinal.agendamento);
             setAguardandoSinal(null);
+            void reservarProdutos(aguardandoSinal.agendamento.id);
           } else if (r.sinal_status === 'expirado' || r.status === 'cancelado') {
             setSinalExpirado(true);
             setAguardandoSinal(null);
@@ -127,6 +165,7 @@ export default function Agendamento() {
         setAguardandoSinal({ agendamento: criado, sinal: criado.sinal });
       } else {
         setConfirmado(criado);
+        await reservarProdutos(criado.id);
       }
     } catch (err) {
       setErro((err as Error).message);
@@ -177,6 +216,43 @@ export default function Agendamento() {
           <h1>Agendamento confirmado</h1>
           <p className="ok">{servico?.nome} com {profissional?.nome}</p>
           <p>{formatarDataHora(confirmado.data_hora_inicio)} · {Number(confirmado.preco_cobrado) > 0 ? formatarPreco(confirmado.preco_cobrado) : 'Incluído na mensalidade'}</p>
+          {erroProduto && <p className="erro">Seu horário está confirmado, mas não deu para reservar os produtos: {erroProduto}</p>}
+          {reservaProduto && (
+            <div className="card" style={{ marginTop: 12 }}>
+              <strong>Produtos reservados</strong>
+              {reservaProduto.itens.map((item) => (
+                <div className="linha" key={item.nome}><span>{item.quantidade}× {item.nome}</span><span>{formatarPreco(item.quantidade * item.valor_unitario)}</span></div>
+              ))}
+              <p>Total dos produtos: <strong>{formatarPreco(reservaProduto.total)}</strong></p>
+              {reservaProduto.forma_pagamento === 'crediario' ? (
+                <>
+                  <p className="muted">Crediário: {(reservaProduto.parcelas ?? []).filter((p) => p.numero > 0).length}× mensais{(reservaProduto.parcelas ?? []).some((p) => p.numero === 0) ? `, com entrada de ${formatarPreco((reservaProduto.parcelas ?? []).find((p) => p.numero === 0)?.valor ?? 0)}` : ''}. Um dia antes de cada vencimento, te mandamos o Pix da parcela no WhatsApp.</p>
+                  {(reservaProduto.parcelas ?? []).map((p) => (
+                    <div className="linha" key={p.numero}><span>{p.numero === 0 ? 'Entrada' : `Parcela ${p.numero}`} · vence {new Date(`${p.vencimento}T12:00:00`).toLocaleDateString('pt-BR')}</span><span>{formatarPreco(p.valor)}</span></div>
+                  ))}
+                  {reservaProduto.pix && (
+                    <>
+                      <p className="muted">Pague a entrada pelo Pix abaixo:</p>
+                      <img className="qr" src={reservaProduto.pix.qr_code_url} alt="QR Code Pix da entrada" style={{ maxWidth: 240, display: 'block', margin: '12px auto' }} />
+                      <div className="acoes">
+                        <button className="btn" onClick={() => { void navigator.clipboard.writeText(reservaProduto.pix!.copia_cola); setCopiado(true); }}>{copiado ? 'Pix copia e cola copiado' : 'Copiar Pix copia e cola'}</button>
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : reservaProduto.forma_pagamento === 'pix' && reservaProduto.pix ? (
+                <>
+                  <p className="muted">Pague os produtos pelo Pix abaixo e retire no dia do seu atendimento. Também enviamos o código no seu WhatsApp.</p>
+                  <img className="qr" src={reservaProduto.pix.qr_code_url} alt="QR Code Pix dos produtos" style={{ maxWidth: 240, display: 'block', margin: '12px auto' }} />
+                  <div className="acoes">
+                    <button className="btn" onClick={() => { void navigator.clipboard.writeText(reservaProduto.pix!.copia_cola); setCopiado(true); }}>{copiado ? 'Pix copia e cola copiado' : 'Copiar Pix copia e cola'}</button>
+                  </div>
+                </>
+              ) : (
+                <p className="muted">Você paga {reservaProduto.forma_pagamento === 'cartao' ? 'no cartão' : 'em dinheiro'} na retirada, no dia do atendimento.</p>
+              )}
+            </div>
+          )}
           <div className="acoes">
             <Link className="btn" to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
             <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Agendar outro</Link>
@@ -215,6 +291,43 @@ export default function Agendamento() {
             </button>
           ))}
         </div>
+        {produtosVenda.length > 0 && (
+          <div style={{ marginTop: 18 }}>
+            <strong>Quer levar algum produto?</strong>
+            <p className="muted">Reserve agora e retire no dia do atendimento.</p>
+            {produtosVenda.map((p) => (
+              <div className="linha" key={p.id}>
+                <span>{p.nome} · {formatarPreco(p.preco)}{p.esgotado ? ' · esgotado' : ''}</span>
+                <span>
+                  <button className="btn btn-secundario" disabled={p.esgotado || (qtdProdutos[p.id] ?? 0) <= 0} onClick={() => setQtdProdutos({ ...qtdProdutos, [p.id]: Math.max(0, (qtdProdutos[p.id] ?? 0) - 1) })}>−</button>
+                  <span style={{ margin: '0 8px' }}>{qtdProdutos[p.id] ?? 0}</span>
+                  <button className="btn btn-secundario" disabled={p.esgotado} onClick={() => setQtdProdutos({ ...qtdProdutos, [p.id]: (qtdProdutos[p.id] ?? 0) + 1 })}>+</button>
+                </span>
+              </div>
+            ))}
+            {itensSelecionados.length > 0 && (
+              <>
+                <label>Como quer pagar os produtos? (total {formatarPreco(totalProdutos)})</label>
+                {formasProduto.pix && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'pix'} onChange={() => setFormaProduto('pix')} /> Pix (recebe o código para pagar)</label>}
+                {formasProduto.cartao && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'cartao'} onChange={() => setFormaProduto('cartao')} /> Cartão na retirada</label>}
+                {formasProduto.dinheiro && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'dinheiro'} onChange={() => setFormaProduto('dinheiro')} /> Dinheiro na retirada</label>}
+                {formasProduto.crediario && <label className="check-linha"><input type="radio" name="forma-produto" checked={formaProduto === 'crediario'} onChange={() => setFormaProduto('crediario')} /> Crediário (parcelado direto com o salão, sem cartão)</label>}
+                {formaProduto === 'crediario' && (
+                  <>
+                    <label>Em quantas parcelas?</label>
+                    <select value={parcelasProduto} onChange={(e) => setParcelasProduto(Number(e.target.value))}>
+                      {Array.from({ length: maxParcelas }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}× de {formatarPreco(Math.max(0, totalProdutos - (Number(entradaProduto.replace(',', '.')) || 0)) / n)}</option>)}
+                    </select>
+                    <label>Entrada (opcional, paga agora no Pix)</label>
+                    <input value={entradaProduto} onChange={(e) => setEntradaProduto(e.target.value)} placeholder="0,00" inputMode="decimal" />
+                    <p className="muted">As parcelas vencem uma por mês. Um dia antes de cada vencimento, te mandamos o Pix da parcela no WhatsApp.</p>
+                  </>
+                )}
+                <p className="muted">Ao confirmar o agendamento, os produtos ficam reservados para você.</p>
+              </>
+            )}
+          </div>
+        )}
         <div style={{ marginTop: 18 }} className="acoes">
           <button className="btn" disabled={!horario || enviando} onClick={confirmar}>{enviando ? <><span className="spinner" />Confirmando…</> : 'Confirmar agendamento'}</button>
           <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Voltar</Link>

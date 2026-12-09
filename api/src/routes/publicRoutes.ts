@@ -12,6 +12,7 @@ import { criarEmpresaComMaster } from '../services/cadastroEmpresaService';
 import { enviarEmail } from '../services/emailService';
 import { planoDe } from '../config/planos';
 import { confirmarSinalPago, iniciarSinal, sinalHabilitado, type EmpresaSinal } from '../services/sinalService';
+import { criarReservaProduto, listarProdutosVenda } from '../services/produtoReservasService';
 
 const router = Router();
 
@@ -127,6 +128,65 @@ router.post(
       .single();
     if (insertError) throw insertError;
     res.status(201).json({ cliente: criado, novo: true });
+  }),
+);
+
+router.get(
+  '/:slug/produtos',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    res.json(await listarProdutosVenda(empresa as never));
+  }),
+);
+
+router.post(
+  '/:slug/produtos/reservar',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        cliente_id: z.string().uuid().optional(),
+        nome: z.string().trim().min(2).max(120).optional(),
+        telefone: z.string().trim().max(30).optional(),
+        agendamento_id: z.string().uuid().optional(),
+        forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'crediario']),
+        parcelas: z.number().int().min(1).max(24).optional(),
+        entrada: z.number().min(0).optional(),
+        itens: z.array(z.object({ produto_id: z.string().uuid(), quantidade: z.number().positive().max(999) })).min(1),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const assinatura = await situacaoAssinatura(empresa);
+    if (assinatura.bloqueada) throw badRequest('A loja online desta empresa está temporariamente indisponível. Fale com o salão pelo WhatsApp.');
+    const supabase = db();
+    let cliente: { id: string; nome: string; telefone: string } | null = null;
+    if (body.cliente_id) {
+      const { data } = await supabase.from('clientes').select('id, nome, telefone').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle();
+      cliente = data;
+    }
+    if (!cliente) {
+      if (!body.nome || !body.telefone) throw badRequest('Informe nome e telefone para reservar.');
+      const digitos = somenteDigitos(body.telefone);
+      if (!telefoneValido(digitos)) throw badRequest('Telefone inválido; use DDD + número');
+      const { data: existente } = await supabase.from('clientes').select('id, nome, telefone').eq('empresa_id', empresa.id).eq('telefone', digitos).maybeSingle();
+      if (existente) cliente = existente;
+      else {
+        const { data: criado, error } = await supabase.from('clientes').insert({ empresa_id: empresa.id, nome: body.nome, telefone: digitos }).select('id, nome, telefone').single();
+        if (error) throw error;
+        cliente = criado;
+      }
+    }
+    if (!cliente) throw notFound('Cliente não encontrado');
+    const resultado = await criarReservaProduto(empresa as never, {
+      clienteId: cliente.id,
+      clienteNome: cliente.nome,
+      clienteTelefone: cliente.telefone,
+      itens: body.itens,
+      formaPagamento: body.forma_pagamento,
+      agendamentoId: body.agendamento_id,
+      parcelas: body.parcelas,
+      entrada: body.entrada,
+    });
+    res.status(201).json(resultado);
   }),
 );
 

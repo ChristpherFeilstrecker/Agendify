@@ -118,7 +118,7 @@ export default function Servicos() {
         </div>
       )}
 
-      <p><Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link></p>
+      <p><Link to={`/meus-agendamentos/${slug}`}>Meus agendamentos</Link> · <Link to={`/produtos/${slug}`}>Produtos à venda</Link></p>
     </div>
   );
 }
