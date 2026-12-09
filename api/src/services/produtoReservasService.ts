@@ -107,6 +107,25 @@ export async function criarReservaProduto(
   });
   total = Math.round(total * 100) / 100;
 
+  // Valida o crediário ANTES de criar a reserva (senão uma entrada ou
+  // número de parcelas inválido deixaria reserva órfã e estoque baixado).
+  interface ParcelaGerada { numero: number; valor: number; vencimento: string }
+  let parcelasGeradas: ParcelaGerada[] = [];
+  if (dados.formaPagamento === 'crediario') {
+    const qtdParcelas = Math.floor(Number(dados.parcelas ?? maxParcelasCrediario(empresa)));
+    if (!(qtdParcelas >= 1) || qtdParcelas > maxParcelasCrediario(empresa)) throw badRequest(`Escolha de 1 a ${maxParcelasCrediario(empresa)} parcelas.`);
+    const entrada = Math.round(Number(dados.entrada ?? 0) * 100) / 100;
+    if (entrada < 0 || entrada >= total) throw badRequest('A entrada precisa ser menor que o total.');
+    const restante = Math.round((total - entrada) * 100) / 100;
+    const valorParcela = Math.round((restante / qtdParcelas) * 100) / 100;
+    const hoje = new Date();
+    if (entrada > 0) parcelasGeradas.push({ numero: 0, valor: entrada, vencimento: dataISO(hoje) });
+    for (let i = 1; i <= qtdParcelas; i++) {
+      const valor = i === qtdParcelas ? Math.round((restante - valorParcela * (qtdParcelas - 1)) * 100) / 100 : valorParcela;
+      parcelasGeradas.push({ numero: i, valor, vencimento: dataISO(somarMeses(hoje, i)) });
+    }
+  }
+
   const { data: reserva, error: rError } = await supabase
     .from('produto_reservas')
     .insert({
@@ -143,22 +162,8 @@ export async function criarReservaProduto(
     }
   }
 
-  // Crediário: gera as parcelas (entrada = parcela 0) e o Pix da entrada.
-  interface ParcelaGerada { numero: number; valor: number; vencimento: string }
-  let parcelasGeradas: ParcelaGerada[] = [];
-  if (dados.formaPagamento === 'crediario') {
-    const qtdParcelas = Math.floor(Number(dados.parcelas ?? maxParcelasCrediario(empresa)));
-    if (!(qtdParcelas >= 1) || qtdParcelas > maxParcelasCrediario(empresa)) throw badRequest(`Escolha de 1 a ${maxParcelasCrediario(empresa)} parcelas.`);
-    const entrada = Math.round(Number(dados.entrada ?? 0) * 100) / 100;
-    if (entrada < 0 || entrada >= total) throw badRequest('A entrada precisa ser menor que o total.');
-    const restante = Math.round((total - entrada) * 100) / 100;
-    const valorParcela = Math.round((restante / qtdParcelas) * 100) / 100;
-    const hoje = new Date();
-    if (entrada > 0) parcelasGeradas.push({ numero: 0, valor: entrada, vencimento: dataISO(hoje) });
-    for (let i = 1; i <= qtdParcelas; i++) {
-      const valor = i === qtdParcelas ? Math.round((restante - valorParcela * (qtdParcelas - 1)) * 100) / 100 : valorParcela;
-      parcelasGeradas.push({ numero: i, valor, vencimento: dataISO(somarMeses(hoje, i)) });
-    }
+  // Crediário: grava as parcelas já validadas (entrada = parcela 0).
+  if (dados.formaPagamento === 'crediario' && parcelasGeradas.length > 0) {
     await supabase.from('produto_parcelas').insert(parcelasGeradas.map((p) => ({ reserva_id: reserva.id, numero: p.numero, valor: p.valor, vencimento: p.vencimento })));
   }
 
