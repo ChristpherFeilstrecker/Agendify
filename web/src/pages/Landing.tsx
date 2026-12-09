@@ -55,6 +55,10 @@ const beneficios = [
     texto: 'Venda pacotes como "10 sessões de massagem": o saldo fica na ficha da cliente, cada atendimento abate uma sessão e a receita entra no financeiro na venda. Nos planos Intermediário e Completo.',
   },
   {
+    titulo: 'Turmas de pilates, yoga e funcional',
+    texto: 'Serviço em turma? Defina as vagas por horário e várias clientes agendam a mesma aula até encher. A cliente vê quantas vagas restam e você acompanha a turma na agenda.',
+  },
+  {
     titulo: 'Lista de espera que preenche cancelamentos',
     texto: 'Cancelou um horário? O sistema oferece a vaga pelo WhatsApp para quem estava esperando, na ordem da fila. Agenda cheia sem você correr atrás. No plano Completo.',
   },
@@ -82,14 +86,14 @@ const planos = [
     nome: 'Intermediário',
     preco: '29,90',
     resumo: 'Para reduzir faltas e organizar a rotina.',
-    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento pelo WhatsApp com horário liberado na hora'],
+    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento pelo WhatsApp com horário liberado na hora', 'Até 3 profissionais, cada um com sua agenda'],
     destaque: true,
   },
   {
     nome: 'Completo',
     preco: '49,00',
     resumo: 'Para negócios com equipe e controle total.',
-    itens: ['Tudo do plano Intermediário', 'Vários profissionais, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar'],
+    itens: ['Tudo do plano Intermediário', 'Profissionais ilimitados, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar'],
     destaque: false,
   },
 ];
