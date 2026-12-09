@@ -18,8 +18,10 @@ import { buscarLead } from '../config/leadsRolante';
 
 const VIDEO_APRESENTACAO =
   process.env.VENDAS_VIDEO_URL ??
-  'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/comecando/1796682567735-4b412cd4.mp4';
-const VIDEO_APRESENTACAO_ACADEMIA = process.env.VENDAS_VIDEO_ACADEMIA_URL ?? VIDEO_APRESENTACAO;
+  'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/comecando/1796824541711-4195ab7d.mp4';
+const VIDEO_APRESENTACAO_ACADEMIA =
+  process.env.VENDAS_VIDEO_ACADEMIA_URL ??
+  'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/pagamento/1796824582373-643c38f7.mp4';
 const VIDEO_APRESENTACAO_COMERCIO = process.env.VENDAS_VIDEO_COMERCIO_URL ?? VIDEO_APRESENTACAO;
 
 function conexaoVendas(): ConexaoWhatsapp | null {
