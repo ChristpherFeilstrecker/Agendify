@@ -2162,7 +2162,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
   let receita = 0;
   let custoProdutos = 0;
   let comissao = 0;
-  const porDia = new Map<string, { servicos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }>();
+  const porDia = new Map<string, { servicos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; taxa_cartao: number; lucro: number }>();
   for (const a of concluidos ?? []) {
     const preco = Number(a.preco_cobrado ?? 0);
     const custo = (custoPorServico.get(a.servico_id) ?? 0) + (custoPorAgendamento.get(a.id) ?? 0);
@@ -2171,7 +2171,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
     custoProdutos += custo;
     comissao += com;
     const dia = new Date(new Date(a.data_hora_inicio).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
-    const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+    const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
     atual.servicos += 1;
     atual.receita += preco;
     atual.custo_produtos += custo;
@@ -2188,7 +2188,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
     const fechamentoPeriodo = await custoWhatsappPeriodo(empresa.id, inicio, fim, profissionalId);
     custoWhatsapp = fechamentoPeriodo.custo_whatsapp;
     for (const [dia, custoDia] of fechamentoPeriodo.por_dia) {
-      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
       atual.custo_whatsapp += custoDia;
       porDia.set(dia, atual);
     }
@@ -2196,11 +2196,13 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
     custoWhatsapp = 0; // fechamento indisponível (ex.: script 05 não rodado)
   }
   // Comandas fechadas: receita e custo dos produtos vendidos.
+  let receitaCartao = 0;
+  const cartaoPorDia = new Map<string, number>();
   let receitaComandas = 0;
   try {
     const { data: comandasFechadas } = await supabase
       .from('comandas')
-      .select('total, fechado_em, comanda_itens(custo_unitario, quantidade)')
+      .select('total, fechado_em, forma_pagamento, comanda_itens(custo_unitario, quantidade)')
       .eq('empresa_id', empresa.id)
       .eq('status', 'fechada')
       .gte('fechado_em', inicio.toISOString())
@@ -2210,8 +2212,9 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
       const custoItens = ((c.comanda_itens as Array<{ custo_unitario: number; quantidade: number }> | null) ?? []).reduce((soma, i) => soma + Number(i.custo_unitario) * Number(i.quantidade), 0);
       receitaComandas += total;
       custoProdutos += custoItens;
+      if (c.forma_pagamento === 'cartao') { receitaCartao += total; const diaCartao = new Date(new Date(c.fechado_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10); cartaoPorDia.set(diaCartao, (cartaoPorDia.get(diaCartao) ?? 0) + total); }
       const dia = new Date(new Date(c.fechado_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
-      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
       atual.receita += total;
       atual.custo_produtos += custoItens;
       porDia.set(dia, atual);
@@ -2233,7 +2236,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
     for (const c of cobrancasPagas ?? []) {
       receitaMensalidades += Number(c.valor ?? 0);
       const dia = new Date(new Date(c.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
-      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
       atual.receita += Number(c.valor ?? 0);
       porDia.set(dia, atual);
     }
@@ -2255,7 +2258,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
       const valor = Number(v.preco_pago ?? 0);
       receitaPacotes += valor;
       const dia = new Date(new Date(v.comprado_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
-      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
       atual.receita += valor;
       porDia.set(dia, atual);
     }
@@ -2269,7 +2272,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
   try {
     const { data: reservasPagas } = await supabase
       .from('produto_reservas')
-      .select('id, total, pago_em')
+      .select('id, total, pago_em, forma_pagamento')
       .eq('empresa_id', empresa.id)
       .neq('forma_pagamento', 'crediario')
       .in('status', ['pago', 'entregue'])
@@ -2283,8 +2286,9 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
         const custoReserva = custoPorReserva.get(r.id) ?? 0;
         receitaReservas += Number(r.total ?? 0);
         custoProdutos += custoReserva;
+        if (r.forma_pagamento === 'cartao') { receitaCartao += Number(r.total ?? 0); const diaCartao = new Date(new Date(r.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10); cartaoPorDia.set(diaCartao, (cartaoPorDia.get(diaCartao) ?? 0) + Number(r.total ?? 0)); }
         const dia = new Date(new Date(r.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
-        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
         atual.receita += Number(r.total ?? 0);
         atual.custo_produtos += custoReserva;
         porDia.set(dia, atual);
@@ -2319,7 +2323,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
         receitaParcelas += Number(p.valor);
         custoProdutos += custoParcela;
         const dia = new Date(new Date(p.pago_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
-        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
         atual.receita += Number(p.valor);
         atual.custo_produtos += custoParcela;
         porDia.set(dia, atual);
@@ -2342,11 +2346,26 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
       totalDespesas += Number(d.valor ?? 0);
       despesasPorCategoria[d.categoria] = (despesasPorCategoria[d.categoria] ?? 0) + Number(d.valor ?? 0);
       despesasPorDia.set(String(d.pago_em), (despesasPorDia.get(String(d.pago_em)) ?? 0) + Number(d.valor ?? 0));
-      if (!porDia.has(String(d.pago_em))) porDia.set(String(d.pago_em), { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 });
+      if (!porDia.has(String(d.pago_em))) porDia.set(String(d.pago_em), { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 });
     }
   } catch { /* despesas ainda não ativas */ }
+  // Taxa da maquininha: percentual sobre o que entrou no cartão.
+  let taxaCartaoPct = 0;
+  try {
+    const { data: empTaxa } = await supabase.from('empresas').select('taxa_cartao_pct').eq('id', empresa.id).maybeSingle();
+    taxaCartaoPct = Number((empTaxa as { taxa_cartao_pct?: number } | null)?.taxa_cartao_pct ?? 0);
+  } catch { taxaCartaoPct = 0; }
+  let custoTaxaCartao = 0;
+  if (taxaCartaoPct > 0) {
+    custoTaxaCartao = (receitaCartao * taxaCartaoPct) / 100;
+    for (const [dia, valorCartao] of cartaoPorDia.entries()) {
+      const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, taxa_cartao: 0, lucro: 0 };
+      atual.taxa_cartao += (valorCartao * taxaCartaoPct) / 100;
+      porDia.set(dia, atual);
+    }
+  }
   for (const [dia, valores] of porDia.entries()) {
-    valores.lucro = valores.receita - valores.custo_produtos - valores.comissao - valores.custo_whatsapp - (despesasPorDia.get(dia) ?? 0);
+    valores.lucro = valores.receita - valores.custo_produtos - valores.comissao - valores.custo_whatsapp - valores.taxa_cartao - (despesasPorDia.get(dia) ?? 0);
   }
 
   return {
@@ -2354,6 +2373,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
     receita, receitaServicos, receitaComandas, receitaPacotes, receitaMensalidades,
     receitaReservas, receitaParcelas, custoProdutos, comissao, custoWhatsapp,
     totalDespesas, despesasPorCategoria, porDia,
+    receitaCartao, custoTaxaCartao, taxaCartaoPct,
   };
 }
 
@@ -2383,9 +2403,12 @@ router.get(
         custo_produtos: custoProdutos,
         comissao,
         custo_whatsapp: custoWhatsapp,
+        taxa_cartao_pct: r.taxaCartaoPct,
+        receita_cartao: r.receitaCartao,
+        custo_taxa_cartao: r.custoTaxaCartao,
         despesas: totalDespesas,
         despesas_por_categoria: despesasPorCategoria,
-        lucro: receita - custoProdutos - comissao - custoWhatsapp - totalDespesas,
+        lucro: receita - custoProdutos - comissao - custoWhatsapp - r.custoTaxaCartao - totalDespesas,
       },
       por_dia: [...porDia.entries()].map(([dia, valores]) => ({ dia, ...valores })).sort((a, b) => a.dia.localeCompare(b.dia)),
     });
@@ -2586,6 +2609,7 @@ router.get(
       produtos: r.custoProdutos,
       comissoes: r.comissao,
       whatsapp: r.custoWhatsapp,
+      taxa_cartao: r.custoTaxaCartao,
     };
     const custosTotal = Object.values(custos).reduce((soma, v) => soma + v, 0);
     res.json({
@@ -2600,8 +2624,160 @@ router.get(
       a_receber: aReceber,
       a_pagar: aPagar,
       servicos_concluidos: r.concluidosQtd,
+      taxa_cartao_pct: r.taxaCartaoPct,
       ticket_medio: r.concluidosQtd > 0 ? receitaTotal / r.concluidosQtd : 0,
     });
+  }),
+);
+
+router.put(
+  '/:slug/taxa-cartao',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const body = z.object({ taxa_cartao_pct: z.number().min(0).max(30) }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('empresas').update({ taxa_cartao_pct: body.taxa_cartao_pct }).eq('id', empresa.id);
+    if (error) throw badRequest('Não consegui salvar a taxa agora. Tente de novo em instantes.');
+    res.json({ ok: true, taxa_cartao_pct: body.taxa_cartao_pct });
+  }),
+);
+
+router.get(
+  '/:slug/financeiro/indicadores',
+  requireFinanceiro,
+  asyncHandler(async (req, res) => {
+    const mes = String(req.query.mes ?? '');
+    if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if (!planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+    const supabase = db();
+    const [ano, mesNum] = mes.split('-').map(Number);
+    const ultimoDia = new Date(Date.UTC(ano, mesNum, 0)).getUTCDate();
+    const de = `${mes}-01`;
+    const ate = `${mes}-${String(ultimoDia).padStart(2, '0')}`;
+    const inicio = instanteDeDataHora(de, '00:00');
+    const fim = adicionarMinutos(instanteDeDataHora(ate, '00:00'), 24 * 60);
+
+    const { data: concluidos } = await supabase
+      .from('agendamentos')
+      .select('servico_id, profissional_id, cliente_id, data_hora_inicio, preco_cobrado, servicos(nome), profissionais(nome), clientes(nome)')
+      .eq('empresa_id', empresa.id)
+      .eq('status', 'concluido')
+      .gte('data_hora_inicio', inicio.toISOString())
+      .lt('data_hora_inicio', fim.toISOString());
+    const lista = concluidos ?? [];
+
+    const porServico = new Map<string, { nome: string; quantidade: number; receita: number }>();
+    const porProfissional = new Map<string, { nome: string; quantidade: number; receita: number }>();
+    const porCliente = new Map<string, { nome: string; visitas: number; gasto: number }>();
+    const diasSemana = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((nome) => ({ nome, atendimentos: 0, receita: 0 }));
+    for (const a of lista) {
+      const preco = Number(a.preco_cobrado ?? 0);
+      const nomeServico = (a.servicos as unknown as { nome: string } | null)?.nome ?? 'Serviço';
+      const sv = porServico.get(a.servico_id) ?? { nome: nomeServico, quantidade: 0, receita: 0 };
+      sv.quantidade += 1; sv.receita += preco; porServico.set(a.servico_id, sv);
+      const nomeProf = (a.profissionais as unknown as { nome: string } | null)?.nome ?? 'Profissional';
+      const pf = porProfissional.get(a.profissional_id) ?? { nome: nomeProf, quantidade: 0, receita: 0 };
+      pf.quantidade += 1; pf.receita += preco; porProfissional.set(a.profissional_id, pf);
+      const nomeCliente = (a.clientes as unknown as { nome: string } | null)?.nome ?? 'Cliente';
+      const cl = porCliente.get(a.cliente_id) ?? { nome: nomeCliente, visitas: 0, gasto: 0 };
+      cl.visitas += 1; cl.gasto += preco; porCliente.set(a.cliente_id, cl);
+      const diaSemana = new Date(new Date(a.data_hora_inicio).getTime() - 3 * 60 * 60_000).getUTCDay();
+      diasSemana[diaSemana].atendimentos += 1;
+      diasSemana[diaSemana].receita += preco;
+    }
+
+    // Produtos que mais saem: comandas fechadas + reservas do link pagas.
+    const porProduto = new Map<string, { nome: string; quantidade: number; receita: number; custo: number }>();
+    try {
+      const { data: comandas } = await supabase
+        .from('comandas')
+        .select('comanda_itens(descricao, quantidade, valor_unitario, custo_unitario, produto_id)')
+        .eq('empresa_id', empresa.id)
+        .eq('status', 'fechada')
+        .gte('fechado_em', inicio.toISOString())
+        .lt('fechado_em', fim.toISOString());
+      for (const c of comandas ?? []) {
+        for (const item of (c.comanda_itens as Array<{ descricao: string; quantidade: number; valor_unitario: number; custo_unitario: number; produto_id: string | null }> | null) ?? []) {
+          if (!item.produto_id) continue;
+          const atual = porProduto.get(item.descricao) ?? { nome: item.descricao, quantidade: 0, receita: 0, custo: 0 };
+          atual.quantidade += Number(item.quantidade);
+          atual.receita += Number(item.valor_unitario) * Number(item.quantidade);
+          atual.custo += Number(item.custo_unitario ?? 0) * Number(item.quantidade);
+          porProduto.set(item.descricao, atual);
+        }
+      }
+      const { data: reservas } = await supabase
+        .from('produto_reservas')
+        .select('id')
+        .eq('empresa_id', empresa.id)
+        .in('status', ['pago', 'entregue'])
+        .gte('pago_em', inicio.toISOString())
+        .lt('pago_em', fim.toISOString());
+      if ((reservas ?? []).length > 0) {
+        const { data: itens } = await supabase.from('produto_reserva_itens').select('nome, quantidade, valor_unitario, custo_unitario').in('reserva_id', (reservas ?? []).map((r) => r.id));
+        for (const item of itens ?? []) {
+          const atual = porProduto.get(item.nome) ?? { nome: item.nome, quantidade: 0, receita: 0, custo: 0 };
+          atual.quantidade += Number(item.quantidade);
+          atual.receita += Number(item.valor_unitario ?? 0) * Number(item.quantidade);
+          atual.custo += Number(item.custo_unitario ?? 0) * Number(item.quantidade);
+          porProduto.set(item.nome, atual);
+        }
+      }
+    } catch { /* produtos ainda não ativos */ }
+
+    // Faltas e cancelamentos no mês.
+    const { data: todosStatus } = await supabase
+      .from('agendamentos')
+      .select('status')
+      .eq('empresa_id', empresa.id)
+      .gte('data_hora_inicio', inicio.toISOString())
+      .lt('data_hora_inicio', fim.toISOString());
+    const totalAgendamentos = (todosStatus ?? []).length;
+    const faltas = (todosStatus ?? []).filter((a) => a.status === 'faltou').length;
+    const cancelamentos = (todosStatus ?? []).filter((a) => a.status === 'cancelado').length;
+
+    res.json({
+      mes,
+      servicos_top: [...porServico.values()].sort((a, b) => b.quantidade - a.quantidade).slice(0, 5),
+      produtos_top: [...porProduto.values()].map((p) => ({ ...p, lucro: p.receita - p.custo })).sort((a, b) => b.quantidade - a.quantidade).slice(0, 5),
+      dias_semana: diasSemana,
+      profissionais: [...porProfissional.values()].sort((a, b) => b.receita - a.receita),
+      clientes_top: [...porCliente.values()].sort((a, b) => b.gasto - a.gasto).slice(0, 5),
+      faltas: { total: totalAgendamentos, faltas, cancelamentos, taxa_faltas: totalAgendamentos > 0 ? (faltas / totalAgendamentos) * 100 : 0, taxa_cancelamentos: totalAgendamentos > 0 ? (cancelamentos / totalAgendamentos) * 100 : 0 },
+    });
+  }),
+);
+
+router.get(
+  '/:slug/clientes/:id/gastos',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const supabase = db();
+    const clienteId = String(req.params.id);
+    const { data: cliente } = await supabase.from('clientes').select('id, telefone').eq('id', clienteId).eq('empresa_id', empresa.id).maybeSingle();
+    if (!cliente) throw notFound('Cliente não encontrado');
+    const { data: concluidos } = await supabase
+      .from('agendamentos')
+      .select('preco_cobrado, data_hora_inicio')
+      .eq('empresa_id', empresa.id)
+      .eq('cliente_id', clienteId)
+      .eq('status', 'concluido')
+      .order('data_hora_inicio', { ascending: false });
+    let totalGasto = (concluidos ?? []).reduce((soma, a) => soma + Number(a.preco_cobrado ?? 0), 0);
+    const visitas = (concluidos ?? []).length;
+    const ultimaVisita = (concluidos ?? [])[0]?.data_hora_inicio ?? null;
+    try {
+      const { data: reservas } = await supabase
+        .from('produto_reservas')
+        .select('total')
+        .eq('empresa_id', empresa.id)
+        .eq('cliente_telefone', cliente.telefone)
+        .in('status', ['pago', 'entregue']);
+      totalGasto += (reservas ?? []).reduce((soma, r) => soma + Number(r.total ?? 0), 0);
+    } catch { /* sem reservas */ }
+    res.json({ total_gasto: totalGasto, visitas, ultima_visita: ultimaVisita });
   }),
 );
 

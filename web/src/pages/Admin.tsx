@@ -52,7 +52,7 @@ interface Produto { id: string; nome: string; custo: number; preco_venda?: numbe
 interface ComandaItem { id: string; tipo: string; descricao: string; quantidade: number; valor_unitario: number }
 interface Comanda { id: string; cliente_nome?: string | null; total: number; desconto: number; itens: ComandaItem[] }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
-interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; despesas?: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
+interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; taxa_cartao_pct?: number; receita_cartao?: number; custo_taxa_cartao?: number; despesas?: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
@@ -109,6 +109,9 @@ export default function Admin() {
   const [produtosAg, setProdutosAg] = useState<{ agendamentoId: string; itens: Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }> } | null>(null);
   const [reservasProdutos, setReservasProdutos] = useState<{ reservas: Array<{ id: string; cliente_nome: string; cliente_telefone: string; forma_pagamento: string; status: string; total: number; criado_em: string; agendamentos?: { data_hora_inicio: string; servicos?: { nome: string } | null } | null; produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }> }>; balcao: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string | null; fechado_em?: string | null; comanda_itens?: Array<{ descricao: string; quantidade: number; valor_unitario: number; produto_id?: string | null }> }> } | null>(null);
   const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3 });
+  const [indicadores, setIndicadores] = useState<{ servicos_top: Array<{ nome: string; quantidade: number; receita: number }>; produtos_top: Array<{ nome: string; quantidade: number; receita: number; lucro: number }>; dias_semana: Array<{ nome: string; atendimentos: number; receita: number }>; profissionais: Array<{ nome: string; quantidade: number; receita: number }>; clientes_top: Array<{ nome: string; visitas: number; gasto: number }>; faltas: { total: number; faltas: number; cancelamentos: number; taxa_faltas: number; taxa_cancelamentos: number } } | null>(null);
+  const [taxaCartao, setTaxaCartao] = useState('');
+  const [gastosCliente, setGastosCliente] = useState<{ total_gasto: number; visitas: number; ultima_visita: string | null } | null>(null);
   const [pixCrediario, setPixCrediario] = useState<{ titulo: string; valor: number; copia_cola: string; qr_code_url: string; reservaId: string; parcelaId?: string; integral: boolean } | null>(null);
   const [vendasCrediario, setVendasCrediario] = useState<Array<{ id: string; cliente_nome: string; cliente_telefone: string; total: number; status: string; produto_reserva_itens?: Array<{ nome: string; quantidade: number }>; produto_parcelas?: Array<{ id: string; numero: number; valor: number; vencimento: string; status: string; pago_em?: string | null }> }> | null>(null);
   async function recarregarCrediario() {
@@ -126,7 +129,7 @@ export default function Admin() {
   const [despesas, setDespesas] = useState<Array<{ id: string; descricao: string; categoria: string; valor: number; vencimento: string; pago: boolean; recorrente: boolean; origem_id?: string | null }> | null>(null);
   const [mesFinanceiro, setMesFinanceiro] = useState(() => new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 7));
   const [novaDespesa, setNovaDespesa] = useState({ descricao: '', categoria: 'Aluguel', valor: '', vencimento: '', recorrente: false });
-  const [demonstrativo, setDemonstrativo] = useState<{ receitas: Record<string, number>; receita_total: number; custos: Record<string, number>; custos_total: number; despesas_por_categoria: Record<string, number>; despesas_total: number; resultado: number; a_receber: number; a_pagar: number; servicos_concluidos: number; ticket_medio: number } | null>(null);
+  const [demonstrativo, setDemonstrativo] = useState<{ receitas: Record<string, number>; receita_total: number; custos: Record<string, number>; custos_total: number; despesas_por_categoria: Record<string, number>; despesas_total: number; resultado: number; a_receber: number; a_pagar: number; servicos_concluidos: number; ticket_medio: number; taxa_cartao_pct?: number } | null>(null);
 
   const carregarDespesasEDemonstrativo = async (mes: string) => {
     const [d, dem] = await Promise.all([
@@ -148,6 +151,10 @@ export default function Admin() {
   const [horariosPico, setHorariosPico] = useState<Array<{ dia_semana: string; hora: string; total: number }> | null>(null);
   const [caixaDia, setCaixaDia] = useState<{ total: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string }> } | null>(null);
   const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; telefone?: string; observacoes: string; data_nascimento: string; fotos?: string[] } | null>(null);
+  useEffect(() => {
+    if (!fichaCliente?.id) { setGastosCliente(null); return; }
+    void api<{ total_gasto: number; visitas: number; ultima_visita: string | null }>(`/api/admin/${slug}/clientes/${fichaCliente.id}/gastos`, {}, token).then(setGastosCliente).catch(() => setGastosCliente(null));
+  }, [fichaCliente?.id]);
   const [pacotes, setPacotes] = useState<Array<{ id: string; nome: string; servico_id: string; sessoes_total: number; preco: number; validade_dias?: number | null; ativo: boolean; servicos?: { nome: string } | null; pacotes_clientes?: Array<{ count: number }> }>>([]);
   const [formPacote, setFormPacote] = useState({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' });
   const [pacotesCliente, setPacotesCliente] = useState<Array<{ id: string; sessoes_restantes: number; status: string; expira_em?: string | null; pacotes?: { nome: string; sessoes_total: number } | null }>>([]);
@@ -905,6 +912,7 @@ export default function Admin() {
             <div className="modal-fundo" onClick={() => setFichaCliente(null)}>
               <div className="modal" onClick={(ev) => ev.stopPropagation()}>
                 <h2>Ficha de {fichaCliente.nome}</h2>
+                {gastosCliente && <p className="muted">Já gastou {formatarPreco(gastosCliente.total_gasto)} · {gastosCliente.visitas} {gastosCliente.visitas === 1 ? 'visita' : 'visitas'}{gastosCliente.ultima_visita ? ` · última visita em ${new Date(gastosCliente.ultima_visita).toLocaleDateString('pt-BR')}` : ''}</p>}
                 <label>Observações (preferências, alergias, recados)</label>
                 <textarea value={fichaCliente.observacoes} onChange={(e) => setFichaCliente({ ...fichaCliente, observacoes: e.target.value })} placeholder="Ex.: alérgica a esmalte X, prefere a Maria, café sem açúcar" />
                 <label>Aniversário</label>
@@ -1726,6 +1734,7 @@ export default function Admin() {
               <p>Serviços concluídos: <strong>{financeiro.total.servicos_concluidos}</strong></p>
               <p>Receita: <strong>{formatarPreco(financeiro.total.receita)}</strong> · Custo de produtos: {formatarPreco(financeiro.total.custo_produtos)} · Comissão: {formatarPreco(financeiro.total.comissao)}</p>
               <p>WhatsApp (Meta): <strong>{formatarPreco(financeiro.total.custo_whatsapp ?? 0)}</strong> <span className="muted">(mensagens entregues no período; já descontado do lucro e repassado na mensalidade)</span></p>
+              {(financeiro.total.custo_taxa_cartao ?? 0) > 0 && <p>Taxa de cartão: <strong>{formatarPreco(financeiro.total.custo_taxa_cartao ?? 0)}</strong> <span className="muted">({String(financeiro.total.taxa_cartao_pct ?? 0).replace('.', ',')}% sobre {formatarPreco(financeiro.total.receita_cartao ?? 0)} recebidos no cartão; já descontado do lucro)</span></p>}
               <p>Despesas pagas: <strong>{formatarPreco(financeiro.total.despesas ?? 0)}</strong> <span className="muted">(contas lançadas abaixo; já descontadas do lucro)</span></p>
               <p>Lucro: <strong>{formatarPreco(financeiro.total.lucro)}</strong></p>
               <table>
@@ -1816,6 +1825,52 @@ export default function Admin() {
               </div>
             </div>
           )}
+          <h3 style={{ marginTop: 24 }}>Indicadores do mês</h3>
+          <p className="muted">O que mais vende, os dias de mais movimento, quem mais fatura e quem mais gasta — do mês escolhido acima.</p>
+          <div className="acoes">
+            <button className="btn btn-secundario" onClick={() => acao(async () => { setIndicadores(await api(`/api/admin/${slug}/financeiro/indicadores?mes=${mesFinanceiro}`, {}, token)); }, 'Indicadores carregados.')}>Ver indicadores</button>
+          </div>
+          {indicadores && (
+            <div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Serviços que mais vendem</strong>
+                {indicadores.servicos_top.length === 0 && <p className="muted">Nenhum atendimento concluído no mês.</p>}
+                {indicadores.servicos_top.map((sv) => <div className="linha" key={sv.nome}><span>{sv.nome}</span><span>{sv.quantidade}× · {formatarPreco(sv.receita)}</span></div>)}
+              </div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Produtos que mais saem</strong>
+                {indicadores.produtos_top.length === 0 && <p className="muted">Nenhum produto vendido no mês.</p>}
+                {indicadores.produtos_top.map((pr) => <div className="linha" key={pr.nome}><span>{pr.nome}</span><span>{pr.quantidade}× · {formatarPreco(pr.receita)} · lucro {formatarPreco(pr.lucro)}</span></div>)}
+              </div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Dias de mais movimento</strong>
+                {indicadores.dias_semana.map((d) => <div className="linha" key={d.nome}><span>{d.nome}</span><span>{d.atendimentos} atendimentos · {formatarPreco(d.receita)}</span></div>)}
+              </div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Faturamento por profissional</strong>
+                {indicadores.profissionais.length === 0 && <p className="muted">Nenhum atendimento concluído no mês.</p>}
+                {indicadores.profissionais.map((pf) => <div className="linha" key={pf.nome}><span>{pf.nome}</span><span>{pf.quantidade} atendimentos · {formatarPreco(pf.receita)}</span></div>)}
+              </div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Clientes que mais gastam</strong>
+                {indicadores.clientes_top.length === 0 && <p className="muted">Nenhum atendimento concluído no mês.</p>}
+                {indicadores.clientes_top.map((cl) => <div className="linha" key={cl.nome}><span>{cl.nome}</span><span>{cl.visitas} visitas · {formatarPreco(cl.gasto)}</span></div>)}
+              </div>
+              <div className="card" style={{ marginTop: 12 }}>
+                <strong>Faltas e cancelamentos</strong>
+                <div className="linha"><span>Faltas</span><span>{indicadores.faltas.faltas} de {indicadores.faltas.total} ({indicadores.faltas.taxa_faltas.toFixed(1).replace('.', ',')}%)</span></div>
+                <div className="linha"><span>Cancelamentos</span><span>{indicadores.faltas.cancelamentos} de {indicadores.faltas.total} ({indicadores.faltas.taxa_cancelamentos.toFixed(1).replace('.', ',')}%)</span></div>
+              </div>
+            </div>
+          )}
+          <h3 style={{ marginTop: 24 }}>Taxa da maquininha</h3>
+          <p className="muted">Informe a taxa que a maquininha cobra nas vendas no cartão (ex.: 3%). O Financeiro desconta essa taxa do lucro automaticamente. Deixe 0 se não quiser descontar.</p>
+          <div className="acoes">
+            <input type="number" min="0" max="30" step="0.1" placeholder="Ex.: 3" value={taxaCartao} onChange={(e) => setTaxaCartao(e.target.value)} style={{ maxWidth: 120 }} />
+            <span>%</span>
+            <button className="btn" onClick={() => acao(async () => { const valor = Number(taxaCartao.replace(',', '.')); if (Number.isNaN(valor) || valor < 0 || valor > 30) throw new Error('Informe uma taxa entre 0 e 30%.'); await api(`/api/admin/${slug}/taxa-cartao`, { method: 'PUT', body: JSON.stringify({ taxa_cartao_pct: valor }) }, token); await carregarDespesasEDemonstrativo(mesFinanceiro); }, 'Taxa salva. O lucro já considera a taxa da maquininha.')}>Salvar taxa</button>
+            {demonstrativo && <span className="muted">Atual: {String(demonstrativo.taxa_cartao_pct ?? 0).replace('.', ',')}%</span>}
+          </div>
           <h3 style={{ marginTop: 24 }}>Despesas e contas a pagar</h3>
           <p className="muted">Aluguel, luz, fornecedor… lance aqui e marque quando pagar. As despesas pagas entram no lucro e no demonstrativo do mês. Marque "repete todo mês" para o sistema criar a conta automaticamente nos próximos meses.</p>
           <div className="acoes">
@@ -1879,6 +1934,7 @@ export default function Admin() {
               <div className="linha"><span>Produtos consumidos e vendidos</span><span>{formatarPreco(demonstrativo.custos.produtos ?? 0)}</span></div>
               <div className="linha"><span>Comissões</span><span>{formatarPreco(demonstrativo.custos.comissoes ?? 0)}</span></div>
               <div className="linha"><span>WhatsApp</span><span>{formatarPreco(demonstrativo.custos.whatsapp ?? 0)}</span></div>
+              <div className="linha"><span>Taxa de cartão</span><span>{formatarPreco(demonstrativo.custos.taxa_cartao ?? 0)}</span></div>
               <strong style={{ display: 'block', marginTop: 12 }}>Despesas pagas</strong>
               {Object.entries(demonstrativo.despesas_por_categoria).length === 0 && <div className="linha"><span className="muted">Nenhuma despesa paga no mês</span><span>{formatarPreco(0)}</span></div>}
               {Object.entries(demonstrativo.despesas_por_categoria).map(([categoria, valor]) => (
@@ -1901,6 +1957,7 @@ export default function Admin() {
                     ['Custos - Produtos', demonstrativo.custos.produtos ?? 0],
                     ['Custos - Comissões', demonstrativo.custos.comissoes ?? 0],
                     ['Custos - WhatsApp', demonstrativo.custos.whatsapp ?? 0],
+                    ['Custos - Taxa de cartão', demonstrativo.custos.taxa_cartao ?? 0],
                     ...Object.entries(demonstrativo.despesas_por_categoria).map(([c, v]) => [`Despesas - ${c}`, v]),
                     ['Despesas total', demonstrativo.despesas_total],
                     ['Resultado do mês', demonstrativo.resultado],
