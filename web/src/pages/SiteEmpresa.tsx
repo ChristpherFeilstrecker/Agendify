@@ -208,7 +208,7 @@ export default function SiteEmpresa() {
         const servs = vinculos
           .filter((v) => v.profissional_id === h.profissional_id)
           .map((v) => servicos.find((sv) => sv.id === v.servico_id))
-          .filter(Boolean) as Servico[];
+          .filter(Boolean) as typeof servicos;
         return servs.map((sv) => {
           const duracao = Number(sv.duracao_minutos) || 60;
           const [hi, mi] = h.hora_inicio.split(':').map(Number);
