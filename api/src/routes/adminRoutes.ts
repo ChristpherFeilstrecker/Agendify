@@ -1393,7 +1393,7 @@ router.get(
       receita += preco;
       custoProdutos += custo;
       comissao += com;
-      const dia = String(a.data_hora_inicio).slice(0, 10);
+      const dia = new Date(new Date(a.data_hora_inicio).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
       const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
       atual.servicos += 1;
       atual.receita += preco;
@@ -1430,7 +1430,7 @@ router.get(
       for (const v of vendidos ?? []) {
         const valor = Number(v.preco_pago ?? 0);
         receitaPacotes += valor;
-        const dia = String(v.comprado_em).slice(0, 10);
+        const dia = new Date(new Date(v.comprado_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
         const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
         atual.receita += valor;
         porDia.set(dia, atual);

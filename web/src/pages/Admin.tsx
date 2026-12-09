@@ -650,7 +650,7 @@ export default function Admin() {
               </div>
               <div className="acoes">
                 {a.cliente_id && (
-                  <button className="btn btn-secundario" onClick={() => { setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' }); void api(`/api/admin/${slug}/clientes/${a.cliente_id}/pacotes`, {}, token).then((p) => setPacotesCliente(p as typeof pacotesCliente)).catch(() => setPacotesCliente([])); }}>Ficha</button>
+                  <button className="btn btn-secundario" onClick={() => { setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' }); void api(`/api/admin/${slug}/clientes/${a.cliente_id}/pacotes`, {}, token).then((p) => setPacotesCliente(p as typeof pacotesCliente)).catch(() => setPacotesCliente([])); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Ficha</button>
                 )}
                 {!a.pacote_cliente_id && (a.pacote_sessoes ?? 0) > 0 && a.status !== 'cancelado' && (
                   <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/usar-pacote`, { method: 'POST' }, token); await carregarAgenda(); }, 'Sessão do pacote usada.')}>Usar pacote ({a.pacote_sessoes} restantes)</button>
@@ -736,7 +736,7 @@ export default function Admin() {
                 <textarea value={fichaCliente.observacoes} onChange={(e) => setFichaCliente({ ...fichaCliente, observacoes: e.target.value })} placeholder="Ex.: alérgica a esmalte X, prefere a Maria, café sem açúcar" />
                 <label>Aniversário</label>
                 <input type="date" value={fichaCliente.data_nascimento} onChange={(e) => setFichaCliente({ ...fichaCliente, data_nascimento: e.target.value })} />
-                {pacotes.length > 0 && (
+                {(pacotes.length > 0 || pacotesCliente.length > 0) && (
                   <>
                     <h3 style={{ marginTop: 20 }}>Pacotes</h3>
                     {pacotesCliente.length === 0 && <p className="muted">Nenhum pacote comprado.</p>}
@@ -746,13 +746,13 @@ export default function Admin() {
                         <span className={pc.status === 'ativo' ? 'pill pill-ok' : 'muted'}>{pc.status}</span>
                       </div>
                     ))}
-                    <label>Vender pacote</label>
+                    {pacotes.length > 0 && <><label>Vender pacote</label>
                     <div className="linha">
                       <select id="vender-pacote-select" style={{ flex: 1 }}>
                         {pacotes.filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome} — {p.sessoes_total} sessões · R$ {Number(p.preco).toFixed(2).replace('.', ',')}</option>)}
                       </select>
-                      <button className="btn" onClick={() => acao(async () => { const sel = document.getElementById('vender-pacote-select') as HTMLSelectElement; await api(`/api/admin/${slug}/pacotes/${sel.value}/vender`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); setPacotesCliente(await api(`/api/admin/${slug}/clientes/${fichaCliente.id}/pacotes`, {}, token)); }, 'Pacote vendido! A receita já entrou no Financeiro.')}>Vender</button>
-                    </div>
+                      <button className="btn" onClick={() => acao(async () => { const sel = document.getElementById('vender-pacote-select') as HTMLSelectElement; await api(`/api/admin/${slug}/pacotes/${sel.value}/vender`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); setPacotesCliente(await api(`/api/admin/${slug}/clientes/${fichaCliente.id}/pacotes`, {}, token)); await carregarAgenda(); }, 'Pacote vendido! A receita já entrou no Financeiro.')}>Vender</button>
+                    </div></>}
                   </>
                 )}
                 <div className="acoes" style={{ marginTop: 16 }}>
@@ -1156,7 +1156,7 @@ export default function Admin() {
           <div className="abas">
             <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
-            {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => setSubAbaServicos('pacotes')}>Pacotes ({pacotes.length})</button>}
+            {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('pacotes'); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Pacotes ({pacotes.length})</button>}
           </div>
           {subAbaServicos === 'pacotes' && (
           <div className="card">
