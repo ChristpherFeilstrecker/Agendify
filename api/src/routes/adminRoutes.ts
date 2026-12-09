@@ -729,7 +729,7 @@ router.get(
     const profissionalId = filtroProfissional(req as never);
     const inicio = instanteDeDataHora(data, '00:00');
     const fim = adicionarMinutos(inicio, 24 * 60);
-    const colunasBase = 'id, cliente_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone, observacoes, data_nascimento), profissionais(nome), servicos(nome, duracao_minutos)';
+    const colunasBase = 'id, cliente_id, servico_id, pacote_cliente_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone, observacoes, data_nascimento), profissionais(nome), servicos(nome, duracao_minutos)';
     const montarQuery = (colunas: string) => {
       let query = db()
         .from('agendamentos')
@@ -747,7 +747,31 @@ router.get(
       ({ data: rows, error } = await montarQuery(colunasBase));
     }
     if (error) throw error;
-    res.json(rows ?? []);
+    // Saldo de pacote por agendamento (para o botão "Usar pacote").
+    const lista = (rows ?? []) as unknown as Array<Record<string, unknown>>;
+    if (lista.length > 0 && planoDe(empresa.plano).financeiro) {
+      try {
+        const clienteIds = [...new Set(lista.map((r) => String(r.cliente_id)).filter(Boolean))];
+        const { data: pacotesAtivos } = await db()
+          .from('pacotes_clientes')
+          .select('cliente_id, sessoes_restantes, expira_em, pacotes!inner(servico_id)')
+          .eq('empresa_id', empresa.id)
+          .eq('status', 'ativo')
+          .gt('sessoes_restantes', 0)
+          .in('cliente_id', clienteIds);
+        const agoraIso = new Date().toISOString();
+        for (const r of lista) {
+          const servicoId = (r as { servico_id?: string }).servico_id;
+          const achado = (pacotesAtivos ?? []).find(
+            (pc) => pc.cliente_id === r.cliente_id && (pc.pacotes as unknown as { servico_id: string }).servico_id === servicoId && (!pc.expira_em || pc.expira_em > agoraIso),
+          );
+          r.pacote_sessoes = achado ? achado.sessoes_restantes : 0;
+        }
+      } catch {
+        /* script 37 ainda não rodado: agenda segue sem pacotes */
+      }
+    }
+    res.json(lista);
   }),
 );
 
@@ -989,6 +1013,136 @@ router.get(
       .map((c) => ({ ...c, ultimo_atendimento: ultimo.get(c.id)?.inicio, ultimo_servico: ultimo.get(c.id)?.servico }))
       .sort((a, b) => String(a.ultimo_atendimento).localeCompare(String(b.ultimo_atendimento)));
     res.json({ aniversariantes, sumidas });
+  }),
+);
+
+function exigirPacotes(empresa: { plano: string }): void {
+  if (!planoDe(empresa.plano).financeiro) {
+    throw forbidden('Os pacotes de serviços estão disponíveis nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+  }
+}
+
+router.get(
+  '/:slug/pacotes',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirPacotes(empresa);
+    const { data, error } = await db()
+      .from('pacotes')
+      .select('*, servicos(nome), pacotes_clientes(count)')
+      .eq('empresa_id', empresa.id)
+      .order('criado_em');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/pacotes',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome: z.string().trim().min(2).max(120),
+        servico_id: z.string().uuid(),
+        sessoes_total: z.number().int().min(2).max(100),
+        preco: z.number().positive().max(100000),
+        validade_dias: z.number().int().positive().max(3650).nullable().optional(),
+      })
+      .parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirPacotes(empresa);
+    const { data, error } = await db()
+      .from('pacotes')
+      .insert({ empresa_id: empresa.id, ...body, validade_dias: body.validade_dias ?? null })
+      .select('*')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/pacotes/:id',
+  requireAba('servicos'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ ativo: z.boolean() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirPacotes(empresa);
+    const { data, error } = await db()
+      .from('pacotes')
+      .update(body)
+      .eq('id', String(req.params.id))
+      .eq('empresa_id', empresa.id)
+      .select('*')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Pacote não encontrado');
+    res.json(data);
+  }),
+);
+
+router.post(
+  '/:slug/pacotes/:id/vender',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ cliente_id: z.string().uuid() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirPacotes(empresa);
+    const supabase = db();
+    const { data: pacote } = await supabase.from('pacotes').select('*').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle();
+    if (!pacote) throw notFound('Pacote não encontrado ou inativo');
+    const { data: cliente } = await supabase.from('clientes').select('id, nome').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle();
+    if (!cliente) throw notFound('Cliente não encontrado');
+    const expira = pacote.validade_dias ? new Date(Date.now() + Number(pacote.validade_dias) * 86_400_000).toISOString() : null;
+    const { data, error } = await supabase
+      .from('pacotes_clientes')
+      .insert({
+        empresa_id: empresa.id,
+        pacote_id: pacote.id,
+        cliente_id: cliente.id,
+        sessoes_restantes: pacote.sessoes_total,
+        preco_pago: pacote.preco,
+        expira_em: expira,
+      })
+      .select('*, pacotes(nome)')
+      .single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.get(
+  '/:slug/clientes/:id/pacotes',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('pacotes_clientes')
+      .select('id, sessoes_restantes, preco_pago, comprado_em, expira_em, status, pacotes(nome, sessoes_total, servico_id, servicos(nome))')
+      .eq('empresa_id', empresa.id)
+      .eq('cliente_id', String(req.params.id))
+      .order('comprado_em', { ascending: false });
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/agenda/:id/usar-pacote',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirPacotes(empresa);
+    await exigirAgendamentoProprio(req as never, empresa.id, String(req.params.id));
+    try {
+      const { usarSessaoPacote } = await import('../services/pacotesService');
+      const resultado = await usarSessaoPacote(empresa.id, String(req.params.id));
+      res.json({ ok: true, ...resultado });
+    } catch (err) {
+      throw badRequest(err instanceof Error ? err.message : 'Não foi possível usar o pacote');
+    }
   }),
 );
 
@@ -1263,6 +1417,28 @@ router.get(
     } catch {
       custoWhatsapp = 0; // fechamento indisponível (ex.: script 05 não rodado)
     }
+    // Pacotes: a receita entra na venda (o uso zera o preço do
+    // agendamento, então não conta duas vezes).
+    let receitaPacotes = 0;
+    try {
+      const { data: vendidos } = await supabase
+        .from('pacotes_clientes')
+        .select('preco_pago, comprado_em')
+        .eq('empresa_id', empresa.id)
+        .gte('comprado_em', inicio.toISOString())
+        .lt('comprado_em', fim.toISOString());
+      for (const v of vendidos ?? []) {
+        const valor = Number(v.preco_pago ?? 0);
+        receitaPacotes += valor;
+        const dia = String(v.comprado_em).slice(0, 10);
+        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+        atual.receita += valor;
+        porDia.set(dia, atual);
+      }
+      receita += receitaPacotes;
+    } catch {
+      receitaPacotes = 0;
+    }
     for (const valores of porDia.values()) {
       valores.lucro = valores.receita - valores.custo_produtos - valores.comissao - valores.custo_whatsapp;
     }
@@ -1272,6 +1448,7 @@ router.get(
       total: {
         servicos_concluidos: (concluidos ?? []).length,
         receita,
+        receita_pacotes: receitaPacotes,
         custo_produtos: custoProdutos,
         comissao,
         custo_whatsapp: custoWhatsapp,

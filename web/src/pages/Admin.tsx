@@ -40,6 +40,8 @@ interface AgendaItem {
   sinal_valor?: number | null;
   cancelado_motivo?: string | null;
   cliente_id?: string;
+  pacote_cliente_id?: string | null;
+  pacote_sessoes?: number;
   clientes?: { nome: string; telefone: string; observacoes?: string | null; data_nascimento?: string | null } | null;
   profissionais?: { nome: string } | null;
   servicos?: { nome: string } | null;
@@ -100,6 +102,9 @@ export default function Admin() {
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; observacoes: string; data_nascimento: string } | null>(null);
+  const [pacotes, setPacotes] = useState<Array<{ id: string; nome: string; servico_id: string; sessoes_total: number; preco: number; validade_dias?: number | null; ativo: boolean; servicos?: { nome: string } | null; pacotes_clientes?: Array<{ count: number }> }>>([]);
+  const [formPacote, setFormPacote] = useState({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' });
+  const [pacotesCliente, setPacotesCliente] = useState<Array<{ id: string; sessoes_restantes: number; status: string; expira_em?: string | null; pacotes?: { nome: string; sessoes_total: number } | null }>>([]);
   const [resumoClientes, setResumoClientes] = useState<{ aniversariantes: Array<{ id: string; nome: string; telefone: string; dia: number }>; sumidas: Array<{ id: string; nome: string; telefone: string; ultimo_atendimento?: string; ultimo_servico?: string }> } | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
@@ -125,7 +130,7 @@ export default function Admin() {
   const [produtoParaAdicionar, setProdutoParaAdicionar] = useState('');
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
-  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro'>('consulta');
+  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes'>('consulta');
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
@@ -645,8 +650,12 @@ export default function Admin() {
               </div>
               <div className="acoes">
                 {a.cliente_id && (
-                  <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' })}>Ficha</button>
+                  <button className="btn btn-secundario" onClick={() => { setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' }); void api(`/api/admin/${slug}/clientes/${a.cliente_id}/pacotes`, {}, token).then((p) => setPacotesCliente(p as typeof pacotesCliente)).catch(() => setPacotesCliente([])); }}>Ficha</button>
                 )}
+                {!a.pacote_cliente_id && (a.pacote_sessoes ?? 0) > 0 && a.status !== 'cancelado' && (
+                  <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/usar-pacote`, { method: 'POST' }, token); await carregarAgenda(); }, 'Sessão do pacote usada.')}>Usar pacote ({a.pacote_sessoes} restantes)</button>
+                )}
+                {a.pacote_cliente_id && <span className="pill pill-ok">Pago com pacote</span>}
                 {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !a.pago }) }, token); }, a.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.')}>{a.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
                 )}
@@ -727,6 +736,25 @@ export default function Admin() {
                 <textarea value={fichaCliente.observacoes} onChange={(e) => setFichaCliente({ ...fichaCliente, observacoes: e.target.value })} placeholder="Ex.: alérgica a esmalte X, prefere a Maria, café sem açúcar" />
                 <label>Aniversário</label>
                 <input type="date" value={fichaCliente.data_nascimento} onChange={(e) => setFichaCliente({ ...fichaCliente, data_nascimento: e.target.value })} />
+                {pacotes.length > 0 && (
+                  <>
+                    <h3 style={{ marginTop: 20 }}>Pacotes</h3>
+                    {pacotesCliente.length === 0 && <p className="muted">Nenhum pacote comprado.</p>}
+                    {pacotesCliente.map((pc) => (
+                      <div className="linha" key={pc.id}>
+                        <span>{pc.pacotes?.nome ?? 'Pacote'} — {pc.sessoes_restantes} de {pc.pacotes?.sessoes_total ?? '?'} sessões{pc.expira_em ? ` · vence ${new Date(pc.expira_em).toLocaleDateString('pt-BR')}` : ''}</span>
+                        <span className={pc.status === 'ativo' ? 'pill pill-ok' : 'muted'}>{pc.status}</span>
+                      </div>
+                    ))}
+                    <label>Vender pacote</label>
+                    <div className="linha">
+                      <select id="vender-pacote-select" style={{ flex: 1 }}>
+                        {pacotes.filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome} — {p.sessoes_total} sessões · R$ {Number(p.preco).toFixed(2).replace('.', ',')}</option>)}
+                      </select>
+                      <button className="btn" onClick={() => acao(async () => { const sel = document.getElementById('vender-pacote-select') as HTMLSelectElement; await api(`/api/admin/${slug}/pacotes/${sel.value}/vender`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); setPacotesCliente(await api(`/api/admin/${slug}/clientes/${fichaCliente.id}/pacotes`, {}, token)); }, 'Pacote vendido! A receita já entrou no Financeiro.')}>Vender</button>
+                    </div>
+                  </>
+                )}
                 <div className="acoes" style={{ marginTop: 16 }}>
                   <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ observacoes: fichaCliente.observacoes || null, data_nascimento: fichaCliente.data_nascimento || null }) }, token); setFichaCliente(null); await carregarAgenda(); }, 'Ficha salva.')}>Salvar ficha</button>
                   <button className="btn btn-secundario" onClick={() => setFichaCliente(null)}>Voltar</button>
@@ -1128,7 +1156,38 @@ export default function Admin() {
           <div className="abas">
             <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
+            {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => setSubAbaServicos('pacotes')}>Pacotes ({pacotes.length})</button>}
           </div>
+          {subAbaServicos === 'pacotes' && (
+          <div className="card">
+            <h2>Pacotes de serviços</h2>
+            <p className="muted">Venda pacotes (ex.: 10 sessões de massagem): a receita entra na venda e cada atendimento abate 1 sessão do saldo da cliente. Venda pela Ficha da cliente, na Agenda.</p>
+            {pacotes.length === 0 && <p className="muted">Nenhum pacote criado.</p>}
+            {pacotes.map((p) => (
+              <div className="linha" key={p.id}>
+                <div>
+                  <strong>{p.nome}</strong>
+                  <div className="muted">{p.servicos?.nome ?? ''} · {p.sessoes_total} sessões · R$ {Number(p.preco).toFixed(2).replace('.', ',')}{p.validade_dias ? ` · validade ${p.validade_dias} dias` : ''} · {p.pacotes_clientes?.[0]?.count ?? 0} vendidos</div>
+                </div>
+                <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/pacotes/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: !p.ativo }) }, token); setPacotes(await api(`/api/admin/${slug}/pacotes`, {}, token)); }, p.ativo ? 'Pacote desativado.' : 'Pacote ativado.')}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
+              </div>
+            ))}
+            <h3 style={{ marginTop: 20 }}>Novo pacote</h3>
+            <div className="grade-campos grade-2">
+              <div><label>Nome</label><input value={formPacote.nome} onChange={(e) => setFormPacote({ ...formPacote, nome: e.target.value })} placeholder="Ex.: Pacote Massagem 10x" /></div>
+              <div><label>Serviço</label>
+                <select value={formPacote.servico_id} onChange={(e) => setFormPacote({ ...formPacote, servico_id: e.target.value })}>
+                  <option value="">Selecione</option>
+                  {servicos.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
+                </select>
+              </div>
+              <div><label>Sessões</label><input type="number" min={2} max={100} value={formPacote.sessoes_total} onChange={(e) => setFormPacote({ ...formPacote, sessoes_total: e.target.value })} /></div>
+              <div><label>Preço do pacote (R$)</label><input type="number" step="0.01" min={1} value={formPacote.preco} onChange={(e) => setFormPacote({ ...formPacote, preco: e.target.value })} placeholder="Ex.: 450,00" /></div>
+              <div><label>Validade em dias (opcional)</label><input type="number" min={1} value={formPacote.validade_dias} onChange={(e) => setFormPacote({ ...formPacote, validade_dias: e.target.value })} placeholder="Sem validade" /></div>
+            </div>
+            <button className="btn" style={{ marginTop: 12 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/pacotes`, { method: 'POST', body: JSON.stringify({ nome: formPacote.nome, servico_id: formPacote.servico_id, sessoes_total: Number(formPacote.sessoes_total), preco: Number(formPacote.preco), validade_dias: formPacote.validade_dias ? Number(formPacote.validade_dias) : null }) }, token); setFormPacote({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' }); setPacotes(await api(`/api/admin/${slug}/pacotes`, {}, token)); }, 'Pacote criado.')}>Criar pacote</button>
+          </div>
+          )}
           {subAbaServicos === 'consulta' && (
           <div className="card">
             <h2>Serviços</h2>
