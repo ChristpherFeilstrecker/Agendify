@@ -96,7 +96,7 @@ export default function Tutoriais() {
                       return (
                       <div key={slug} id={slug} className="tutoriais-topico" style={{ scrollMarginTop: 90 }}>
                         <h4>{i + 1}. {s.titulo}</h4>
-                        {video ? (
+                        {video && (
                           videoAberto === slug ? (
                             <video key={video} className="tutoriais-video" src={video} controls playsInline autoPlay preload="metadata" />
                           ) : (
@@ -106,12 +106,6 @@ export default function Tutoriais() {
                               <p className="muted">Toque para carregar e assistir — o vídeo só baixa quando você pede.</p>
                             </button>
                           )
-                        ) : (
-                          <div className="tutoriais-em-breve">
-                            <span className="tutoriais-play">▶</span>
-                            <p><strong>Vídeo em breve</strong></p>
-                            <p className="muted">Enquanto o vídeo não sai, a explicação escrita abaixo resolve.</p>
-                          </div>
                         )}
                         <div className={i % 2 === 1 ? 'tutoriais-secao invertida' : 'tutoriais-secao'}>
                           <div className="tutoriais-secao-texto">
