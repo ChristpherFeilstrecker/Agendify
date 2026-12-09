@@ -24,6 +24,7 @@ interface Resultado {
   usuario: string;
   senha: string;
   site: boolean;
+  mesesGratis: number;
 }
 
 export default function Cadastro() {
@@ -47,6 +48,8 @@ export default function Cadastro() {
 
   const slugFinal = useMemo(() => slugDoNome(enderecoEditado ? endereco : nome), [endereco, enderecoEditado, nome]);
   const senhasConferem = confirmar.length > 0 && senha === confirmar;
+  // Até 2 meses grátis: o segundo mês é para Intermediário ou Completo com site.
+  const mesesGratis = plano !== 'basico' && site ? 2 : 1;
 
   async function cadastrar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -69,7 +72,7 @@ export default function Cadastro() {
           master: { nome_usuario: usuario, email, senha },
         }),
       });
-      setResultado({ slug: r.empresa.slug, usuario: r.master.nome_usuario, senha, site });
+      setResultado({ slug: r.empresa.slug, usuario: r.master.nome_usuario, senha, site, mesesGratis });
     } catch (err) {
       setErro((err as Error).message);
     } finally {
@@ -98,7 +101,7 @@ export default function Cadastro() {
             </span>
             <div>
               <h1>Empresa cadastrada!</h1>
-              <p>Você tem 2 meses de teste grátis.</p>
+              <p>Você tem {resultado.mesesGratis} {resultado.mesesGratis === 1 ? 'mês' : 'meses'} de teste grátis.</p>
             </div>
           </div>
           <p>
@@ -150,7 +153,7 @@ export default function Cadastro() {
           </span>
           <div>
             <h1>Cadastrar minha empresa</h1>
-            <p>2 meses de teste grátis, sem cartão.</p>
+            <p>Até 2 meses de teste grátis, sem cartão.</p>
           </div>
         </div>
         <form onSubmit={cadastrar}>
@@ -176,11 +179,16 @@ export default function Cadastro() {
             <input type="checkbox" checked={site} onChange={(e) => setSite(e.target.checked)} />
             Quero também o site do meu salão (+R$ 9,90/mês, grátis no teste)
           </label>
+          {mesesGratis === 2 ? (
+            <p className="ok">Você ganhou 2 meses grátis: plano {plano === 'completo' ? 'Completo' : 'Intermediário'} + site.</p>
+          ) : (
+            <p className="muted">Seu teste: 1 mês grátis. Com Intermediário ou Completo + site, são 2 meses grátis.</p>
+          )}
           {site && (
             <>
               <label>Modelo do site</label>
               <div className="temas-site">
-                {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave'], ['d', 'Preto moderno', 'Estilo barbearia atual']] as const).map(([valor, nomeTema, desc]) => (
+                {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave'], ['d', 'Preto moderno', 'Estilo barbearia atual'], ['e', 'Academia', 'Modalidades, horários e planos']] as const).map(([valor, nomeTema, desc]) => (
                   <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${temaSite === valor ? ' selecionado' : ''}`} onClick={() => setTemaSite(valor)}>
                     <span className="tema-site-amostra" aria-hidden="true" />
                     <strong>{nomeTema}</strong>

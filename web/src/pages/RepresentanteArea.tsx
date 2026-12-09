@@ -225,8 +225,11 @@ export default function RepresentanteArea() {
           <label>Meses de cortesia (grátis para o cliente)</label>
           <select value={cortesia} onChange={(e) => setCortesia(Number(e.target.value) as 1 | 2)}>
             <option value={1}>1 mês — você ganha o 2º e o 3º inteiros</option>
-            <option value={2}>2 meses — você ganha só o 3º inteiro</option>
+            <option value={2} disabled={plano === 'basico' || !site}>2 meses — você ganha só o 3º inteiro{plano === 'basico' || !site ? ' (só com Intermediário/Completo + site)' : ''}</option>
           </select>
+          {(plano === 'basico' || !site) && (
+            <p className="muted">2 meses de cortesia só com Intermediário ou Completo + site. Neste cadastro, a cortesia é de 1 mês.</p>
+          )}
           <h3 style={{ marginTop: 20 }}>Acesso do cliente ao painel</h3>
           <label>Usuário</label>
           <input value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="Ex.: maria.silva" autoCapitalize="none" />

@@ -40,7 +40,12 @@ router.post(
         }),
       })
       .parse(req.body);
-    const { empresa, master, slug } = await criarEmpresaComMaster({ ...body, teste_meses: 2 });
+    const { empresa, master, slug } = await criarEmpresaComMaster({
+      ...body,
+      // Até 2 meses grátis: o segundo mês é para quem pega Intermediário
+      // ou Completo com o site; plano sozinho ganha 1 mês.
+      teste_meses: body.plano !== 'basico' && body.site_adicional ? 2 : 1,
+    });
     recentes.push(agora);
     cadastrosRecentes.set(ip, recentes);
     // Guarda os dados e links no e-mail da empresa, pra ela não perder.

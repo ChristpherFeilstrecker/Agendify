@@ -55,7 +55,7 @@ export default function Representantes() {
           <div className="landing-card">
             <span className="landing-numero">2</span>
             <h3>Você cadastra o cliente</h3>
-            <p>Na visita, você faz o cadastro pelo cliente em poucos minutos e escolhe a cortesia: 1 ou 2 meses grátis para ele testar sem compromisso.</p>
+            <p>Na visita, você faz o cadastro pelo cliente em poucos minutos e escolhe a cortesia: 1 mês grátis, ou 2 meses quando o cliente pega Intermediário ou Completo com o site.</p>
           </div>
           <div className="landing-card">
             <span className="landing-numero">3</span>

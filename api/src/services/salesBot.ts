@@ -198,7 +198,7 @@ function textoPlanos(): string {
     'Os planos são: *Básico R$ 19,90/mês* (agenda + confirmação no WhatsApp), ' +
     '*Intermediário R$ 29,90/mês* (+ lembretes pra cliente não faltar) e ' +
     '*Completo R$ 49,00/mês* (+ financeiro e vários profissionais). ' +
-    'E tu tem *2 meses grátis* pra testar sem compromisso.'
+    'E tu tem *até 2 meses grátis* pra testar sem compromisso — 2 meses no Intermediário ou Completo com o site, 1 mês no plano sozinho.'
   );
 }
 
@@ -229,7 +229,7 @@ function textoApresentacao(c: ConversaVendas): string[] {
 
 function textoFechamento(): string[] {
   return [
-    `Quer testar? O cadastro leva 2 minutos e já libera os 2 meses grátis: ${LINKS.cadastro}. Tu mesma crias teu acesso e já sais agendando.`,
+    `Quer testar? O cadastro leva 2 minutos e já libera o teste grátis (até 2 meses): ${LINKS.cadastro}. Tu mesma crias teu acesso e já sais agendando.`,
     'Se preferires, eu passo teu contato pro Christopher — nosso técnico — e ele te chama do número pessoal dele pra combinar contigo o melhor jeito de te mostrar pessoalmente, sem compromisso. O que tu preferes?',
   ];
 }
@@ -262,7 +262,7 @@ const FAQ: EntradaFaq[] = [
     id: 'teste',
     termos: ['teste gratis', 'gratis mesmo', 'periodo de teste', 'meses gratis', 'cobrado no teste', 'paga no teste'],
     resposta:
-      'É grátis mesmo: 2 meses sem pagar o plano, sem cartão de crédito. A única coisa que pode ser cobrada no teste é o uso do WhatsApp acima de R$ 5,00 no mês — e isso só acontece com um volume bem alto de lembretes. A maioria não paga nada no teste.',
+      'É grátis mesmo: até 2 meses sem pagar o plano (2 meses no Intermediário ou Completo com site; 1 mês no plano sozinho), sem cartão de crédito. A única coisa que pode ser cobrada no teste é o uso do WhatsApp acima de R$ 5,00 no mês — e isso só acontece com um volume bem alto de lembretes. A maioria não paga nada no teste.',
   },
   {
     id: 'custo-whatsapp',
@@ -321,7 +321,7 @@ const FAQ: EntradaFaq[] = [
     id: 'outro-sistema',
     termos: ['outro sistema', 'ja uso', 'uso o', 'trocar de sistema', 'migrar', 'salao vip', 'concorrente usa'],
     resposta:
-      'Depende do que tu pagas hoje e do que usas. A PlinWeb é mais simples e os planos começam em R$ 19,90, com 2 meses grátis pra testar lado a lado sem compromisso. Se quiseres, o Christopher te ajuda a cadastrar teus serviços e profissionais pra tu não começares do zero.',
+      'Depende do que tu pagas hoje e do que usas. A PlinWeb é mais simples e os planos começam em R$ 19,90, com até 2 meses grátis pra testar lado a lado sem compromisso. Se quiseres, o Christopher te ajuda a cadastrar teus serviços e profissionais pra tu não começares do zero.',
   },
   {
     id: 'instagram',
@@ -355,19 +355,19 @@ const OBJECOES: EntradaObjecao[] = [
     id: 'caro',
     termos: ['caro', 'ta caro', 'muito caro', 'caro demais', 'nao tenho condicao', 'sem condicao', 'apertado'],
     resposta:
-      'Entendo. Só pra comparar: o Básico sai R$ 19,90 — menos de R$ 1 por dia útil. Se ele evitar 2 faltas no mês, já se pagou. E tu testas 2 meses grátis antes de decidir qualquer coisa.',
+      'Entendo. Só pra comparar: o Básico sai R$ 19,90 — menos de R$ 1 por dia útil. Se ele evitar 2 faltas no mês, já se pagou. E tu testas grátis antes de decidir qualquer coisa — 1 mês no Básico, 2 meses no Intermediário ou Completo com site.',
   },
   {
     id: 'caderno',
     termos: ['caderno', 'agenda de papel', 'funciona assim', 'sempre foi assim'],
     resposta:
-      'Caderno funciona mesmo — até o dia em que ele fica em casa, molha, ou a cliente marca pelo WhatsApp às 22h e tu só vês no outro dia. Com o link, ela agenda na hora e tu não paras de atender pra responder. Testa os 2 meses grátis e compara com calma.',
+      'Caderno funciona mesmo — até o dia em que ele fica em casa, molha, ou a cliente marca pelo WhatsApp às 22h e tu só vês no outro dia. Com o link, ela agenda na hora e tu não paras de atender pra responder. Testa grátis e compara com calma.',
   },
   {
     id: 'concorrente',
     termos: ['concorrente', 'outro cobra', 'cobra 20', 'mais barato', 'outro sistema e'],
     resposta:
-      'Tem sistema bom por esse preço mesmo. A diferença aqui: o lembrete automático no WhatsApp da tua empresa (que é o que mais reduz falta), o Pix com valor exato e o suporte de quem é daqui. E o Básico custa R$ 19,90, ou seja, no mesmo patamar — com 2 meses grátis pra tu comparares de verdade.',
+      'Tem sistema bom por esse preço mesmo. A diferença aqui: o lembrete automático no WhatsApp da tua empresa (que é o que mais reduz falta), o Pix com valor exato e o suporte de quem é daqui. E o Básico custa R$ 19,90, ou seja, no mesmo patamar — com teste grátis pra tu comparares de verdade.',
   },
   {
     id: 'tempo-aprender',
@@ -659,7 +659,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
     c.estado = 'fechamento';
     return {
       respostas: [
-        `Perfeito! É só entrar em ${LINKS.cadastro}, preencher teus dados e criar teu acesso — leva uns 2 minutos e já libera os 2 meses grátis.`,
+        `Perfeito! É só entrar em ${LINKS.cadastro}, preencher teus dados e criar teu acesso — leva uns 2 minutos e já libera o teste grátis (até 2 meses).`,
         `Depois de cadastrar, os tutoriais em ${LINKS.tutoriais} mostram cada tela. E se travares em algo, me chama aqui que eu te ajudo ou chamo o Christopher.`,
       ],
       acoes: ['enviar_cadastro'],
@@ -740,7 +740,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
     if (contemAlguma(texto, ['cadastro', 'testar', 'sozinha', 'sozinho', 'eu mesma', 'eu mesmo'])) {
       return {
         respostas: [
-          `Combinado! O link é ${LINKS.cadastro} — 2 minutos e os 2 meses grátis estão liberados. Qualquer dúvida no caminho, me chama aqui 😊`,
+          `Combinado! O link é ${LINKS.cadastro} — 2 minutos e o teste grátis está liberado. Qualquer dúvida no caminho, me chama aqui 😊`,
         ],
         acoes: ['enviar_cadastro'],
         conversa: c,
@@ -790,7 +790,7 @@ export function gerarFollowUp(conversa: ConversaVendas): { texto: string; conver
   const texto =
     c.followUpsEnviados === 1
       ? 'Oi! Só passando pra saber se conseguiste dar uma olhada no vídeo. Qualquer dúvida, me chama por aqui 😊'
-      : `Oi! Não quero te incomodar — só deixo o link da demonstração aqui de novo: ${LINKS.demo}. Se um dia fizer sentido, o teste de 2 meses continua valendo. Abraço!`;
+      : `Oi! Não quero te incomodar — só deixo o link da demonstração aqui de novo: ${LINKS.demo}. Se um dia fizer sentido, o teste grátis continua valendo. Abraço!`;
   return { texto, conversa: c };
 }
 

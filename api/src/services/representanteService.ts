@@ -173,11 +173,15 @@ export async function cadastrarEmpresaPeloRepresentante(
   if (dados.cortesia_meses !== 1 && dados.cortesia_meses !== 2) {
     throw badRequest('A cortesia do representante é de 1 ou 2 meses');
   }
+  // Mesma regra do cadastro público: 2 meses só com Intermediário ou
+  // Completo + site; plano sozinho, 1 mês.
+  const cortesiaPermitida = dados.plano !== 'basico' && dados.site_adicional ? 2 : 1;
+  const cortesia = Math.min(dados.cortesia_meses, cortesiaPermitida) as 1 | 2;
   const resultado = await criarEmpresaComMaster({
     nome_exibicao: dados.nome_exibicao,
     plano: dados.plano,
     whatsapp_telefone: dados.whatsapp_telefone,
-    teste_meses: dados.cortesia_meses,
+    teste_meses: cortesia,
     site_adicional: dados.site_adicional,
     tema_site: dados.tema_site,
     master: dados.master,
