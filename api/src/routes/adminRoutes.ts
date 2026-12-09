@@ -3029,7 +3029,7 @@ router.get(
       valor_plano: pagamento?.valor_plano ?? plano.precoMensal,
       valor_whatsapp: pagamento?.valor_whatsapp ?? 0,
       valor_site: pagamento?.valor_site ?? 0,
-      valor_ia: pagamento?.valor_ia ?? 0,
+      valor_ia: pagamento?.valor_ia ?? ((empresa as { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? 49.9 : 0),
       site_ativo: await siteAdicionalAtivo(empresa.id),
       valor_total: pagamento?.valor ?? plano.precoMensal,
       whatsapp_detalhes: pagamento?.whatsapp_detalhes ?? {},
