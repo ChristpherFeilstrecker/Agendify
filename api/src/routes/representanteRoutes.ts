@@ -51,6 +51,7 @@ router.post(
         whatsapp_telefone: z.string().trim().optional().nullable(),
         cortesia_meses: z.union([z.literal(1), z.literal(2)]),
         site_adicional: z.boolean().optional(),
+        atendente_ia: z.boolean().optional(),
         tema_site: z.enum(['a', 'c', 'd', 'e']).optional(),
         master: z.object({
           nome_usuario: z.string().trim().min(3, 'Usuário do cliente: mínimo 3 caracteres'),

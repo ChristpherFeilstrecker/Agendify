@@ -2177,6 +2177,9 @@ export default function Admin() {
                   {(pagamento.valor_site ?? 0) > 0 && (
                     <tr><td>Site do salão (adicional)</td><td><strong>{formatarPreco(pagamento.valor_site ?? 0)}</strong></td></tr>
                   )}
+                  {(pagamento.valor_ia ?? 0) > 0 && (
+                    <tr><td>Atendente IA (adicional)</td><td><strong>{formatarPreco(pagamento.valor_ia ?? 0)}</strong></td></tr>
+                  )}
                   <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
               </table>

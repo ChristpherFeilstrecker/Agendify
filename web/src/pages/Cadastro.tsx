@@ -36,6 +36,7 @@ export default function Cadastro() {
   const [whatsapp, setWhatsapp] = useState('');
   const [plano, setPlano] = useState(planoInicial);
   const [site, setSite] = useState(false);
+  const [ia, setIa] = useState(false);
   const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd' | 'e'>('a');
   const [usuario, setUsuario] = useState('');
   const [email, setEmail] = useState('');
@@ -49,7 +50,7 @@ export default function Cadastro() {
   const slugFinal = useMemo(() => slugDoNome(enderecoEditado ? endereco : nome), [endereco, enderecoEditado, nome]);
   const senhasConferem = confirmar.length > 0 && senha === confirmar;
   // Até 2 meses grátis: o segundo mês é para Intermediário ou Completo com site.
-  const mesesGratis = plano !== 'basico' && site ? 2 : 1;
+  const mesesGratis = plano !== 'basico' && site && ia ? 2 : 1;
 
   async function cadastrar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -68,6 +69,7 @@ export default function Cadastro() {
           plano,
           whatsapp_telefone: whatsapp,
           site_adicional: site,
+          atendente_ia: plano !== 'basico' && ia,
           tema_site: temaSite,
           master: { nome_usuario: usuario, email, senha },
         }),
@@ -179,10 +181,14 @@ export default function Cadastro() {
             <input type="checkbox" checked={site} onChange={(e) => setSite(e.target.checked)} />
             Quero também o site do meu salão (+R$ 9,90/mês, grátis no teste)
           </label>
+          <label className="check-linha">
+            <input type="checkbox" checked={ia} disabled={plano === 'basico'} onChange={(e) => setIa(e.target.checked)} />
+            Quero o atendente IA no WhatsApp (+R$ 49,90/mês, pago desde o primeiro mês{plano === 'basico' ? '; disponível no Intermediário e no Completo' : ''})
+          </label>
           {mesesGratis === 2 ? (
-            <p className="ok">Você ganhou 2 meses grátis: plano {plano === 'completo' ? 'Completo' : 'Intermediário'} + site.</p>
+            <p className="ok">Você ganhou 2 meses grátis de plano + site: {plano === 'completo' ? 'Completo' : 'Intermediário'} + site + atendente IA.</p>
           ) : (
-            <p className="muted">Seu teste: 1 mês grátis. Com Intermediário ou Completo + site, são 2 meses grátis.</p>
+            <p className="muted">Seu teste: 1 mês grátis. Com Intermediário ou Completo + site + atendente IA, são 2 meses grátis de plano e site.</p>
           )}
           {site && (
             <>

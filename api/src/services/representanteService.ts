@@ -88,7 +88,7 @@ export async function sincronizarComissoesEmpresa(empresaId: string): Promise<vo
   if (!empresa?.representante_id) return;
   const { data: pagamentos, error: pError } = await db()
     .from('pagamentos_assinatura')
-    .select('competencia, status, valor_plano, valor_site')
+    .select('competencia, status, valor_plano, valor_site, valor_ia')
     .eq('empresa_id', empresaId);
   if (pError) throw pError;
   const calculadas = calcularComissoes((pagamentos ?? []) as PagamentoBase[], Number(empresa.teste_meses ?? 0));
@@ -166,6 +166,7 @@ export async function cadastrarEmpresaPeloRepresentante(
     whatsapp_telefone?: string | null;
     cortesia_meses: 1 | 2;
     site_adicional?: boolean;
+    atendente_ia?: boolean;
     tema_site?: 'a' | 'c' | 'd' | 'e';
     master: { nome_usuario: string; email: string; senha: string };
   },
@@ -174,8 +175,8 @@ export async function cadastrarEmpresaPeloRepresentante(
     throw badRequest('A cortesia do representante é de 1 ou 2 meses');
   }
   // Mesma regra do cadastro público: 2 meses só com Intermediário ou
-  // Completo + site; plano sozinho, 1 mês.
-  const cortesiaPermitida = dados.plano !== 'basico' && dados.site_adicional ? 2 : 1;
+  // Completo + site + atendente IA (IA paga desde o 1º mês); sem a IA, 1 mês.
+  const cortesiaPermitida = dados.plano !== 'basico' && dados.site_adicional && dados.atendente_ia ? 2 : 1;
   const cortesia = Math.min(dados.cortesia_meses, cortesiaPermitida) as 1 | 2;
   const resultado = await criarEmpresaComMaster({
     nome_exibicao: dados.nome_exibicao,
@@ -183,6 +184,7 @@ export async function cadastrarEmpresaPeloRepresentante(
     whatsapp_telefone: dados.whatsapp_telefone,
     teste_meses: cortesia,
     site_adicional: dados.site_adicional,
+    atendente_ia: dados.atendente_ia,
     tema_site: dados.tema_site,
     master: dados.master,
   });
@@ -225,7 +227,7 @@ export async function painelRepresentante(representanteId: string) {
     );
     const { data: pagamentosEmpresa } = await db()
       .from('pagamentos_assinatura')
-      .select('competencia, status, valor_plano, valor_site')
+      .select('competencia, status, valor_plano, valor_site, valor_ia')
       .eq('empresa_id', e.id);
     const mesesPagos = ((pagamentosEmpresa ?? []) as PagamentoBase[]).filter(
       (p) => p.status === 'confirmado' && baseComissao(p) > 0,

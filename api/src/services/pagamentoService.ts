@@ -1,4 +1,4 @@
-import { planoDe, SITE_ADICIONAL_PRECO } from '../config/planos';
+import { ATENDENTE_IA_PRECO, planoDe, SITE_ADICIONAL_PRECO } from '../config/planos';
 import { db, siteInfo, type Empresa } from './empresaService';
 import { fecharUsoWhatsapp } from './whatsappService';
 
@@ -26,6 +26,7 @@ export interface PagamentoAssinatura {
   /** Repasse do WhatsApp do mês anterior (sem margem). */
   valor_whatsapp: number;
   valor_site?: number;
+  valor_ia?: number;
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string | null;
   status: 'aguardando_pagamento' | 'aguardando_confirmacao' | 'confirmado' | 'recusado';
@@ -193,6 +194,7 @@ async function montarValores(
   valor_plano: number;
   valor_whatsapp: number;
   valor_site: number;
+  valor_ia: number;
   valor: number;
   whatsapp_detalhes: Record<string, unknown>;
   fechado_em: string;
@@ -205,11 +207,15 @@ async function montarValores(
   const absorvido = emTeste && pendentes.total <= limiteAbsorcao;
   const valorWhatsapp = absorvido ? 0 : pendentes.total;
   const valorSite = await valorSiteDaCompetencia(empresa, competencia, emTeste);
+  // Atendente IA não tem cortesia: cobra desde o primeiro mês,
+  // mesmo durante o teste do plano e do site.
+  const valorIa = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? ATENDENTE_IA_PRECO : 0;
   return {
     valor_plano: valorPlano,
     valor_whatsapp: valorWhatsapp,
     valor_site: valorSite,
-    valor: arredondarCentavos(valorPlano + valorWhatsapp + valorSite),
+    valor_ia: valorIa,
+    valor: arredondarCentavos(valorPlano + valorWhatsapp + valorSite + valorIa),
     whatsapp_detalhes: {
       meses_cobrados: pendentes.meses,
       fechamentos: pendentes.detalhes,
@@ -241,21 +247,31 @@ export async function obterOuCriarPagamento(empresa: Empresa, competencia = comp
     const atual = existente as PagamentoAssinatura;
     if (atual.status === 'aguardando_confirmacao' || atual.status === 'confirmado') return atual;
     const valores = await montarValores(empresa, competencia);
-    const { data, error: updateError } = await db()
+    let { data, error: updateError } = await db()
       .from('pagamentos_assinatura')
       .update(valores)
       .eq('id', atual.id)
       .select('*')
       .single();
+    if (updateError) {
+      const { valor_ia: _omitido, ...semIa } = valores;
+      const retry = await db().from('pagamentos_assinatura').update(semIa).eq('id', atual.id).select('*').single();
+      data = retry.data; updateError = retry.error;
+    }
     if (updateError) throw updateError;
     return data as PagamentoAssinatura;
   }
   const valores = await montarValores(empresa, competencia);
-  const { data, error: insertError } = await db()
+  let { data, error: insertError } = await db()
     .from('pagamentos_assinatura')
     .insert({ empresa_id: empresa.id, competencia, ...valores })
     .select('*')
     .single();
+  if (insertError) {
+    const { valor_ia: _omitido, ...semIa } = valores;
+    const retry = await db().from('pagamentos_assinatura').insert({ empresa_id: empresa.id, competencia, ...semIa }).select('*').single();
+    data = retry.data; insertError = retry.error;
+  }
   if (insertError) throw insertError;
   return data as PagamentoAssinatura;
 }
@@ -273,6 +289,7 @@ export interface MesAssinatura {
   valor_plano: number;
   valor_whatsapp: number;
   valor_site: number;
+  valor_ia: number;
   pago_em: string | null;
   observacao: string | null;
   adiantado: boolean;
@@ -310,6 +327,7 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
         valor_plano: Number(existente.valor_plano ?? valorPlano),
         valor_whatsapp: Number(existente.valor_whatsapp ?? 0),
         valor_site: Number(existente.valor_site ?? 0),
+        valor_ia: Number(existente.valor_ia ?? 0),
         pago_em: existente.pago_em,
         observacao: existente.observacao,
         adiantado: mes > mesAtual,
@@ -322,14 +340,16 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
     const planoMes = emTeste ? 0 : valorPlano;
     const whatsappMes = emTeste && pendentes.total <= limiteAbsorcao ? 0 : pendentes.total;
     const siteMes = await valorSiteDaCompetencia(empresa, competencia, emTeste);
+    const iaMes = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? ATENDENTE_IA_PRECO : 0;
     meses.push({
       competencia,
       mes,
       status: existente?.status === 'recusado' ? 'recusado' : 'aguardando_pagamento',
-      valor: arredondarCentavos(planoMes + whatsappMes + siteMes),
+      valor: arredondarCentavos(planoMes + whatsappMes + siteMes + iaMes),
       valor_plano: planoMes,
       valor_whatsapp: whatsappMes,
       valor_site: siteMes,
+      valor_ia: iaMes,
       pago_em: existente?.pago_em ?? null,
       observacao: existente?.observacao ?? null,
       adiantado: false,

@@ -27,6 +27,7 @@ export interface DadosCadastroEmpresa {
   whatsapp_telefone?: string | null;
   teste_meses: number;
   site_adicional?: boolean;
+  atendente_ia?: boolean;
   tema_site?: 'a' | 'c' | 'd' | 'e';
   master: { nome_usuario: string; email: string; senha: string };
 }
@@ -52,6 +53,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     cor_primaria: '#7C3AED',
     cor_secundaria: '#EC4899',
     ...(dados.site_adicional ? { site_adicional_ativo: true, site_ativado_em: new Date().toISOString() } : {}),
+    ...(dados.atendente_ia ? { atendente_ia_ativo: true } : {}),
   };
   let { data: empresa, error } = await db()
     .from('empresas')

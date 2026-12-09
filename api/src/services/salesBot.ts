@@ -205,7 +205,7 @@ function textoPlanos(): string {
     'Os planos são: *Básico R$ 19,90/mês* (agenda + confirmação no WhatsApp), ' +
     '*Intermediário R$ 29,90/mês* (+ lembretes pra cliente não faltar, financeiro e venda de produtos) e ' +
     '*Completo R$ 49,00/mês* (+ profissionais ilimitados, lista de espera e comissões). ' +
-    'E tu tem *até 2 meses grátis* pra testar sem compromisso — 2 meses no Intermediário ou Completo com o site, 1 mês no plano sozinho.'
+    'E tu tem *até 2 meses grátis* pra testar sem compromisso — 2 meses no Intermediário ou Completo com site e atendente IA (a IA é paga desde o primeiro mês, o plano e o site é que são grátis), 1 mês nas outras opções.'
   );
 }
 
@@ -225,7 +225,7 @@ function textoApresentacaoAcademia(c: ConversaVendas): string[] {
     `Te mando um vídeo rapidinho mostrando como é. E se quiseres mexer, tem uma demonstração ao vivo: ${LINKS.demoAcademia} — é uma academia de mentira (jiu-jitsu, muay thai e kids), pode agendar aula experimental à vontade pra testar.`,
     'No painel tu controlas as turmas com vagas, a ficha de cada aluno e as mensalidades: o sistema avisa quem está com a mensalidade atrasada e lembra o aluno no WhatsApp antes do vencimento. Adeus caderno.',
     textoPlanos(),
-    'Pra academia, o que costuma valer mais é o *Intermediário com o site*: mensalidades, turmas e o site com modalidades e grade de horários — e ainda ganha os 2 meses grátis.',
+    'Pra academia, o que costuma valer mais é o *Intermediário com site e atendente IA*: mensalidades, turmas, o site com modalidades e grade de horários e a IA respondendo os alunos no WhatsApp — e ainda ganha 2 meses grátis do plano e do site (a IA é paga desde o primeiro mês).',
     'Quer que eu te mande o link pra testar grátis, ou preferes tirar alguma dúvida antes?',
   ];
   if (c.demoAcesso) {
@@ -296,7 +296,7 @@ const FAQ: EntradaFaq[] = [
     id: 'teste',
     termos: ['teste gratis', 'gratis mesmo', 'periodo de teste', 'meses gratis', 'cobrado no teste', 'paga no teste'],
     resposta:
-      'É grátis mesmo: até 2 meses sem pagar o plano (2 meses no Intermediário ou Completo com site; 1 mês no plano sozinho), sem cartão de crédito. A única coisa que pode ser cobrada no teste é o uso do WhatsApp acima de R$ 5,00 no mês — e isso só acontece com um volume bem alto de lembretes. A maioria não paga nada no teste.',
+      'É grátis mesmo: até 2 meses sem pagar o plano e o site (2 meses no Intermediário ou Completo com site e atendente IA — a IA é paga desde o primeiro mês; 1 mês nas outras opções), sem cartão de crédito. Fora a IA, a única coisa que pode ser cobrada no teste é o uso do WhatsApp acima de R$ 5,00 no mês — e isso só acontece com um volume bem alto de lembretes.',
   },
   {
     id: 'custo-whatsapp',
@@ -389,7 +389,7 @@ const OBJECOES: EntradaObjecao[] = [
     id: 'caro',
     termos: ['caro', 'ta caro', 'muito caro', 'caro demais', 'nao tenho condicao', 'sem condicao', 'apertado'],
     resposta:
-      'Entendo. Só pra comparar: o Básico sai R$ 19,90 — menos de R$ 1 por dia útil. Se ele evitar 2 faltas no mês, já se pagou. E tu testas grátis antes de decidir qualquer coisa — 1 mês no Básico, 2 meses no Intermediário ou Completo com site.',
+      'Entendo. Só pra comparar: o Básico sai R$ 19,90 — menos de R$ 1 por dia útil. Se ele evitar 2 faltas no mês, já se pagou. E tu testas grátis antes de decidir qualquer coisa — 1 mês no Básico, 2 meses no Intermediário ou Completo com site e atendente IA.',
   },
   {
     id: 'caderno',
