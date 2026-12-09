@@ -641,7 +641,7 @@ router.delete(
 );
 
 /* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
-const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0) });
+const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional() });
 
 function exigirProdutos(empresa: { plano: string }): void {
   if (!planoDe(empresa.plano).financeiro) {
@@ -667,6 +667,7 @@ router.post(
     const body = produtoSchema.parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirProdutos(empresa);
+    if (!planoDe(empresa.plano).estoqueProdutos) { delete body.estoque_qtd; delete body.estoque_minimo; }
     const { data, error } = await db().from('produtos').insert({ ...body, empresa_id: empresa.id }).select('*').single();
     if (error) throw error;
     res.status(201).json(data);
@@ -680,6 +681,7 @@ router.put(
     const body = produtoSchema.partial().parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirProdutos(empresa);
+    if (!planoDe(empresa.plano).estoqueProdutos) { delete body.estoque_qtd; delete body.estoque_minimo; }
     const { data, error } = await db().from('produtos').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Produto não encontrado');
@@ -934,6 +936,35 @@ router.put(
       .maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Agendamento não encontrado');
+    // Estoque (Completo): concluir abate os produtos do serviço;
+    // sair de concluído devolve.
+    if (planoDe(empresa.plano).estoqueProdutos) {
+      try {
+        const supabase = db();
+        const atual = data as unknown as { servico_id: string; estoque_baixado?: boolean };
+        if (body.status === 'concluido' && !atual.estoque_baixado) {
+          const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', atual.servico_id);
+          for (const v of vinculos ?? []) {
+            const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', v.produto_id).maybeSingle();
+            if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
+              await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(prod.estoque_qtd) - Number(v.quantidade)) }).eq('id', v.produto_id);
+            }
+          }
+          await supabase.from('agendamentos').update({ estoque_baixado: true }).eq('id', String(req.params.id));
+        } else if (body.status !== 'concluido' && atual.estoque_baixado) {
+          const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', atual.servico_id);
+          for (const v of vinculos ?? []) {
+            const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', v.produto_id).maybeSingle();
+            if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
+              await supabase.from('produtos').update({ estoque_qtd: Number(prod.estoque_qtd) + Number(v.quantidade) }).eq('id', v.produto_id);
+            }
+          }
+          await supabase.from('agendamentos').update({ estoque_baixado: false }).eq('id', String(req.params.id));
+        }
+      } catch (err) {
+        console.error('[estoque] falha na baixa/restauração', err);
+      }
+    }
     if (body.status === 'cancelado') {
       // Sinal pago: salão cancelando devolve integral.
       const { tratarSinalNoCancelamento } = await import('../services/sinalService');

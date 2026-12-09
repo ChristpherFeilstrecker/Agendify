@@ -47,7 +47,7 @@ interface AgendaItem {
   profissionais?: { nome: string } | null;
   servicos?: { nome: string; vagas?: number } | null;
 }
-interface Produto { id: string; nome: string; custo: number }
+interface Produto { id: string; nome: string; custo: number; estoque_qtd?: number | null; estoque_minimo?: number }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
 interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
@@ -132,7 +132,7 @@ export default function Admin() {
   const [produtoParaAdicionar, setProdutoParaAdicionar] = useState('');
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
-  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes'>('consulta');
+  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'estoque'>('consulta');
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
@@ -1165,6 +1165,30 @@ export default function Admin() {
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
             {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('pacotes'); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Pacotes ({pacotes.length})</button>}
           </div>
+          {subAbaServicos === 'estoque' && (
+          <div className="card">
+            <h2>Estoque de produtos</h2>
+            <p className="muted">Informe a quantidade em estoque de cada produto. Ao concluir um atendimento, o sistema abate automaticamente a quantidade usada no serviço. Produto sem quantidade não é controlado.</p>
+            {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre produtos dentro de um serviço (Adicionar produto).</p>}
+            {produtos.map((prod) => {
+              const baixo = prod.estoque_qtd !== null && prod.estoque_qtd !== undefined && Number(prod.estoque_qtd) <= Number(prod.estoque_minimo ?? 0);
+              return (
+              <div className="linha" key={prod.id}>
+                <div>
+                  <strong>{prod.nome}</strong>
+                  <div className="muted">Custo R$ {Number(prod.custo).toFixed(2).replace('.', ',')}{prod.estoque_qtd === null || prod.estoque_qtd === undefined ? ' · sem controle de estoque' : ` · ${prod.estoque_qtd} em estoque`}</div>
+                  {baixo && <span className="pill" style={{ background: '#b91c1c', color: '#fff' }}>Estoque baixo</span>}
+                </div>
+                <div className="acoes">
+                  <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Qtd" defaultValue={prod.estoque_qtd ?? ''} id={`estoque-qtd-${prod.id}`} />
+                  <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Mínimo" defaultValue={prod.estoque_minimo ?? 0} id={`estoque-min-${prod.id}`} />
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const qtd = (document.getElementById(`estoque-qtd-${prod.id}`) as HTMLInputElement).value; const min = (document.getElementById(`estoque-min-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ estoque_qtd: qtd === '' ? null : Number(qtd), estoque_minimo: Number(min) || 0 }) }, token); setProdutos(await api(`/api/admin/${slug}/produtos`, {}, token)); }, 'Estoque atualizado.')}>Salvar</button>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+          )}
           {subAbaServicos === 'pacotes' && (
           <div className="card">
             <h2>Pacotes de serviços</h2>

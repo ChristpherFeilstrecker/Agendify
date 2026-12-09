@@ -93,7 +93,7 @@ const planos = [
     nome: 'Completo',
     preco: '49,00',
     resumo: 'Para negócios com equipe e controle total.',
-    itens: ['Tudo do plano Intermediário', 'Profissionais ilimitados, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar'],
+    itens: ['Tudo do plano Intermediário', 'Profissionais ilimitados, cada um com sua agenda', 'Lista de espera: cancelou, a vaga é oferecida pelo WhatsApp para quem espera', 'Comissões por profissional e financeiro separado por profissional', 'Acesso individual para cada profissional, só com as abas que você liberar', 'Controle de estoque de produtos com alerta de estoque baixo'],
     destaque: false,
   },
 ];

@@ -23,6 +23,8 @@ export interface Plano {
   listaEspera: boolean;
   /** Sinal via Pix com confirmação automática (Woovi). Intermediário+ (decisão 2026-12-08). */
   sinalPix: boolean;
+  /** Controle de estoque de produtos. Só Completo (decisão 2026-12-09). */
+  estoqueProdutos: boolean;
   maxProfissionais: number | null; // null = sem limite definido
 }
 
@@ -35,6 +37,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     financeiro: false,
     listaEspera: false,
     sinalPix: false,
+    estoqueProdutos: false,
     maxProfissionais: 1,
   },
   intermediario: {
@@ -45,7 +48,8 @@ export const PLANOS: Record<PlanoId, Plano> = {
     financeiro: true,
     listaEspera: false,
     sinalPix: true,
-    maxProfissionais: 1,
+    maxProfissionais: 3,
+    estoqueProdutos: false,
   },
   completo: {
     id: 'completo',
@@ -55,6 +59,7 @@ export const PLANOS: Record<PlanoId, Plano> = {
     financeiro: true,
     listaEspera: true,
     sinalPix: true,
+    estoqueProdutos: true,
     maxProfissionais: null,
   },
 };
