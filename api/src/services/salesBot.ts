@@ -136,13 +136,13 @@ const LINKS = {
 function textoAbertura(c: ConversaVendas): string[] {
   if (c.empresaLead) {
     return [
-      `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 Que bom que topaste ver como funciona! Como eu já conheço o trabalho de vocês aí no ${c.empresaLead}, vou direto ao ponto.`,
+      `Que bom! Como eu já conheço o trabalho de vocês aí no ${c.empresaLead}, vou direto ao ponto.`,
       'Hoje, como vocês marcam os horários? Caderno, WhatsApp na mão, ou já usam algum sistema?',
     ];
   }
   return [
-    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 Que bom que topaste ver como funciona! Prometo ser rápida.`,
-    'Pra eu te mostrar o que faz sentido pro teu negócio: hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?',
+    'Que bom! Vou direto ao ponto, prometo ser rápida.',
+    'Hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?',
   ];
 }
 
