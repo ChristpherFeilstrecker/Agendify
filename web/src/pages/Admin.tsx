@@ -2226,11 +2226,12 @@ export default function Admin() {
                 <a className="btn" href={`/tutoriais/${suporteAba}#${slugTopico(suporteTopico)}`} target="_blank" rel="noreferrer">Ver o vídeo curto deste assunto</a>
               </div>
               <p className="muted">No link você assiste ao vídeo e já vê os outros assuntos da aba — às vezes a dúvida vizinha resolve também.</p>
-              <p><strong>Resolveu?</strong></p>
+              <p><strong>Esse link tirou a sua dúvida?</strong></p>
               <div className="acoes">
-                <button className="btn btn-secundario" onClick={() => { setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); }}>Sim, obrigado!</button>
-                <button className="btn btn-secundario" onClick={() => setSuporteTopico('nenhum')}>Ainda não</button>
+                <button className="btn btn-secundario" onClick={() => { setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); }}>Sim, tirou!</button>
+                <button className="btn btn-secundario" onClick={() => { setSuporteTopico('nenhum'); setSuporteResposta(''); }}>Não</button>
               </div>
+              <p className="muted">Se não tirou, me conte o que ainda falta que eu tento resolver aqui mesmo antes de chamar a equipe.</p>
             </div>
           )}
           {suporteTopico === 'nenhum' && (
@@ -2254,7 +2255,17 @@ export default function Admin() {
                   <p style={{ whiteSpace: 'pre-wrap' }}>{suporteResposta}</p>
                   <div className="acoes">
                     <a className="btn btn-secundario" href={`/tutoriais/${suporteAba}`} target="_blank" rel="noreferrer">Ver os vídeos desta aba</a>
-                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }, 'Dúvida enviada para a equipe.')}>Não resolveu, falar com a equipe</button>
+                  </div>
+                  <p><strong>Isso tirou a sua dúvida?</strong></p>
+                  <div className="acoes">
+                    <button className="btn btn-secundario" onClick={() => { setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); setSuporteDuvida(''); }}>Sim, tirou!</button>
+                    <button className="btn btn-secundario" onClick={() => acao(async () => {
+                      const contexto = GUIAS[suporteAba] ? GUIAS[suporteAba].secoes.map((secao) => `### ${secao.titulo}\n${secao.texto}`).join('\n\n') : '';
+                      const r = await api<{ resposta: string | null }>(`/api/admin/${slug}/suporte/ia`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, aba_titulo: suporteAba, mensagem: `Minha dúvida é: ${suporteDuvida}. A resposta anterior não resolveu: "${suporteResposta}". Explique de outro jeito, mais detalhado e passo a passo.`, contexto }) }, token);
+                      if (r.resposta) { setSuporteResposta(`${r.resposta}\n\nSe ainda não resolver, toque em "Não, falar com a equipe" que chamamos uma pessoa.`); }
+                      else { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }
+                    }, 'Tentando de outro jeito…')}>Não, tenta de outro jeito</button>
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }, 'Dúvida enviada para a equipe.')}>Não, falar com a equipe</button>
                   </div>
                 </div>
               )}
