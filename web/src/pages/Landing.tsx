@@ -86,7 +86,7 @@ const planos = [
     nome: 'Intermediário',
     preco: '29,90',
     resumo: 'Para reduzir faltas e organizar a rotina.',
-    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento pelo WhatsApp com horário liberado na hora', 'Até 3 profissionais, cada um com sua agenda'],
+    itens: ['Tudo do plano Básico', 'Lembretes no WhatsApp 1 dia antes e na manhã do atendimento', 'Financeiro completo: receita, custos, comissões e lucro', 'Custo de produto descontado por serviço', 'Sinal via Pix com confirmação automática (acaba o calote de horário)', 'Pacotes de sessões com saldo na ficha da cliente', 'Mensagens automáticas: aniversário, retorno de quem sumiu e avaliação no Google', 'Sua frase de oferta dentro das mensagens automáticas', 'Cancelamento pelo WhatsApp com horário liberado na hora', 'Comanda digital e caixa do dia', 'Até 3 profissionais, cada um com sua agenda'],
     destaque: true,
   },
   {

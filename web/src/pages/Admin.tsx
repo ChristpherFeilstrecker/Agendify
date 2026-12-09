@@ -47,7 +47,9 @@ interface AgendaItem {
   profissionais?: { nome: string } | null;
   servicos?: { nome: string; vagas?: number } | null;
 }
-interface Produto { id: string; nome: string; custo: number; estoque_qtd?: number | null; estoque_minimo?: number }
+interface Produto { id: string; nome: string; custo: number; preco_venda?: number | null; estoque_qtd?: number | null; estoque_minimo?: number }
+interface ComandaItem { id: string; tipo: string; descricao: string; quantidade: number; valor_unitario: number }
+interface Comanda { id: string; cliente_nome?: string | null; total: number; desconto: number; itens: ComandaItem[] }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
 interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
@@ -102,6 +104,8 @@ export default function Admin() {
   const [horarios, setHorarios] = useState<Horario[]>([]);
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
+  const [comanda, setComanda] = useState<Comanda | null>(null);
+  const [caixaDia, setCaixaDia] = useState<{ total: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string }> } | null>(null);
   const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; observacoes: string; data_nascimento: string } | null>(null);
   const [pacotes, setPacotes] = useState<Array<{ id: string; nome: string; servico_id: string; sessoes_total: number; preco: number; validade_dias?: number | null; ativo: boolean; servicos?: { nome: string } | null; pacotes_clientes?: Array<{ count: number }> }>>([]);
   const [formPacote, setFormPacote] = useState({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' });
@@ -651,6 +655,9 @@ export default function Admin() {
                 )}
               </div>
               <div className="acoes">
+                {perfil?.plano !== 'basico' && a.status !== 'cancelado' && (
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({ agendamento_id: a.id }) }, token)); }, 'Comanda aberta.')}>Comanda</button>
+                )}
                 {a.cliente_id && (
                   <button className="btn btn-secundario" onClick={() => { setFichaCliente({ id: a.cliente_id as string, nome: a.clientes?.nome ?? 'Cliente', observacoes: a.clientes?.observacoes ?? '', data_nascimento: a.clientes?.data_nascimento ?? '' }); void api(`/api/admin/${slug}/clientes/${a.cliente_id}/pacotes`, {}, token).then((p) => setPacotesCliente(p as typeof pacotesCliente)).catch(() => setPacotesCliente([])); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Ficha</button>
                 )}
@@ -729,6 +736,48 @@ export default function Admin() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {comanda && (
+            <div className="modal-fundo" onClick={() => setComanda(null)}>
+              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+                <h2>Comanda{comanda.cliente_nome ? ` — ${comanda.cliente_nome}` : ''}</h2>
+                {comanda.itens.map((item) => (
+                  <div className="linha" key={item.id}>
+                    <span>{item.descricao} ×{item.quantidade}</span>
+                    <span>R$ {(Number(item.quantidade) * Number(item.valor_unitario)).toFixed(2).replace('.', ',')}
+                      <button className="btn btn-perigo" style={{ marginLeft: 8 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/comandas/${comanda.id}/itens/${item.id}`, { method: 'DELETE' }, token); setComanda({ ...comanda, itens: comanda.itens.filter((i) => i.id !== item.id), total: Math.max(0, comanda.itens.filter((i) => i.id !== item.id).reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item removido.')}>Remover</button>
+                    </span>
+                  </div>
+                ))}
+                <label>Adicionar produto vendido</label>
+                <div className="linha">
+                  <select id="comanda-produto" style={{ flex: 1 }}>
+                    {produtos.map((prod) => <option key={prod.id} value={prod.id}>{prod.nome} — R$ {Number(prod.preco_venda ?? prod.custo).toFixed(2).replace('.', ',')}</option>)}
+                  </select>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('comanda-produto') as HTMLSelectElement; const prod = produtos.find((x) => x.id === sel.value); if (!prod) return; const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'produto', descricao: prod.nome, quantidade: 1, valor_unitario: Number(prod.preco_venda ?? prod.custo), produto_id: prod.id }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Produto adicionado.')}>Adicionar</button>
+                </div>
+                <label>Item avulso</label>
+                <div className="linha">
+                  <input id="comanda-avulso-nome" placeholder="Ex.: Escova extra" style={{ flex: 1 }} />
+                  <input id="comanda-avulso-valor" type="number" step="0.01" min={0} placeholder="R$" style={{ width: 90 }} />
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const nome = (document.getElementById('comanda-avulso-nome') as HTMLInputElement).value; const valor = Number((document.getElementById('comanda-avulso-valor') as HTMLInputElement).value); const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'outro', descricao: nome, quantidade: 1, valor_unitario: valor }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item adicionado.')}>Adicionar</button>
+                </div>
+                <label>Desconto (R$)</label>
+                <input id="comanda-desconto" type="number" step="0.01" min={0} defaultValue={comanda.desconto} />
+                <label>Forma de pagamento</label>
+                <select id="comanda-forma">
+                  <option value="pix">Pix</option>
+                  <option value="cartao">Cartão</option>
+                  <option value="dinheiro">Dinheiro</option>
+                  <option value="outro">Outro</option>
+                </select>
+                <p style={{ fontSize: 18 }}><strong>Total: R$ {Number(comanda.total).toFixed(2).replace('.', ',')}</strong></p>
+                <div className="acoes">
+                  <button className="btn" onClick={() => acao(async () => { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; await api(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto }) }, token); setComanda(null); await carregarAgenda(); }, 'Comanda fechada! Atendimento concluído e pago.')}>Fechar comanda</button>
+                  <button className="btn btn-secundario" onClick={() => setComanda(null)}>Voltar</button>
+                </div>
+              </div>
             </div>
           )}
           {fichaCliente && (
@@ -1411,6 +1460,21 @@ export default function Admin() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          <h3 style={{ marginTop: 24 }}>Caixa do dia (comandas)</h3>
+          <div className="acoes">
+            <button className="btn btn-secundario" onClick={() => acao(async () => { const hoje = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10); setCaixaDia(await api(`/api/admin/${slug}/financeiro/caixa?data=${hoje}`, {}, token)); }, 'Caixa carregado.')}>Ver caixa de hoje</button>
+          </div>
+          {caixaDia && (
+            <div>
+              <p><strong>Total de hoje: R$ {Number(caixaDia.total).toFixed(2).replace('.', ',')}</strong> ({caixaDia.comandas.length} comandas)</p>
+              {Object.entries(caixaDia.por_forma).map(([forma, valor]) => (
+                <div className="linha" key={forma}><span>{forma === 'pix' ? 'Pix' : forma === 'cartao' ? 'Cartão' : forma === 'dinheiro' ? 'Dinheiro' : forma}</span><span>R$ {Number(valor).toFixed(2).replace('.', ',')}</span></div>
+              ))}
+              {caixaDia.comandas.map((c) => (
+                <div className="linha" key={c.id}><span>{c.cliente_nome ?? 'Cliente'} · {c.forma_pagamento ?? ''}</span><span>R$ {Number(c.total).toFixed(2).replace('.', ',')}</span></div>
+              ))}
             </div>
           )}
           <h3 style={{ marginTop: 24 }}>Sinais via Pix</h3>

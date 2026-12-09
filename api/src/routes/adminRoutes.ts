@@ -641,7 +641,7 @@ router.delete(
 );
 
 /* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
-const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional() });
+const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), preco_venda: z.number().min(0).nullable().optional(), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional() });
 
 function exigirProdutos(empresa: { plano: string }): void {
   if (!planoDe(empresa.plano).financeiro) {
@@ -1172,6 +1172,207 @@ router.get(
   }),
 );
 
+function exigirComandas(empresa: { plano: string }): void {
+  if (!planoDe(empresa.plano).financeiro) {
+    throw forbidden('A comanda digital está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+  }
+}
+
+const itemComandaSchema = z.object({
+  tipo: z.enum(['servico', 'produto', 'outro']),
+  descricao: z.string().trim().min(1).max(200),
+  quantidade: z.number().positive().max(1000).default(1),
+  valor_unitario: z.number().min(0),
+  produto_id: z.string().uuid().nullable().optional(),
+  servico_id: z.string().uuid().nullable().optional(),
+});
+
+async function recalcularComanda(comandaId: string): Promise<number> {
+  const supabase = db();
+  const { data: itens } = await supabase.from('comanda_itens').select('quantidade, valor_unitario').eq('comanda_id', comandaId);
+  const { data: comanda } = await supabase.from('comandas').select('desconto').eq('id', comandaId).maybeSingle();
+  const subtotal = (itens ?? []).reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0);
+  const total = Math.max(0, subtotal - Number(comanda?.desconto ?? 0));
+  await supabase.from('comandas').update({ total }).eq('id', comandaId);
+  return total;
+}
+
+router.post(
+  '/:slug/comandas',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ agendamento_id: z.string().uuid().optional(), cliente_nome: z.string().trim().max(120).optional() }).parse(req.body ?? {});
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const supabase = db();
+    let clienteId: string | null = null;
+    let profissionalId: string | null = null;
+    let clienteNome = body.cliente_nome ?? null;
+    const itensIniciais: Record<string, unknown>[] = [];
+    if (body.agendamento_id) {
+      const { data: agendamento } = await supabase
+        .from('agendamentos')
+        .select('id, cliente_id, profissional_id, servico_id, preco_cobrado, status, clientes(nome), servicos(nome)')
+        .eq('id', body.agendamento_id)
+        .eq('empresa_id', empresa.id)
+        .maybeSingle();
+      if (!agendamento) throw notFound('Agendamento não encontrado');
+      const { data: existente } = await supabase.from('comandas').select('id').eq('agendamento_id', body.agendamento_id).eq('status', 'aberta').maybeSingle();
+      if (existente) {
+        const { data: itens } = await supabase.from('comanda_itens').select('*').eq('comanda_id', existente.id);
+        const { data: comanda } = await supabase.from('comandas').select('*').eq('id', existente.id).single();
+        res.json({ ...comanda, itens: itens ?? [] });
+        return;
+      }
+      clienteId = agendamento.cliente_id;
+      profissionalId = agendamento.profissional_id;
+      clienteNome = (agendamento.clientes as unknown as { nome: string } | null)?.nome ?? clienteNome;
+      itensIniciais.push({
+        tipo: 'servico',
+        descricao: (agendamento.servicos as unknown as { nome: string } | null)?.nome ?? 'Serviço',
+        quantidade: 1,
+        valor_unitario: Number(agendamento.preco_cobrado ?? 0),
+        servico_id: agendamento.servico_id,
+      });
+    }
+    const { data: comanda, error } = await supabase
+      .from('comandas')
+      .insert({ empresa_id: empresa.id, agendamento_id: body.agendamento_id ?? null, cliente_id: clienteId, cliente_nome: clienteNome, profissional_id: profissionalId })
+      .select('*')
+      .single();
+    if (error) throw error;
+    if (itensIniciais.length > 0) {
+      await supabase.from('comanda_itens').insert(itensIniciais.map((i) => ({ ...i, comanda_id: comanda.id })));
+      await recalcularComanda(comanda.id);
+    }
+    const { data: itens } = await supabase.from('comanda_itens').select('*').eq('comanda_id', comanda.id);
+    const { data: atual } = await supabase.from('comandas').select('*').eq('id', comanda.id).single();
+    res.status(201).json({ ...atual, itens: itens ?? [] });
+  }),
+);
+
+router.post(
+  '/:slug/comandas/:id/itens',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = itemComandaSchema.parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const supabase = db();
+    const { data: comanda } = await supabase.from('comandas').select('id, status').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!comanda) throw notFound('Comanda não encontrada');
+    if (comanda.status !== 'aberta') throw badRequest('Comanda já fechada');
+    let custoUnitario = 0;
+    if (body.produto_id) {
+      const { data: prod } = await supabase.from('produtos').select('custo').eq('id', body.produto_id).eq('empresa_id', empresa.id).maybeSingle();
+      custoUnitario = Number(prod?.custo ?? 0);
+    }
+    const { data, error } = await supabase
+      .from('comanda_itens')
+      .insert({ comanda_id: comanda.id, tipo: body.tipo, descricao: body.descricao, quantidade: body.quantidade, valor_unitario: body.valor_unitario, custo_unitario: custoUnitario, produto_id: body.produto_id ?? null, servico_id: body.servico_id ?? null })
+      .select('*')
+      .single();
+    if (error) throw error;
+    await recalcularComanda(comanda.id);
+    res.status(201).json(data);
+  }),
+);
+
+router.delete(
+  '/:slug/comandas/:id/itens/:itemId',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const supabase = db();
+    const { data: comanda } = await supabase.from('comandas').select('id, status').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!comanda) throw notFound('Comanda não encontrada');
+    if (comanda.status !== 'aberta') throw badRequest('Comanda já fechada');
+    await supabase.from('comanda_itens').delete().eq('id', String(req.params.itemId)).eq('comanda_id', comanda.id);
+    await recalcularComanda(comanda.id);
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/comandas/:id/fechar',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'pacote', 'outro']), desconto: z.number().min(0).max(100000).optional() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirComandas(empresa);
+    const supabase = db();
+    const { data: comanda } = await supabase.from('comandas').select('*').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!comanda) throw notFound('Comanda não encontrada');
+    if (comanda.status !== 'aberta') throw badRequest('Comanda já fechada');
+    if (body.desconto !== undefined) await supabase.from('comandas').update({ desconto: body.desconto }).eq('id', comanda.id);
+    const total = await recalcularComanda(comanda.id);
+    const agora = new Date().toISOString();
+    await supabase.from('comandas').update({ status: 'fechada', forma_pagamento: body.forma_pagamento, fechado_em: agora }).eq('id', comanda.id);
+    // Estoque (Completo): abate produtos vendidos na comanda.
+    if (planoDe(empresa.plano).estoqueProdutos) {
+      const { data: itens } = await supabase.from('comanda_itens').select('produto_id, quantidade').eq('comanda_id', comanda.id).not('produto_id', 'is', null);
+      for (const item of itens ?? []) {
+        const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', item.produto_id).maybeSingle();
+        if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
+          await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(prod.estoque_qtd) - Number(item.quantidade)) }).eq('id', item.produto_id);
+        }
+      }
+    }
+    // Agendamento vinculado: conclui e marca pago; a receita passa a
+    // ser a da comanda (preco_cobrado zerado para não contar 2x).
+    if (comanda.agendamento_id) {
+      await supabase
+        .from('agendamentos')
+        .update({ status: 'concluido', pago: true, pago_em: agora, preco_cobrado: 0 })
+        .eq('id', comanda.agendamento_id)
+        .eq('empresa_id', empresa.id)
+        .neq('status', 'cancelado');
+      if (planoDe(empresa.plano).estoqueProdutos) {
+        const { data: agendamento } = await supabase.from('agendamentos').select('servico_id, estoque_baixado').eq('id', comanda.agendamento_id).maybeSingle();
+        if (agendamento && !agendamento.estoque_baixado) {
+          const { data: vinculos } = await supabase.from('servico_produtos').select('produto_id, quantidade').eq('servico_id', agendamento.servico_id);
+          for (const v of vinculos ?? []) {
+            const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', v.produto_id).maybeSingle();
+            if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
+              await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(prod.estoque_qtd) - Number(v.quantidade)) }).eq('id', v.produto_id);
+            }
+          }
+          await supabase.from('agendamentos').update({ estoque_baixado: true }).eq('id', comanda.agendamento_id);
+        }
+      }
+    }
+    res.json({ ok: true, total });
+  }),
+);
+
+router.get(
+  '/:slug/financeiro/caixa',
+  requireFinanceiro,
+  asyncHandler(async (req, res) => {
+    const data = String(req.query.data ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw badRequest('Informe data=YYYY-MM-DD');
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const inicio = instanteDeDataHora(data, '00:00');
+    const fim = adicionarMinutos(inicio, 24 * 60);
+    const { data: comandas } = await db()
+      .from('comandas')
+      .select('id, cliente_nome, total, forma_pagamento, fechado_em, comanda_itens(descricao, quantidade, valor_unitario)')
+      .eq('empresa_id', empresa.id)
+      .eq('status', 'fechada')
+      .gte('fechado_em', inicio.toISOString())
+      .lt('fechado_em', fim.toISOString())
+      .order('fechado_em');
+    const porForma: Record<string, number> = {};
+    let total = 0;
+    for (const c of comandas ?? []) {
+      porForma[c.forma_pagamento ?? 'outro'] = (porForma[c.forma_pagamento ?? 'outro'] ?? 0) + Number(c.total);
+      total += Number(c.total);
+    }
+    res.json({ data, total, por_forma: porForma, comandas: comandas ?? [] });
+  }),
+);
+
 router.post(
   '/:slug/agenda/:id/usar-pacote',
   requireAba('agenda'),
@@ -1460,6 +1661,31 @@ router.get(
     } catch {
       custoWhatsapp = 0; // fechamento indisponível (ex.: script 05 não rodado)
     }
+    // Comandas fechadas: receita e custo dos produtos vendidos.
+    let receitaComandas = 0;
+    try {
+      const { data: comandasFechadas } = await supabase
+        .from('comandas')
+        .select('total, fechado_em, comanda_itens(custo_unitario, quantidade)')
+        .eq('empresa_id', empresa.id)
+        .eq('status', 'fechada')
+        .gte('fechado_em', inicio.toISOString())
+        .lt('fechado_em', fim.toISOString());
+      for (const c of comandasFechadas ?? []) {
+        const total = Number(c.total ?? 0);
+        const custoItens = ((c.comanda_itens as Array<{ custo_unitario: number; quantidade: number }> | null) ?? []).reduce((soma, i) => soma + Number(i.custo_unitario) * Number(i.quantidade), 0);
+        receitaComandas += total;
+        custoProdutos += custoItens;
+        const dia = new Date(new Date(c.fechado_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10);
+        const atual = porDia.get(dia) ?? { servicos: 0, receita: 0, custo_produtos: 0, comissao: 0, custo_whatsapp: 0, lucro: 0 };
+        atual.receita += total;
+        atual.custo_produtos += custoItens;
+        porDia.set(dia, atual);
+      }
+      receita += receitaComandas;
+    } catch {
+      receitaComandas = 0;
+    }
     // Pacotes: a receita entra na venda (o uso zera o preço do
     // agendamento, então não conta duas vezes).
     let receitaPacotes = 0;
@@ -1492,6 +1718,7 @@ router.get(
         servicos_concluidos: (concluidos ?? []).length,
         receita,
         receita_pacotes: receitaPacotes,
+        receita_comandas: receitaComandas,
         custo_produtos: custoProdutos,
         comissao,
         custo_whatsapp: custoWhatsapp,
