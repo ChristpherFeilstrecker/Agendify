@@ -677,7 +677,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
       };
       c.estado = 'handoff';
       c.motivoHandoff = `roteiro ${c.roteiro} — apresentação feita, Christopher continua`;
-      return { respostas: [apresentacoes[c.roteiro] ?? apresentacoes.v2], acoes: ['escalar_christopher'], conversa: c };
+      return { respostas: [apresentacoes[c.roteiro] ?? apresentacoes.v2], acoes: ['enviar_video', 'escalar_christopher'], conversa: c };
     }
     c.estado = 'encerrado';
     return { respostas: ['Sem problema! Se um dia quiseres ver como funciona, é só me chamar por aqui. Obrigada 🙏'], acoes: [], conversa: c };

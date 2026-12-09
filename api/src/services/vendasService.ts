@@ -20,6 +20,7 @@ const VIDEO_APRESENTACAO =
   process.env.VENDAS_VIDEO_URL ??
   'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/comecando/1796682567735-4b412cd4.mp4';
 const VIDEO_APRESENTACAO_ACADEMIA = process.env.VENDAS_VIDEO_ACADEMIA_URL ?? VIDEO_APRESENTACAO;
+const VIDEO_APRESENTACAO_COMERCIO = process.env.VENDAS_VIDEO_COMERCIO_URL ?? VIDEO_APRESENTACAO;
 
 function conexaoVendas(): ConexaoWhatsapp | null {
   const id = process.env.VENDAS_META_PHONE_NUMBER_ID;
@@ -158,7 +159,9 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
   for (const acao of acoes) {
     if (acao === 'enviar_video') {
       const ehAcademia = /academia|artes marciais|jiu|muay|boxe|karat|jud|taekwondo|pilates/i.test(atualizada.segmento ?? '');
-      await enviarVideoMetaCloud(conexao, telefone, ehAcademia ? VIDEO_APRESENTACAO_ACADEMIA : VIDEO_APRESENTACAO, 'Vídeo rapidinho mostrando a PlinWeb 🎬').catch((err) =>
+      const ehComercio = atualizada.roteiro === 'v2' || /comercio|comércio|loja|fruteira|padaria|ferragem|mercado/i.test(atualizada.segmento ?? '');
+      const videoUrl = ehAcademia ? VIDEO_APRESENTACAO_ACADEMIA : ehComercio ? VIDEO_APRESENTACAO_COMERCIO : VIDEO_APRESENTACAO;
+      await enviarVideoMetaCloud(conexao, telefone, videoUrl, 'Vídeo rapidinho mostrando a PlinWeb 🎬').catch((err) =>
         console.error('[vendas] falha ao enviar vídeo', err),
       );
     } else if (acao === 'agendar_followup') {
