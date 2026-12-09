@@ -183,8 +183,8 @@ function textoAbertura(c: ConversaVendas): string[] {
     ];
   }
   return [
-    'Que bom! Vou direto ao ponto, prometo ser rápida.',
-    'Hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?',
+    `Oi! Aqui é a ${PERSONA_NOME}, da PlinWeb 😊 A gente faz agendamento online pra negócios que trabalham com horário marcado: a cliente marca sozinha pelo link e recebe a confirmação no WhatsApp.`,
+    'Posso te mostrar rapidinho? Pra começar: hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?',
   ];
 }
 
