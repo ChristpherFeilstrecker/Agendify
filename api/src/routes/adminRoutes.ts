@@ -474,6 +474,7 @@ const servicoSchema = z.object({
   preco: z.number().min(0),
   duracao_minutos: z.number().int().positive(),
   vagas: z.number().int().min(1).max(50).optional(),
+  aula_regular: z.boolean().optional(),
   ativo: z.boolean().optional(),
   profissional_ids: z.array(z.string().uuid()).optional(),
   profissionais: z
@@ -732,7 +733,7 @@ router.get(
     const profissionalId = filtroProfissional(req as never);
     const inicio = instanteDeDataHora(data, '00:00');
     const fim = adicionarMinutos(inicio, 24 * 60);
-    const colunasBase = 'id, cliente_id, servico_id, pacote_cliente_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone, observacoes, data_nascimento), profissionais(nome), servicos(nome, duracao_minutos, vagas)';
+    const colunasBase = 'id, cliente_id, servico_id, pacote_cliente_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone, observacoes, data_nascimento), profissionais(nome), servicos(nome, duracao_minutos, vagas, aula_regular)';
     const montarQuery = (colunas: string) => {
       let query = db()
         .from('agendamentos')
@@ -752,6 +753,25 @@ router.get(
     if (error) throw error;
     // Saldo de pacote por agendamento (para o botão "Usar pacote").
     const lista = (rows ?? []) as unknown as Array<Record<string, unknown>>;
+    // Mensalidade atrasada por cliente (modo academia): cobrança vencida e não paga.
+    if (lista.length > 0) {
+      try {
+        const clienteIds = [...new Set(lista.map((r) => String(r.cliente_id)).filter(Boolean))];
+        const hoje = new Date().toISOString().slice(0, 10);
+        const { data: cobrancas } = await db()
+          .from('cobrancas_mensalidade')
+          .select('assinatura_id')
+          .eq('empresa_id', empresa.id)
+          .lt('vencimento', hoje)
+          .eq('status', 'pendente');
+        const assinaturaIds = [...new Set((cobrancas ?? []).map((c) => String(c.assinatura_id)))];
+        const { data: assinaturas } = assinaturaIds.length
+          ? await db().from('assinaturas_mensalidade').select('cliente_id').eq('empresa_id', empresa.id).in('id', assinaturaIds).in('cliente_id', clienteIds)
+          : { data: [] as Array<{ cliente_id: string }> };
+        const atrasados = new Set((assinaturas ?? []).map((c) => String(c.cliente_id)));
+        for (const r of lista) r.mensalidade_atrasada = atrasados.has(String(r.cliente_id));
+      } catch { /* sem mensalidades, segue sem o aviso */ }
+    }
     if (lista.length > 0 && planoDe(empresa.plano).financeiro) {
       try {
         const clienteIds = [...new Set(lista.map((r) => String(r.cliente_id)).filter(Boolean))];
@@ -807,7 +827,7 @@ router.post(
     const supabase = db();
     const [{ data: profissional }, { data: servico }, { data: vinculo }, { data: clienteExistente }] = await Promise.all([
       supabase.from('profissionais').select('id, nome').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
-      supabase.from('servicos').select('id, nome, preco, duracao_minutos, vagas').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id, nome, preco, duracao_minutos, vagas, aula_regular').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
       supabase.from('profissional_servicos').select('profissional_id, preco, duracao_minutos').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
       supabase.from('clientes').select('id, nome, telefone').eq('empresa_id', empresa.id).eq('telefone', digitos).maybeSingle(),
     ]);
@@ -878,7 +898,8 @@ router.post(
         data_hora_inicio: ini.toISOString(),
         data_hora_fim: fim.toISOString(),
         status: 'agendado',
-        preco_cobrado: vinculo.preco ?? servico.preco,
+        preco_cobrado: (servico as { aula_regular?: boolean }).aula_regular ? 0 : (vinculo.preco ?? servico.preco),
+        ...((servico as { aula_regular?: boolean }).aula_regular ? { pago: true } : {}),
       };
       if (retornoSuportado) linha.retorno_id = retornoId;
       let { data: criado, error } = await supabase.from('agendamentos').insert(linha).select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em').single();

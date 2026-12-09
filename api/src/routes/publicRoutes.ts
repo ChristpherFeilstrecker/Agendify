@@ -279,7 +279,7 @@ router.post(
     const [{ data: cliente }, { data: profissional }, { data: servico }, { data: vinculo }] = await Promise.all([
       supabase.from('clientes').select('id, nome, telefone').eq('id', body.cliente_id).eq('empresa_id', empresa.id).maybeSingle(),
       supabase.from('profissionais').select('id, nome').eq('id', body.profissional_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
-      supabase.from('servicos').select('id, nome, preco, duracao_minutos, vagas').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
+      supabase.from('servicos').select('id, nome, preco, duracao_minutos, vagas, aula_regular').eq('id', body.servico_id).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle(),
       supabase.from('profissional_servicos').select('profissional_id, preco, duracao_minutos').eq('profissional_id', body.profissional_id).eq('servico_id', body.servico_id).maybeSingle(),
     ]);
     if (!cliente) throw notFound('Cliente não encontrado');
@@ -288,9 +288,10 @@ router.post(
     if (!vinculo) throw badRequest('Este profissional não realiza este serviço');
 
     // Preço/duração do vínculo (profissional pode cobrar diferente).
-    let precoCobrado = vinculo.preco ?? servico.preco;
+    const aulaRegular = Boolean((servico as { aula_regular?: boolean }).aula_regular);
+    let precoCobrado = aulaRegular ? 0 : (vinculo.preco ?? servico.preco);
     // Veio de uma promoção do site: cobra o preço promocional.
-    if (body.promocao_id) {
+    if (body.promocao_id && !aulaRegular) {
       const [{ data: promocao }, { data: siteEmpresa }] = await Promise.all([
         supabase.from('promocoes').select('id, preco_promocional').eq('id', body.promocao_id).eq('empresa_id', empresa.id).eq('servico_id', body.servico_id).maybeSingle(),
         supabase.from('sites_empresa').select('promocoes_ativo').eq('empresa_id', empresa.id).maybeSingle(),
@@ -314,13 +315,14 @@ router.post(
         data_hora_fim: fim.toISOString(),
         status: 'agendado',
         preco_cobrado: precoCobrado,
+        ...(aulaRegular ? { pago: true } : {}),
       })
       .select('id, empresa_id, cliente_id, profissional_id, servico_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, criado_em')
       .single();
     if (error) throw error;
     await confirmarCapacidadeTurma(criado.id, body.profissional_id, body.servico_id, inicio, fim, vagasServico);
     // Sinal via Pix: segura o horário e só confirma (WhatsApp) após o pagamento.
-    if (sinalHabilitado(empresa as EmpresaSinal)) {
+    if (!aulaRegular && sinalHabilitado(empresa as EmpresaSinal)) {
       try {
         const sinal = await iniciarSinal(empresa as EmpresaSinal, criado.id, Number(precoCobrado), servico.nome);
         res.status(201).json({ ...criado, sinal: { status: 'aguardando', ...sinal } });
@@ -421,7 +423,7 @@ router.get(
     }
     const { data: agendamentos, error: agError } = await supabase
       .from('agendamentos')
-      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, pago, profissional_id, servico_id, profissionais(nome), servicos(nome, duracao_minutos)')
+      .select('id, data_hora_inicio, data_hora_fim, status, preco_cobrado, pago, profissional_id, servico_id, profissionais(nome), servicos(nome, duracao_minutos, aula_regular)')
       .eq('cliente_id', cliente.id)
       .order('data_hora_inicio', { ascending: false });
     if (agError) throw agError;

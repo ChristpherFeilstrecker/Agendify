@@ -140,7 +140,7 @@ export default function MeusAgendamentos() {
               )}
               <strong>{a.servicos?.nome ?? 'Serviço'}</strong> com {a.profissionais?.nome ?? 'profissional'}
               {a.pago && <span className="ok"> · ✓ Pago</span>}
-              <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.status} · {formatarPreco(a.preco_cobrado)}</div>
+              <div className="muted">{formatarDataHora(a.data_hora_inicio)} · {a.status} · {Number(a.preco_cobrado) > 0 ? formatarPreco(a.preco_cobrado) : 'Mensalidade'}</div>
             </div>
             <div className="acoes">
               {a.status === 'agendado' && new Date(a.data_hora_inicio) > new Date() && (
@@ -214,7 +214,7 @@ export default function MeusAgendamentos() {
       {detalhe && (
         <div className="card">
           <h2>{detalhe.servicos?.nome ?? 'Agendamento'}</h2>
-          <p>{formatarDataHora(detalhe.data_hora_inicio)} · {detalhe.status} · {formatarPreco(detalhe.preco_cobrado)}</p>
+          <p>{formatarDataHora(detalhe.data_hora_inicio)} · {detalhe.status} · {Number(detalhe.preco_cobrado) > 0 ? formatarPreco(detalhe.preco_cobrado) : 'Mensalidade'}</p>
           {detalhe.pago ? (
             <p className="ok">✓ Este agendamento já está pago.</p>
           ) : (

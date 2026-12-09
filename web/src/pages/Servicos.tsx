@@ -107,7 +107,7 @@ export default function Servicos() {
             {servicos.map((s) => (
               <button key={s.id} className={`opcao ${servico?.id === s.id ? 'selecionada' : ''}`} onClick={() => setServico(s)}>
                 <strong>{s.nome}</strong>
-                <div className="muted">{formatarPreco(s.preco)} · {s.duracao_minutos} min</div>
+                <div className="muted">{s.aula_regular ? 'Mensalidade' : formatarPreco(s.preco)} · {s.duracao_minutos} min</div>
                 {s.descricao && <div className="muted">{s.descricao}</div>}
               </button>
             ))}

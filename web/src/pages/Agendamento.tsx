@@ -176,7 +176,7 @@ export default function Agendamento() {
         <div className="card">
           <h1>Agendamento confirmado</h1>
           <p className="ok">{servico?.nome} com {profissional?.nome}</p>
-          <p>{formatarDataHora(confirmado.data_hora_inicio)} · {formatarPreco(confirmado.preco_cobrado)}</p>
+          <p>{formatarDataHora(confirmado.data_hora_inicio)} · {Number(confirmado.preco_cobrado) > 0 ? formatarPreco(confirmado.preco_cobrado) : 'Incluído na mensalidade'}</p>
           <div className="acoes">
             <Link className="btn" to={`/meus-agendamentos/${slug}`}>Ver meus agendamentos</Link>
             <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Agendar outro</Link>

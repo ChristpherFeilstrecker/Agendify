@@ -140,6 +140,7 @@ export default function Admin() {
     preco: '',
     duracao_minutos: '30',
     vagas: '1',
+    aulaRegular: false,
     profissionais: {} as Record<string, { preco: string; duracao_minutos: string }>,
     produtos: {} as Record<string, string>,
     adicionarProduto: false,
@@ -153,6 +154,7 @@ export default function Admin() {
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
   const [filtroProfissionalAgenda, setFiltroProfissionalAgenda] = useState('');
+  const [filtroServicoAgenda, setFiltroServicoAgenda] = useState('');
   const [mostrarNovoAgendamento, setMostrarNovoAgendamento] = useState(false);
   const [formNovoAgendamento, setFormNovoAgendamento] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO(), horario: '', enviar_confirmacao: true, repeticao: '', data_nascimento: '' });
   const [horariosLivres, setHorariosLivres] = useState<{ inicio: string; fim: string }[]>([]);
@@ -640,6 +642,13 @@ export default function Admin() {
               <label>Dia</label>
               <input type="date" value={dataAgenda} onChange={(e) => setDataAgenda(e.target.value)} />
             </div>
+            <div>
+              <label>Aula / serviço</label>
+              <select value={filtroServicoAgenda} onChange={(e) => setFiltroServicoAgenda(e.target.value)}>
+                <option value="">Todas as aulas e serviços</option>
+                {servicos.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
+              </select>
+            </div>
             {profissionais.length > 1 && (
               <div>
                 <label>Profissional</label>
@@ -657,8 +666,8 @@ export default function Admin() {
             </div>
           )}
           {subAbaAgenda === 'agenda' && carregandoAgenda && <p className="muted"><span className="spinner" /> Carregando agendamentos…</p>}
-          {subAbaAgenda === 'agenda' && !carregandoAgenda && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
-          {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).map((a) => (
+          {subAbaAgenda === 'agenda' && !carregandoAgenda && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
+          {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).map((a) => (
             <div className="linha" key={a.id}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
@@ -690,7 +699,9 @@ export default function Admin() {
                 )}
                 {a.pacote_cliente_id && <span className="pill pill-ok">Pago com pacote</span>}
                 {(() => { const turma = agenda.filter((x) => x.status !== 'cancelado' && x.profissional_id === a.profissional_id && x.servico_id === a.servico_id && x.data_hora_inicio === a.data_hora_inicio).length; const vagasTotal = (a.servicos as { vagas?: number } | null)?.vagas ?? 1; return vagasTotal > 1 ? <span className="pill">Turma {turma}/{vagasTotal}</span> : null; })()}
-                {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status !== 'cancelado' && (
+                {(a.servicos as { aula_regular?: boolean } | null)?.aula_regular && <span className="pill">Aula regular · mensalidade</span>}
+                {(a as { mensalidade_atrasada?: boolean }).mensalidade_atrasada && <span className="pill" style={{ background: '#b91c1c', color: '#fff' }}>Mensalidade atrasada</span>}
+                {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status !== 'cancelado' && !(a.servicos as { aula_regular?: boolean } | null)?.aula_regular && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !a.pago }) }, token); }, a.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.')}>{a.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
                 )}
                 {(master || a.profissional_id === sessao.usuario.profissional_id) && a.status === 'agendado' && (
@@ -1161,13 +1172,17 @@ export default function Admin() {
             <label>Vagas por horário (turma)</label>
             <input type="number" min={1} max={50} value={formServ.vagas} onChange={(e) => setFormServ({ ...formServ, vagas: e.target.value })} />
             <p className="muted">1 = atendimento individual. Mais de 1 = turma (pilates, yoga, funcional): várias clientes no mesmo horário, até encher as vagas.</p>
+            <label>
+              <input type="checkbox" checked={formServ.aulaRegular} onChange={(e) => setFormServ({ ...formServ, aulaRegular: e.target.checked })} /> Aula regular (paga por mensalidade)
+            </label>
+            <p className="muted">Para academias: a aula não tem preço por aula — o aluno paga a mensalidade e reserva a vaga. Combine com as vagas da turma e o Retorno semanal.</p>
             {Object.entries(formServ.profissionais).map(([profId, v]) => {
               const prof = profissionais.find((p) => p.id === profId);
               if (!prof) return null;
               return (
                 <div key={profId} className="grade-campos" style={{ alignItems: 'end' }}>
                   <div><strong>{prof.nome}</strong></div>
-                  <div><label>Preço (R$)</label><input type="number" step="0.01" min="0" required value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: { ...v, preco: e.target.value } } })} /></div>
+                  {!formServ.aulaRegular && <div><label>Preço (R$)</label><input type="number" step="0.01" min="0" required value={v.preco} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: { ...v, preco: e.target.value } } })} /></div>}
                   <div><label>Duração (min)</label><input type="number" min="1" required value={v.duracao_minutos} onChange={(e) => setFormServ({ ...formServ, profissionais: { ...formServ.profissionais, [profId]: { ...v, duracao_minutos: e.target.value } } })} /></div>
                   <div><button className="btn btn-perigo" type="button" onClick={() => { const profs = { ...formServ.profissionais }; delete profs[profId]; setFormServ({ ...formServ, profissionais: profs }); }}>Remover</button></div>
                 </div>
@@ -1231,7 +1246,7 @@ export default function Admin() {
         const salvarServico = async () => {
           const profissionaisPayload = Object.entries(formServ.profissionais).map(([profissional_id, v]) => ({
             profissional_id,
-            preco: Number(v.preco),
+            preco: formServ.aulaRegular ? 0 : Number(v.preco),
             duracao_minutos: Number(v.duracao_minutos),
           }));
           if (profissionaisPayload.length === 0) throw new Error('Selecione pelo menos uma profissional que faz este serviço.');
@@ -1245,6 +1260,7 @@ export default function Admin() {
             preco: Math.min(...profissionaisPayload.map((p) => p.preco)),
             duracao_minutos: profissionaisPayload[0].duracao_minutos,
             vagas: Math.max(1, Number(formServ.vagas) || 1),
+            aula_regular: formServ.aulaRegular,
             profissionais: profissionaisPayload,
             produtos: produtosPayload,
           };
@@ -1253,7 +1269,7 @@ export default function Admin() {
           } else {
             await api(`/api/admin/${slug}/servicos`, { method: 'POST', body: JSON.stringify(corpo) }, token);
           }
-          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', vagas: '1', profissionais: {}, produtos: {}, adicionarProduto: false });
+          setFormServ({ nome: '', descricao: '', preco: '', duracao_minutos: '30', vagas: '1', aulaRegular: false, profissionais: {}, produtos: {}, adicionarProduto: false });
           setEditandoServico(null);
           setSubAbaServicos('consulta');
         };
@@ -1413,7 +1429,7 @@ export default function Admin() {
                         }
                         const prods: Record<string, string> = {};
                         for (const sp of s.servico_produtos ?? []) prods[sp.produto_id] = String(sp.quantidade);
-                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), vagas: String((s as { vagas?: number }).vagas ?? 1), profissionais: profs, produtos: prods, adicionarProduto: Object.keys(prods).length > 0 });
+                        setFormServ({ nome: s.nome, descricao: s.descricao ?? '', preco: String(s.preco), duracao_minutos: String(s.duracao_minutos), vagas: String((s as { vagas?: number }).vagas ?? 1), aulaRegular: Boolean((s as { aula_regular?: boolean }).aula_regular), profissionais: profs, produtos: prods, adicionarProduto: Object.keys(prods).length > 0 });
                         setEditandoServico(s.id);
                       }}
                     >
