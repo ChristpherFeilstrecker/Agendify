@@ -313,10 +313,7 @@ export default function Admin() {
       setErro('');
       return;
     }
-    tratarErro(err);
-  }
-
-  useEffect(() => {
+    setErro(err instanceof Error ? err.message : 'Algo deu errado. Tente de novo.');
     if (!token) return;
     carregarBase().catch(tratarErro);
     carregarAgenda().catch(tratarErro);
