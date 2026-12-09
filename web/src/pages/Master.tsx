@@ -128,6 +128,8 @@ export default function Master() {
   const [contatosLia, setContatosLia] = useState<ContatoLia[]>([]);
   const [buscaContato, setBuscaContato] = useState('');
   const [novoContato, setNovoContato] = useState({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
+  const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro'>('consulta');
+  const [editandoContato, setEditandoContato] = useState<string | null>(null);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -1029,50 +1031,79 @@ export default function Master() {
           <div className="card">
             <h2>Contatos da Lia</h2>
             <p className="muted">Empresas que a Lia conhece. Quando o SIM chega, ela identifica o contato pelo telefone e assume o roteiro da versão dele: V1 agendamento, V2 comércio, V3 academia, Livrinho para igrejas. Cadastre em lote pedindo a query ao Dovakin, ou um a um aqui.</p>
-            <div className="form-grid">
-              <label>Nome da empresa<input value={novoContato.nome} onChange={(e) => setNovoContato({ ...novoContato, nome: e.target.value })} placeholder="Ex.: Salão da Maria" /></label>
-              <label>WhatsApp (com DDD)<input value={novoContato.telefone} onChange={(e) => setNovoContato({ ...novoContato, telefone: e.target.value })} placeholder="(51) 99999-0000" /></label>
-              <label>Tipo<input value={novoContato.tipo} onChange={(e) => setNovoContato({ ...novoContato, tipo: e.target.value })} placeholder="Salão, barbearia, igreja…" /></label>
-              <label>Versão da Lia
-                <select value={novoContato.roteiro} onChange={(e) => setNovoContato({ ...novoContato, roteiro: e.target.value })}>
-                  <option value="v1">V1 — Agendamento</option>
-                  <option value="v2">V2 — Comércio</option>
-                  <option value="v3">V3 — Academia</option>
-                  <option value="livrinho">Livrinho — Igreja</option>
-                </select>
-              </label>
-              <label>Cidade<input value={novoContato.cidade} onChange={(e) => setNovoContato({ ...novoContato, cidade: e.target.value })} /></label>
-              <label>Endereço<input value={novoContato.endereco} onChange={(e) => setNovoContato({ ...novoContato, endereco: e.target.value })} placeholder="Rua, número, bairro" /></label>
+            <div className="subabas">
+              <button className={subAbaContatos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaContatos('consulta')}>Consulta</button>
+              <button className={subAbaContatos === 'cadastro' ? 'ativa' : ''} onClick={() => { setSubAbaContatos('cadastro'); setEditandoContato(null); setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' }); }}>Cadastro</button>
             </div>
-            <button className="btn" disabled={!novoContato.nome.trim() || novoContato.telefone.replace(/\D/g, '').length < 10} onClick={() => void acao(async () => {
-              await api('/api/master/lia-contatos', { method: 'POST', body: JSON.stringify(novoContato) }, sessao!.token);
-              setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
-              setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token));
-            }, 'Contato cadastrado.')}>Cadastrar contato</button>
           </div>
-          <div className="card">
-            <label>Buscar<input value={buscaContato} onChange={(e) => setBuscaContato(e.target.value)} placeholder="Nome, telefone, tipo ou cidade" /></label>
-            <p className="muted">{contatosLia.length} contato(s) no total.</p>
-          </div>
-          {contatosLia.filter((ct) => `${ct.nome} ${ct.telefone} ${ct.tipo} ${ct.cidade ?? ''}`.toLowerCase().includes(buscaContato.toLowerCase())).map((ct) => (
-            <div className="card" key={ct.id}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <strong>{ct.nome}</strong>
-                <span className="muted">{ct.tipo} · {ct.roteiro === 'v1' ? 'V1 Agendamento' : ct.roteiro === 'v2' ? 'V2 Comércio' : ct.roteiro === 'v3' ? 'V3 Academia' : 'Livrinho'}</span>
+
+          {subAbaContatos === 'cadastro' && (
+            <div className="card">
+              <h3>{editandoContato ? 'Editar contato' : 'Cadastrar contato'}</h3>
+              <div className="form-grid">
+                <label>Nome da empresa<input value={novoContato.nome} onChange={(e) => setNovoContato({ ...novoContato, nome: e.target.value })} placeholder="Ex.: Salão da Maria" /></label>
+                <label>WhatsApp (com DDD)<input value={novoContato.telefone} onChange={(e) => setNovoContato({ ...novoContato, telefone: e.target.value })} placeholder="(51) 99999-0000" /></label>
+                <label>Tipo<input value={novoContato.tipo} onChange={(e) => setNovoContato({ ...novoContato, tipo: e.target.value })} placeholder="Salão, barbearia, igreja…" /></label>
+                <label>Versão da Lia
+                  <select value={novoContato.roteiro} onChange={(e) => setNovoContato({ ...novoContato, roteiro: e.target.value })}>
+                    <option value="v1">V1 — Agendamento</option>
+                    <option value="v2">V2 — Comércio</option>
+                    <option value="v3">V3 — Academia</option>
+                    <option value="livrinho">Livrinho — Igreja</option>
+                  </select>
+                </label>
+                <label>Cidade<input value={novoContato.cidade} onChange={(e) => setNovoContato({ ...novoContato, cidade: e.target.value })} /></label>
+                <label>Endereço<input value={novoContato.endereco} onChange={(e) => setNovoContato({ ...novoContato, endereco: e.target.value })} placeholder="Rua, número, bairro" /></label>
+                <label>Observações<input value={novoContato.observacoes} onChange={(e) => setNovoContato({ ...novoContato, observacoes: e.target.value })} placeholder="Opcional" /></label>
               </div>
-              <p className="muted">{ct.telefone}{ct.cidade ? ` · ${ct.cidade}` : ''}{ct.endereco ? ` · ${ct.endereco}` : ''}</p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <select value={ct.situacao} onChange={(e) => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'PUT', body: JSON.stringify({ situacao: e.target.value }) }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Situação atualizada.')}>
-                  <option value="aguardando_sim">Aguardando SIM</option>
-                  <option value="conversando">Conversando</option>
-                  <option value="virou_cliente">Virou cliente</option>
-                  <option value="nao_quer">Não quer</option>
-                  <option value="pausado">Pausado</option>
-                </select>
-                <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'DELETE' }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Contato excluído.')}>Excluir</button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn" disabled={!novoContato.nome.trim() || novoContato.telefone.replace(/\D/g, '').length < 10} onClick={() => void acao(async () => {
+                  if (editandoContato) await api(`/api/master/lia-contatos/${editandoContato}`, { method: 'PUT', body: JSON.stringify(novoContato) }, sessao!.token);
+                  else await api('/api/master/lia-contatos', { method: 'POST', body: JSON.stringify(novoContato) }, sessao!.token);
+                  setEditandoContato(null);
+                  setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' });
+                  setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token));
+                  setSubAbaContatos('consulta');
+                }, editandoContato ? 'Contato atualizado.' : 'Contato cadastrado.')}>{editandoContato ? 'Salvar alterações' : 'Cadastrar contato'}</button>
+                {editandoContato && <button className="btn btn-secundario" onClick={() => { setEditandoContato(null); setSubAbaContatos('consulta'); }}>Cancelar</button>}
               </div>
             </div>
-          ))}
+          )}
+
+          {subAbaContatos === 'consulta' && (
+            <>
+              <div className="card">
+                <label>Buscar<input value={buscaContato} onChange={(e) => setBuscaContato(e.target.value)} placeholder="Nome, telefone, tipo ou cidade" /></label>
+                <p className="muted">{contatosLia.length} contato(s) no total.</p>
+              </div>
+              {contatosLia.filter((ct) => `${ct.nome} ${ct.telefone} ${ct.tipo} ${ct.cidade ?? ''}`.toLowerCase().includes(buscaContato.toLowerCase())).map((ct) => {
+                const destinoMaps = encodeURIComponent([ct.endereco, ct.cidade].filter(Boolean).join(', ') || `${ct.nome}, ${ct.cidade ?? ''}`);
+                return (
+                <div className="card" key={ct.id}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                    <strong>{ct.nome}</strong>
+                    <span className="muted">{ct.tipo} · {ct.roteiro === 'v1' ? 'V1 Agendamento' : ct.roteiro === 'v2' ? 'V2 Comércio' : ct.roteiro === 'v3' ? 'V3 Academia' : 'Livrinho'}</span>
+                  </div>
+                  <p className="muted">{ct.telefone}{ct.cidade ? ` · ${ct.cidade}` : ''}{ct.endereco ? ` · ${ct.endereco}` : ''}{ct.observacoes ? ` · ${ct.observacoes}` : ''}</p>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <select value={ct.situacao} onChange={(e) => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'PUT', body: JSON.stringify({ situacao: e.target.value }) }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Situação atualizada.')}>
+                      <option value="aguardando_sim">Aguardando SIM</option>
+                      <option value="conversando">Conversando</option>
+                      <option value="virou_cliente">Virou cliente</option>
+                      <option value="nao_quer">Não quer</option>
+                      <option value="pausado">Pausado</option>
+                    </select>
+                    <a className="btn btn-secundario" href={`https://www.google.com/maps/dir/?api=1&destination=${destinoMaps}`} target="_blank" rel="noreferrer" aria-label={`Ver caminho até ${ct.nome} no Maps`} title="Ver caminho no Maps">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ verticalAlign: '-3px' }}><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg> Maps
+                    </a>
+                    <button className="btn btn-secundario" onClick={() => { setEditandoContato(ct.id); setNovoContato({ nome: ct.nome, telefone: ct.telefone, tipo: ct.tipo, roteiro: ct.roteiro, cidade: ct.cidade ?? '', endereco: ct.endereco ?? '', observacoes: ct.observacoes ?? '' }); setSubAbaContatos('cadastro'); }}>Editar</button>
+                    <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'DELETE' }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Contato excluído.')}>Excluir</button>
+                  </div>
+                </div>
+                );
+              })}
+            </>
+          )}
         </section>
       )}
 
