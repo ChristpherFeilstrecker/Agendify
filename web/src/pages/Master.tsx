@@ -161,9 +161,8 @@ export default function Master() {
     { tipo: 'Outro', roteiro: 'v1' },
   ];
   const ROTULO_ROTEIRO: Record<string, string> = { v1: 'Salões e agendamento', v2: 'Comércios', v3: 'Mensalidades', livrinho: 'Livrinho gospel' };
-  const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro' | 'conversas'>('consulta');
-  const [abaConversa, setAbaConversa] = useState<'v1' | 'v3' | 'v2' | 'livrinho'>('v1');
-  const [contatoConversa, setContatoConversa] = useState('');
+  const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro'>('consulta');
+  const [contatoConversa, setContatoConversa] = useState<ContatoLia | null>(null);
   const [copiadaConversa, setCopiadaConversa] = useState('');
   const TEXTOS_CONVERSA: Record<string, Array<{ titulo: string; texto: string }>> = {
     v1: [
@@ -1101,49 +1100,10 @@ export default function Master() {
             <div className="subabas">
               <button className={subAbaContatos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaContatos('consulta')}>Consulta</button>
               <button className={subAbaContatos === 'cadastro' ? 'ativa' : ''} onClick={() => { setSubAbaContatos('cadastro'); setEditandoContato(null); setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' }); }}>Cadastro</button>
-              <button className={subAbaContatos === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaContatos('conversas')}>Conversas</button>
             </div>
           </div>
 
-          {subAbaContatos === 'conversas' && (() => {
-            const contatosSegmento = contatosLia.filter((ct) => ct.roteiro === abaConversa);
-            const contatoSel = contatosSegmento.find((ct) => ct.id === contatoConversa) ?? contatosSegmento[0];
-            const preencher = (texto: string) => contatoSel ? texto.replace('{nome}', contatoSel.nome) : texto.replace('Oi, {nome}!', 'Oi!');
-            return (
-              <>
-                <div className="card">
-                  <h3>Conversas iniciais</h3>
-                  <p className="muted">Escolha o segmento e o contato: o nome já entra no texto. Copie, cole no WhatsApp e, quando a pessoa responder SIM, a Lia assume a conversa.</p>
-                  <div className="subabas">
-                    <button className={abaConversa === 'v1' ? 'ativa' : ''} onClick={() => { setAbaConversa('v1'); setContatoConversa(''); }}>Salões e agendamento</button>
-                    <button className={abaConversa === 'v3' ? 'ativa' : ''} onClick={() => { setAbaConversa('v3'); setContatoConversa(''); }}>Academias</button>
-                    <button className={abaConversa === 'v2' ? 'ativa' : ''} onClick={() => { setAbaConversa('v2'); setContatoConversa(''); }}>Comércios</button>
-                    <button className={abaConversa === 'livrinho' ? 'ativa' : ''} onClick={() => { setAbaConversa('livrinho'); setContatoConversa(''); }}>Igrejas</button>
-                  </div>
-                  <label>Contato
-                    <select value={contatoSel?.id ?? ''} onChange={(e) => setContatoConversa(e.target.value)}>
-                      {contatosSegmento.length === 0 && <option value="">Nenhum contato neste segmento</option>}
-                      {contatosSegmento.map((ct) => <option key={ct.id} value={ct.id}>{ct.nome} — {telefoneCom9(ct.telefone)}</option>)}
-                    </select>
-                  </label>
-                </div>
-                {TEXTOS_CONVERSA[abaConversa].map((op, i) => {
-                  const textoFinal = preencher(op.texto);
-                  const chave = `${abaConversa}-${i}`;
-                  return (
-                    <div className="card" key={chave}>
-                      <strong>{op.titulo}</strong>
-                      <p style={{ whiteSpace: 'pre-wrap' }}>{textoFinal}</p>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button className="btn" onClick={() => { void navigator.clipboard.writeText(textoFinal).then(() => setCopiadaConversa(chave)).catch(() => undefined); }}>{copiadaConversa === chave ? 'Copiado!' : 'Copiar mensagem'}</button>
-                        {contatoSel && <a className="btn btn-secundario" href={`https://wa.me/55${contatoSel.telefone.replace(/\D/g, '').replace(/^55/, '')}?text=${encodeURIComponent(textoFinal)}`} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </>
-            );
-          })()}
+          
 
           {subAbaContatos === 'cadastro' && (
             <div className="card">
@@ -1209,6 +1169,7 @@ export default function Master() {
                       <option value="nao_quer">Não quer</option>
                       <option value="pausado">Pausado</option>
                     </select>
+                    <button className="btn" onClick={() => { setContatoConversa(ct); setCopiadaConversa(''); }}>Conversa</button>
                     <a className="btn btn-secundario" href={`https://www.google.com/maps/dir/?api=1&destination=${destinoMaps}`} target="_blank" rel="noreferrer" aria-label={`Ver caminho até ${ct.nome} no Maps`} title="Ver caminho no Maps">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ verticalAlign: '-3px' }}><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg> Maps
                     </a>
@@ -1219,6 +1180,32 @@ export default function Master() {
                 );
               })}
             </>
+          )}
+
+          {contatoConversa && (
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={() => setContatoConversa(null)}>
+              <div className="card" style={{ width: 'min(640px, 100%)', maxHeight: '88vh', overflowY: 'auto', margin: 0, borderRadius: '16px 16px 0 0' }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <strong>Conversa com {contatoConversa.nome}</strong>
+                  <button className="btn btn-secundario" onClick={() => setContatoConversa(null)}>Fechar</button>
+                </div>
+                <p className="muted">{ROTULO_ROTEIRO[contatoConversa.roteiro] ?? contatoConversa.roteiro} · {telefoneCom9(contatoConversa.telefone)} — copie, cole no WhatsApp e, quando responder SIM, a Lia assume.</p>
+                {(TEXTOS_CONVERSA[contatoConversa.roteiro] ?? TEXTOS_CONVERSA.v1).map((op, i) => {
+                  const textoFinal = op.texto.replace('{nome}', contatoConversa.nome);
+                  const chave = `modal-${i}`;
+                  return (
+                    <div key={chave} style={{ borderTop: '1px solid var(--borda, #e5e7eb)', paddingTop: 12, marginTop: 12 }}>
+                      <strong>{op.titulo}</strong>
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{textoFinal}</p>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="btn" onClick={() => { void navigator.clipboard.writeText(textoFinal).then(() => setCopiadaConversa(chave)).catch(() => undefined); }}>{copiadaConversa === chave ? 'Copiado!' : 'Copiar mensagem'}</button>
+                        <a className="btn btn-secundario" href={`https://wa.me/55${contatoConversa.telefone.replace(/\D/g, '').replace(/^55/, '')}?text=${encodeURIComponent(textoFinal)}`} target="_blank" rel="noreferrer">Abrir no WhatsApp</a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </section>
       )}
