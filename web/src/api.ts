@@ -48,6 +48,7 @@ export interface WhatsappInfo {
   lembretes_permitidos: boolean;
   lembrete_1_dia_ativo: boolean;
   lembrete_manha_ativo: boolean;
+  whatsapp_modo?: string;
   conexao: { status: string; provedor: string } | null;
 }
 

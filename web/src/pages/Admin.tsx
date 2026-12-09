@@ -1643,6 +1643,26 @@ export default function Admin() {
             <li>O contador abaixo mostra o uso do mês e a partir de quando começa a gastar.</li>
           </ul>
 
+          <h3>Resposta automática</h3>
+          <div className="linha">
+            <span>Perguntar se quer agendar antes de enviar o link</span>
+            <label>
+              <input
+                type="checkbox"
+                style={{ width: 'auto' }}
+                disabled={!master}
+                checked={whatsappInfo?.whatsapp_modo === 'perguntar'}
+                onChange={(e) =>
+                  acao(async () => {
+                    await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ whatsapp_modo: e.target.checked ? 'perguntar' : 'link' }) }, token);
+                    if (whatsappInfo) setWhatsappInfo({ ...whatsappInfo, whatsapp_modo: e.target.checked ? 'perguntar' : 'link' });
+                  }, e.target.checked ? 'Agora a conversa pergunta se a pessoa quer agendar antes de enviar o link.' : 'A conversa voltou a enviar o link de agendamento direto.')
+                }
+              /> Ativado
+            </label>
+          </div>
+          <p className="muted">Desligado: quem chama no WhatsApp recebe o link de agendamento direto. Ligado: a conversa pergunta "Você quer agendar um horário?" com botões, e o link só vai se a pessoa aceitar.</p>
+
           <h3>Lembretes automáticos</h3>
           {!whatsappInfo?.lembretes_permitidos && (
             <p className="erro">Seu plano ({whatsappInfo?.plano_nome ?? 'Básico'}) inclui só a confirmação após o agendamento. Os lembretes estão disponíveis nos planos Intermediário e Completo.</p>

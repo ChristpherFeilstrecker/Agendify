@@ -1957,6 +1957,7 @@ router.put(
         pix_nome_recebedor: z.string().trim().max(60).nullable().optional(),
         pix_cidade: z.string().trim().max(30).nullable().optional(),
         whatsapp_telefone: z.string().nullable().optional(),
+        whatsapp_modo: z.enum(['link', 'perguntar']).optional(),
         lembrete_1_dia_ativo: z.boolean().optional(),
         lembrete_manha_ativo: z.boolean().optional(),
         sinal_ativo: z.boolean().optional(),
@@ -2053,6 +2054,7 @@ router.get(
       lembretes_permitidos: plano.lembretesWhatsapp,
       lembrete_1_dia_ativo: empresa.lembrete_1_dia_ativo,
       lembrete_manha_ativo: empresa.lembrete_manha_ativo,
+      whatsapp_modo: (empresa as { whatsapp_modo?: string }).whatsapp_modo ?? 'link',
       conexao,
     });
   }),

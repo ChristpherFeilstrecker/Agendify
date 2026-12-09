@@ -1014,3 +1014,174 @@ export async function usoWhatsappMes(empresaId: string, mes: string): Promise<Us
     fechamento,
   };
 }
+
+/* ---------- Número compartilhado / modo "perguntar antes" ---------- */
+
+export interface EmpresaDoNumero {
+  id: string;
+  slug: string;
+  nome_exibicao: string;
+  whatsapp_modo: string;
+}
+
+export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<EmpresaDoNumero[]> {
+  const { data: conexoes, error } = await db()
+    .from('whatsapp_conexoes')
+    .select('empresa_id')
+    .eq('meta_phone_number_id', phoneNumberId)
+    .eq('status', 'conectado');
+  if (error) throw error;
+  const ids = (conexoes ?? []).map((c) => c.empresa_id as string);
+  if (ids.length === 0) return [];
+  const { data: empresas, error: eError } = await db()
+    .from('empresas')
+    .select('id, slug, nome_exibicao, whatsapp_modo')
+    .in('id', ids)
+    .order('criado_em', { ascending: true });
+  if (eError) throw eError;
+  return (empresas ?? []) as EmpresaDoNumero[];
+}
+
+function tituloBotaoEmpresa(nome: string): string {
+  return nome.length <= 20 ? nome : `${nome.slice(0, 19)}…`;
+}
+
+/**
+ * Fluxo do modo "perguntar": em vez de mandar o link direto, a conversa
+ * pergunta qual empresa (quando o número é compartilhado) e se a pessoa
+ * quer agendar. Botões: demo_empresa:<id>, demo_agendar:sim/nao, demo_trocar.
+ * Cliques de confirmação de agendamento seguem para a empresa dona dele.
+ */
+export async function processarMensagemPerguntar(
+  phoneNumberId: string,
+  telefone: string,
+  texto: string,
+  payloadBotao: string,
+  messageId: string,
+): Promise<boolean> {
+  const empresas = await buscarEmpresasDoNumero(phoneNumberId);
+  if (empresas.length === 0) return false;
+  const conexao = await buscarConexao(empresas[0].id);
+  if (!conexao) return false;
+
+  const agora = new Date();
+  const { data: conversa } = await db()
+    .from('whatsapp_conversas_compartilhadas')
+    .select('*')
+    .eq('phone_number_id', phoneNumberId)
+    .eq('telefone_cliente', telefone)
+    .maybeSingle();
+  if (conversa && messageId && conversa.ultimo_message_id === messageId) return true; // entrega duplicada da Meta
+  const { data: conversaAtual } = await db()
+    .from('whatsapp_conversas_compartilhadas')
+    .upsert(
+      {
+        phone_number_id: phoneNumberId,
+        telefone_cliente: telefone,
+        empresa_escolhida_id: conversa?.empresa_escolhida_id ?? null,
+        estado: conversa?.estado ?? 'aguardando_empresa',
+        ultima_mensagem_cliente_em: agora.toISOString(),
+        janela_ate: new Date(agora.getTime() + 24 * 60 * 60_000).toISOString(),
+        ultimo_message_id: messageId || null,
+        atualizado_em: agora.toISOString(),
+      },
+      { onConflict: 'phone_number_id,telefone_cliente' },
+    )
+    .select('*')
+    .single();
+  const conv = conversaAtual ?? conversa;
+  const escolhida = empresas.find((e) => e.id === conv?.empresa_escolhida_id) ?? null;
+  if (escolhida) await registrarMensagemCliente(escolhida.id, telefone);
+
+  const salvar = async (empresaEscolhidaId: string | null, estado: string) => {
+    await db()
+      .from('whatsapp_conversas_compartilhadas')
+      .update({
+        empresa_escolhida_id: empresaEscolhidaId,
+        estado,
+        ultima_pergunta_em: new Date().toISOString(),
+        atualizado_em: new Date().toISOString(),
+      })
+      .eq('phone_number_id', phoneNumberId)
+      .eq('telefone_cliente', telefone);
+    if (empresaEscolhidaId) await registrarMensagemCliente(empresaEscolhidaId, telefone);
+  };
+
+  const perguntarEmpresa = async () => {
+    await salvar(null, 'aguardando_empresa');
+    await enviarInterativoMetaCloud(
+      conexao,
+      telefone,
+      'Oi! Aqui é o WhatsApp de demonstração da PlinWeb. Com qual empresa você quer falar?',
+      empresas.slice(0, 3).map((e) => ({ id: `demo_empresa:${e.id}`, titulo: tituloBotaoEmpresa(e.nome_exibicao) })),
+    );
+  };
+
+  const perguntarAgendar = async (empresa: EmpresaDoNumero) => {
+    await salvar(empresa.id, 'aguardando_agendar');
+    const botoes: BotaoWhatsapp[] = [
+      { id: 'demo_agendar:sim', titulo: 'Quero agendar' },
+      { id: 'demo_agendar:nao', titulo: 'Agora não' },
+    ];
+    if (empresas.length > 1) botoes.push({ id: 'demo_trocar', titulo: 'Outra empresa' });
+    await enviarInterativoMetaCloud(conexao, telefone, `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`, botoes);
+  };
+
+  const enviarLink = async (empresa: EmpresaDoNumero) => {
+    await salvar(empresa.id, 'link_enviado');
+    const link = `${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`;
+    await enviarTextoServicoMetaCloud(
+      conexao,
+      telefone,
+      `Perfeito! É só escolher o serviço e o horário por aqui: ${link}\nQualquer dúvida, me chama por aqui. — ${empresa.nome_exibicao}`,
+    );
+  };
+
+  if (payloadBotao) {
+    if (payloadBotao.startsWith('demo_empresa:')) {
+      const empresa = empresas.find((e) => e.id === payloadBotao.slice('demo_empresa:'.length));
+      if (empresa) await perguntarAgendar(empresa);
+      return true;
+    }
+    if (payloadBotao === 'demo_trocar') {
+      await perguntarEmpresa();
+      return true;
+    }
+    if (payloadBotao === 'demo_agendar:sim') {
+      if (escolhida) await enviarLink(escolhida);
+      else if (empresas.length === 1) await enviarLink(empresas[0]);
+      else await perguntarEmpresa();
+      return true;
+    }
+    if (payloadBotao === 'demo_agendar:nao') {
+      await salvar(escolhida?.id ?? null, 'aguardando_agendar');
+      await enviarTextoServicoMetaCloud(conexao, telefone, 'Sem problemas! Quando quiser agendar, é só chamar por aqui. 😊');
+      return true;
+    }
+    // Botão de confirmação de agendamento: resolve a empresa dona dele.
+    const agendamentoId = payloadBotao.split(':')[1] ?? '';
+    const { data: ag } = await db().from('agendamentos').select('empresa_id').eq('id', agendamentoId).maybeSingle();
+    const dona = empresas.find((e) => e.id === ag?.empresa_id) ?? escolhida ?? empresas[0];
+    await registrarMensagemCliente(dona.id, telefone);
+    await processarCliqueBotao({ id: dona.id, nome_exibicao: dona.nome_exibicao }, telefone, payloadBotao);
+    return true;
+  }
+
+  const textoNorm = texto.trim().toLowerCase();
+  if (!escolhida) {
+    if (empresas.length === 1) await perguntarAgendar(empresas[0]);
+    else await perguntarEmpresa();
+    return true;
+  }
+  if (/(^|\b)(sim|quero|agendar|marcar|hor[aá]rio|link)\b/.test(textoNorm)) {
+    await enviarLink(escolhida);
+    return true;
+  }
+  if (/(^|\b)(n[aã]o|agora n[aã]o|depois)\b/.test(textoNorm)) {
+    await salvar(escolhida.id, 'aguardando_agendar');
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Tudo bem! Quando quiser agendar, é só me chamar por aqui. 😊');
+    return true;
+  }
+  await perguntarAgendar(escolhida);
+  return true;
+}

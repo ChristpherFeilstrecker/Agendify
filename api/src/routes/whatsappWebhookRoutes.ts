@@ -111,6 +111,32 @@ router.post('/webhook', async (req, res) => {
           }
           continue;
         }
+        // Número compartilhado ou empresa no modo "perguntar": a conversa
+        // pergunta qual empresa e se quer agendar, sem mandar o link direto.
+        const { buscarEmpresasDoNumero, processarMensagemPerguntar } = await import('../services/whatsappService');
+        const empresasDoNumero = await buscarEmpresasDoNumero(phoneNumberId).catch(() => []);
+        if (empresasDoNumero.length > 1 || empresasDoNumero[0]?.whatsapp_modo === 'perguntar') {
+          for (const message of messages) {
+            const telefoneBruto = String(message.from ?? '').replace(/\D/g, '');
+            if (!telefoneBruto) continue;
+            const { telefoneCanonicoMeta } = await import('../utils/phoneDates');
+            const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
+            const interactive = (message.interactive ?? {}) as Record<string, unknown>;
+            const buttonReply = (interactive.button_reply ?? {}) as Record<string, unknown>;
+            const button = (message.button ?? {}) as Record<string, unknown>;
+            const payloadBotao =
+              message.type === 'interactive'
+                ? String(buttonReply.id ?? '')
+                : message.type === 'button'
+                  ? String(button.payload ?? '')
+                  : '';
+            const textoMsg = message.type === 'text' ? String(((message.text ?? {}) as Record<string, unknown>).body ?? '') : '';
+            await processarMensagemPerguntar(phoneNumberId, telefone, textoMsg, payloadBotao, String(message.id ?? '')).catch((err) =>
+              console.error('[whatsapp webhook] erro no fluxo perguntar', err),
+            );
+          }
+          continue;
+        }
         const { data: conexao } = await db()
           .from('whatsapp_conexoes')
           .select('empresa_id')
