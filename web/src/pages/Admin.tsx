@@ -112,6 +112,7 @@ export default function Admin() {
   const [formVale, setFormVale] = useState({ valor: '', presenteado_nome: '' });
   const [suporteAba, setSuporteAba] = useState('');
   const [suporteTopico, setSuporteTopico] = useState('');
+  const [suporteTopicoOrigem, setSuporteTopicoOrigem] = useState('');
   const [suporteResposta, setSuporteResposta] = useState('');
   const [suporteDuvida, setSuporteDuvida] = useState('');
   const [horariosPico, setHorariosPico] = useState<Array<{ dia_semana: string; hora: string; total: number }> | null>(null);
@@ -2212,7 +2213,7 @@ export default function Admin() {
               <p style={{ marginTop: 14 }}><strong>Sobre qual assunto?</strong></p>
               <div className="abas" style={{ flexWrap: 'wrap' }}>
                 {GUIAS[suporteAba].secoes.map((secao) => (
-                  <button key={secao.titulo} className={suporteTopico === secao.titulo ? 'ativa' : ''} onClick={() => { setSuporteTopico(secao.titulo); setSuporteResposta(secao.texto); }}>{secao.titulo}</button>
+                  <button key={secao.titulo} className={suporteTopico === secao.titulo ? 'ativa' : ''} onClick={() => { setSuporteTopico(secao.titulo); setSuporteTopicoOrigem(secao.titulo); setSuporteResposta(secao.texto); }}>{secao.titulo}</button>
                 ))}
                 <button className={suporteTopico === 'nenhum' ? 'ativa' : ''} onClick={() => { setSuporteTopico('nenhum'); setSuporteResposta(''); }}>Nenhum desses</button>
               </div>
@@ -2244,7 +2245,7 @@ export default function Admin() {
                   const r = await api<{ resposta: string | null }>(`/api/admin/${slug}/suporte/ia`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, aba_titulo: suporteAba, mensagem: suporteDuvida, contexto }) }, token);
                   if (r.resposta) { setSuporteResposta(r.resposta); }
                   else {
-                    await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida }) }, token);
+                    await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, topico: suporteTopicoOrigem || undefined, duvida: suporteDuvida }) }, token);
                     setSuporteResposta('ESCALADO');
                   }
                   setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token));
@@ -2263,9 +2264,9 @@ export default function Admin() {
                       const contexto = GUIAS[suporteAba] ? GUIAS[suporteAba].secoes.map((secao) => `### ${secao.titulo}\n${secao.texto}`).join('\n\n') : '';
                       const r = await api<{ resposta: string | null }>(`/api/admin/${slug}/suporte/ia`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, aba_titulo: suporteAba, mensagem: `Minha dúvida é: ${suporteDuvida}. A resposta anterior não resolveu: "${suporteResposta}". Explique de outro jeito, mais detalhado e passo a passo.`, contexto }) }, token);
                       if (r.resposta) { setSuporteResposta(`${r.resposta}\n\nSe ainda não resolver, toque em "Não, falar com a equipe" que chamamos uma pessoa.`); }
-                      else { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }
+                      else { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, topico: suporteTopicoOrigem || undefined, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }
                     }, 'Tentando de outro jeito…')}>Não, tenta de outro jeito</button>
-                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }, 'Dúvida enviada para a equipe.')}>Não, falar com a equipe</button>
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: suporteAba, topico: suporteTopicoOrigem || undefined, duvida: suporteDuvida, resposta_ia: suporteResposta }) }, token); setSuporteResposta('ESCALADO'); }, 'Dúvida enviada para a equipe.')}>Não, falar com a equipe</button>
                   </div>
                 </div>
               )}

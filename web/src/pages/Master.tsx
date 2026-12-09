@@ -742,7 +742,7 @@ export default function Master() {
                         )
                       }
                     >
-                      {(e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? 'Atendente IA: ligado' : 'Atendente IA: desligado'}
+                      {(e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? 'Atendente IA: ligado (+R$ 49,90/mês)' : 'Atendente IA: desligado (+R$ 49,90/mês)'}
                     </button>
                     <span style={{ alignSelf: 'center', fontWeight: 600 }}>Mês cortesia:</span>
                     <button
