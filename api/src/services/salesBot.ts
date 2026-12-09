@@ -221,7 +221,7 @@ function textoApresentacao(c: ConversaVendas): string[] {
 function textoFechamento(): string[] {
   return [
     `Quer testar? O cadastro leva 2 minutos e já libera os 2 meses grátis: ${LINKS.cadastro}. Tu mesma crias teu acesso e já sais agendando.`,
-    'Se preferires, o Christopher — nosso técnico — pode passar aí no fim do dia ou no sábado pra te mostrar pessoalmente, sem compromisso. O que tu preferes?',
+    'Se preferires, eu passo teu contato pro Christopher — nosso técnico — e ele entra em contato contigo pra combinar contigo o melhor jeito de te mostrar pessoalmente, sem compromisso. O que tu preferes?',
   ];
 }
 
