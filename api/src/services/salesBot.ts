@@ -59,10 +59,52 @@ export interface ConversaVendas {
   motivoHandoff: string | null;
 }
 
+export interface BotaoResposta {
+  id: string;
+  titulo: string;
+}
+
 export interface RespostaBot {
   respostas: string[];
   acoes: AcaoBot[];
   conversa: ConversaVendas;
+  /** Botões de toque rápido anexados à ÚLTIMA mensagem de `respostas`. */
+  botoes?: BotaoResposta[];
+}
+
+const BOTOES_AGENDA: BotaoResposta[] = [
+  { id: 'lia_caderno', titulo: 'Caderno' },
+  { id: 'lia_whatsapp', titulo: 'WhatsApp na mão' },
+  { id: 'lia_sistema', titulo: 'Já uso sistema' },
+];
+const BOTOES_PROFISSIONAIS: BotaoResposta[] = [
+  { id: 'lia_so_eu', titulo: 'Só eu' },
+  { id: 'lia_2', titulo: 'Somos 2' },
+  { id: 'lia_3mais', titulo: '3 ou mais' },
+];
+const BOTOES_DOR: BotaoResposta[] = [
+  { id: 'lia_faltas', titulo: 'Cliente falta' },
+  { id: 'lia_tempo', titulo: 'Tempo respondendo' },
+  { id: 'lia_org', titulo: 'Organização' },
+];
+const BOTOES_FECHO: BotaoResposta[] = [
+  { id: 'lia_testar', titulo: 'Quero testar' },
+  { id: 'lia_duvida', titulo: 'Tenho uma dúvida' },
+  { id: 'lia_visita', titulo: 'Prefiro visita' },
+];
+
+function botoesDaEtapa(c: ConversaVendas): BotaoResposta[] | undefined {
+  switch (c.etapaQualificacao) {
+    case 'segmento':
+    case 'agenda_hoje':
+      return BOTOES_AGENDA;
+    case 'profissionais':
+      return BOTOES_PROFISSIONAIS;
+    case 'dor':
+      return BOTOES_DOR;
+    default:
+      return undefined;
+  }
 }
 
 export function criarConversa(lead?: { empresa: string; segmento: string } | null): ConversaVendas {
@@ -479,6 +521,7 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
           respostas: ['Entendi! Tu atendes sozinha ou tem mais gente contigo? Quantos profissionais, mais ou menos?'],
           acoes: [],
           conversa: c,
+          botoes: BOTOES_PROFISSIONAIS,
         };
       }
       c.segmento = c.segmento ?? textoBruto.trim();
@@ -487,6 +530,7 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
         respostas: ['Legal! E hoje, como tu marcas os horários? Caderno, WhatsApp na mão, ou já usas algum sistema?'],
         acoes: [],
         conversa: c,
+        botoes: BOTOES_AGENDA,
       };
     }
     case 'agenda_hoje': {
@@ -504,6 +548,7 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
         respostas: [`${extra}Tu atendes sozinha ou tem mais gente contigo? Quantos profissionais, mais ou menos?`],
         acoes: [],
         conversa: c,
+        botoes: BOTOES_PROFISSIONAIS,
       };
     }
     case 'profissionais': {
@@ -516,6 +561,7 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
         ],
         acoes: [],
         conversa: c,
+        botoes: BOTOES_DOR,
       };
     }
     case 'dor': {
@@ -527,6 +573,7 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
         respostas: textoApresentacao(c),
         acoes: ['enviar_video', 'enviar_demo'],
         conversa: c,
+        botoes: BOTOES_FECHO,
       };
     }
     default:
@@ -569,7 +616,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   if (c.estado === 'inicio') {
     if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
       c.estado = 'qualificacao';
-      return { respostas: textoAbertura(c), acoes: [], conversa: c };
+      return { respostas: textoAbertura(c), acoes: [], conversa: c, botoes: BOTOES_AGENDA };
     }
     // Sem SIM claro, o bot não insiste: encerra com educação.
     c.estado = 'encerrado';
@@ -614,7 +661,12 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
       c.estado = 'duvidas';
       respostas.push('Quer que eu te mande o link pra testar grátis, ou tens mais alguma dúvida?');
     }
-    return { respostas, acoes: [], conversa: c };
+    return {
+      respostas,
+      acoes: [],
+      conversa: c,
+      botoes: c.estado === 'qualificacao' ? botoesDaEtapa(c) : BOTOES_FECHO,
+    };
   }
 
   // 7) Na qualificação, a resposta da etapa vem primeiro; se ela também
@@ -643,10 +695,14 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   }
 
   // 9) Fluxo por estado.
+  if ((c.estado === 'apresentacao' || c.estado === 'duvidas' || c.estado === 'fechamento') && contemAlguma(texto, ['duvida', 'pergunta'])) {
+    c.estado = 'duvidas';
+    return { respostas: ['Pode perguntar! 😊 O que tu queres saber?'], acoes: [], conversa: c };
+  }
   if (c.estado === 'apresentacao' || c.estado === 'duvidas') {
     if (contemAlguma(texto, ['sim', 'quero', 'pode', 'manda', 'ok', 'beleza', 'fechado'])) {
       c.estado = 'fechamento';
-      return { respostas: textoFechamento(), acoes: ['enviar_cadastro'], conversa: c };
+      return { respostas: textoFechamento(), acoes: ['enviar_cadastro'], conversa: c, botoes: BOTOES_FECHO };
     }
   }
 

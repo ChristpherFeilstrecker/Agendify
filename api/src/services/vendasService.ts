@@ -1,6 +1,6 @@
 import { db } from './empresaService';
 import { telefoneCanonicoMeta } from '../utils/phoneDates';
-import { enviarTextoServicoMetaCloud, enviarVideoMetaCloud, type ConexaoWhatsapp } from './whatsappService';
+import { enviarTextoServicoMetaCloud, enviarInterativoMetaCloud, enviarVideoMetaCloud, type ConexaoWhatsapp } from './whatsappService';
 import {
   criarConversa,
   gerarFollowUp,
@@ -100,12 +100,19 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
-  const { respostas, acoes, conversa: atualizada } = resultado;
+  const { respostas, acoes, conversa: atualizada, botoes } = resultado;
   let followupEm: string | null | undefined;
-  for (const resposta of respostas) {
-    await enviarTextoServicoMetaCloud(conexao, telefone, resposta).catch((err) =>
-      console.error('[vendas] falha ao enviar resposta', err),
-    );
+  for (let i = 0; i < respostas.length; i++) {
+    const ultima = i === respostas.length - 1;
+    if (ultima && botoes?.length) {
+      await enviarInterativoMetaCloud(conexao, telefone, respostas[i], botoes).catch((err) =>
+        console.error('[vendas] falha ao enviar resposta com botões', err),
+      );
+    } else {
+      await enviarTextoServicoMetaCloud(conexao, telefone, respostas[i]).catch((err) =>
+        console.error('[vendas] falha ao enviar resposta', err),
+      );
+    }
   }
   for (const acao of acoes) {
     if (acao === 'enviar_video') {

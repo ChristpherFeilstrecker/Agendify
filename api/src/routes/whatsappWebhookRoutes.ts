@@ -96,7 +96,15 @@ router.post('/webhook', async (req, res) => {
             const from = String(message.from ?? '').replace(/\D/g, '');
             if (!from) continue;
             const textoMsg = (message.text ?? {}) as Record<string, unknown>;
-            const texto = message.type === 'text' ? String(textoMsg.body ?? '') : '';
+            // Clique em botão da Lia: o título do botão vira a "resposta".
+            const interativo = (message.interactive ?? {}) as Record<string, unknown>;
+            const botaoReply = (interativo.button_reply ?? {}) as Record<string, unknown>;
+            const texto =
+              message.type === 'text'
+                ? String(textoMsg.body ?? '')
+                : message.type === 'interactive'
+                  ? String(botaoReply.title ?? '')
+                  : '';
             await processarMensagemDeVendas(from, texto).catch((err) =>
               console.error('[vendas] erro ao processar mensagem', err),
             );
