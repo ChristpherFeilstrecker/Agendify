@@ -100,7 +100,7 @@ export default function Admin() {
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
-  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null }>({});
+  const [perfil, setPerfil] = useState<Partial<Empresa> & { pix_qr_code_url?: string | null; pix_copia_cola?: string | null; pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; sinal_ativo?: boolean; sinal_tipo?: string; sinal_valor?: number; sinal_prazo_min?: number; sinal_devolucao_horas?: number; aniversario_ativo?: boolean; retorno_ativo?: boolean; retorno_dias?: number; avaliacao_ativo?: boolean; avaliacao_horas_apos?: number; google_avaliacao_url?: string | null; aniversario_frase?: string | null; retorno_frase?: string | null }>({});
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
@@ -1361,6 +1361,14 @@ export default function Admin() {
                 onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ aniversario_ativo: e.target.checked }) }, token); setPerfil({ ...perfil, aniversario_ativo: e.target.checked }); }, e.target.checked ? 'Mensagem de aniversário ativada. Cadastre o aniversário das clientes no Novo agendamento.' : 'Mensagem de aniversário desativada.')} /> Ativado
             </label>
           </div>
+          {perfil.aniversario_ativo && (
+            <div className="linha">
+              <span>Sua frase de aniversário (brinde, desconto…)</span>
+              <input style={{ width: 320 }} maxLength={300} placeholder="Ex.: No seu mês, você ganha 20% off em qualquer serviço 🎁" value={perfil.aniversario_frase ?? ''}
+                onChange={(e) => setPerfil({ ...perfil, aniversario_frase: e.target.value })}
+                onBlur={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ aniversario_frase: e.target.value || null }) }, token); }, 'Frase de aniversário salva.')} />
+            </div>
+          )}
           <div className="linha">
             <span>Cliente que sumiu (sem atender há {perfil.retorno_dias ?? 45} dias)</span>
             <label>
@@ -1374,6 +1382,14 @@ export default function Admin() {
               <input type="number" min={7} max={365} style={{ width: 90 }} value={perfil.retorno_dias ?? 45}
                 onChange={(e) => setPerfil({ ...perfil, retorno_dias: Number(e.target.value) })}
                 onBlur={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ retorno_dias: Number(e.target.value) }) }, token); }, 'Prazo de retorno salvo.')} />
+            </div>
+          )}
+          {perfil.retorno_ativo && (
+            <div className="linha">
+              <span>Sua frase de retorno (oferta, brinde…)</span>
+              <input style={{ width: 320 }} maxLength={300} placeholder="Ex.: Voltando essa semana, a escova é por nossa conta 💜" value={perfil.retorno_frase ?? ''}
+                onChange={(e) => setPerfil({ ...perfil, retorno_frase: e.target.value })}
+                onBlur={(e) => acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ retorno_frase: e.target.value || null }) }, token); }, 'Frase de retorno salva.')} />
             </div>
           )}
           <div className="linha">

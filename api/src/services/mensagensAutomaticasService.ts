@@ -21,7 +21,12 @@ interface EmpresaAuto extends Empresa {
   avaliacao_ativo?: boolean;
   avaliacao_horas_apos?: number;
   google_avaliacao_url?: string | null;
+  aniversario_frase?: string | null;
+  retorno_frase?: string | null;
 }
+
+const FRASE_ANIVERSARIO_PADRAO = 'Que tal se presentear com um horário essa semana?';
+const FRASE_RETORNO_PADRAO = 'Que tal agendar de novo?';
 
 function horaLocalSP(): number {
   return Number(
@@ -96,6 +101,7 @@ async function processarAniversarios(empresa: EmpresaAuto): Promise<void> {
     await enfileirar(empresa, c, 'aniversario', 'aniversario_cliente', {
       cliente: c.nome.split(' ')[0],
       empresa: empresa.nome_exibicao,
+      frase: empresa.aniversario_frase?.trim() || FRASE_ANIVERSARIO_PADRAO,
     });
   }
 }
@@ -138,6 +144,7 @@ async function processarRetornos(empresa: EmpresaAuto): Promise<void> {
       cliente: info.cliente.nome.split(' ')[0],
       servico: info.servico,
       empresa: empresa.nome_exibicao,
+      frase: empresa.retorno_frase?.trim() || FRASE_RETORNO_PADRAO,
     });
   }
 }

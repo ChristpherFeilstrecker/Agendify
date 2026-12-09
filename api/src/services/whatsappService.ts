@@ -426,7 +426,7 @@ export async function enviarTemplateMetaCloud(
   if (!conexao.meta_phone_number_id) {
     throw unavailable('Empresa sem número conectado na API oficial (meta_phone_number_id)');
   }
-  const valores = [parametros.cliente, parametros.servico, parametros.profissional, parametros.data_hora, parametros.empresa]
+  const valores = [parametros.cliente, parametros.servico, parametros.profissional, parametros.data_hora, parametros.empresa, parametros.frase]
     .filter((v): v is string => Boolean(v))
     .map((text) => ({ type: 'text', text }));
   const resp = await fetch(

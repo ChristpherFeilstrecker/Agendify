@@ -1247,6 +1247,8 @@ router.put(
         avaliacao_ativo: z.boolean().optional(),
         avaliacao_horas_apos: z.number().int().min(1).max(72).optional(),
         google_avaliacao_url: z.string().trim().max(500).nullable().optional(),
+        aniversario_frase: z.string().trim().max(300).nullable().optional(),
+        retorno_frase: z.string().trim().max(300).nullable().optional(),
       })
       .parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
