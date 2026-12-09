@@ -221,12 +221,12 @@ function textoApresentacao(c: ConversaVendas): string[] {
 function textoFechamento(): string[] {
   return [
     `Quer testar? O cadastro leva 2 minutos e já libera os 2 meses grátis: ${LINKS.cadastro}. Tu mesma crias teu acesso e já sais agendando.`,
-    'Se preferires, eu passo teu contato pro Christopher — nosso técnico — e ele entra em contato contigo pra combinar contigo o melhor jeito de te mostrar pessoalmente, sem compromisso. O que tu preferes?',
+    'Se preferires, eu passo teu contato pro Christopher — nosso técnico — e ele te chama do número pessoal dele pra combinar contigo o melhor jeito de te mostrar pessoalmente, sem compromisso. O que tu preferes?',
   ];
 }
 
 function textoHandoff(motivo: string): string {
-  return `Essa parte quem resolve melhor é o Christopher, nosso técnico. Já passei nossa conversa pra ele (${motivo}) e ele te chama por aqui ainda hoje. Obrigada pela paciência 😊`;
+  return `Essa parte quem resolve melhor é o Christopher, nosso técnico. Já passei teu contato pra ele (${motivo}) e ele vai te chamar do número pessoal dele ainda hoje. Obrigada pela paciência 😊`;
 }
 
 const TEXTO_OPTOUT =
@@ -364,7 +364,7 @@ const OBJECOES: EntradaObjecao[] = [
     id: 'tempo-aprender',
     termos: ['sem tempo', 'nao tenho tempo', 'aprender', 'complicado', 'dificil de usar', 'nao sei mexer'],
     resposta:
-      'O cadastro leva uns 2 minutos e os tutoriais mostram cada tela em vídeo curto. E se travares em algo, o Christopher passa aí e deixa tudo montado contigo. A parte difícil é só o primeiro dia.',
+      'O cadastro leva uns 2 minutos e os tutoriais mostram cada tela em vídeo curto. E se travares em algo, o Christopher te ajuda a deixar tudo montado. A parte difícil é só o primeiro dia.',
   },
   {
     id: 'clientes-velhas',
@@ -594,7 +594,7 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
   }
   if (c.estado === 'handoff') {
     return {
-      respostas: ['Já passei pra ele — o Christopher te responde por aqui mesmo, tá? 😊'],
+      respostas: ['Já passei teu contato pro Christopher — ele vai te chamar do número pessoal dele, tá? 😊'],
       acoes: [],
       conversa: c,
     };

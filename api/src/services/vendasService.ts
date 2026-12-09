@@ -75,7 +75,7 @@ async function alertarChristopher(telefone: string, conversa: ConversaVendas): P
     `Segmento: ${conversa.segmento ?? 'não informado'}`,
     `Profissionais: ${conversa.profissionais ?? 'não informado'}`,
     `Motivo: ${conversa.motivoHandoff ?? 'pediu atendimento humano'}`,
-    'Chama ele pelo número da Lia (WhatsApp Business no teu celular) pra conversa continuar no mesmo fio.',
+    'Chama ele do teu número pessoal — o número da Lia é só pra vender.',
   ].join('\n');
   const destino = process.env.CHRISTOPHER_WHATSAPP ?? '5551989477910';
   const conexao = conexaoVendas();
