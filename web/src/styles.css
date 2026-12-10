@@ -585,3 +585,13 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .preview-escala .site-capa { height: calc(100% - 44px); box-sizing: border-box; }
 .preview-escala .site-topo { position: static; height: 44px; box-sizing: border-box; }
 .modal-preview-capa { max-width: min(920px, 94vw); width: min(920px, 94vw); }
+
+/* Bloco de preview no fim da coluna direita das secoes do Site */
+.preview-bloco { margin-top: auto; padding-top: 16px; text-align: center; align-self: center; }
+.preview-legenda { margin: 6px 0 0; font-size: 12px; color: var(--muted, #6b7280); }
+.preview-sobre { aspect-ratio: 1920 / 540; background: #fff; }
+.preview-sobre .preview-escala { height: 540px; }
+.preview-sobre-cel { aspect-ratio: 390 / 640; background: #fff; }
+.preview-sobre-cel .preview-escala { height: 640px; }
+.preview-sobre-cel .site-sobre-nos { grid-template-columns: 1fr; }
+.preview-sobre .site-corpo, .preview-sobre-cel .site-corpo { padding-top: 20px; }

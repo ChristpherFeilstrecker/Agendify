@@ -227,6 +227,7 @@ export default function Admin() {
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [secaoSiteAberta, setSecaoSiteAberta] = useState<string | null>(null);
   const [previewCapa, setPreviewCapa] = useState(false);
+  const [previewSobre, setPreviewSobre] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
@@ -2521,10 +2522,10 @@ export default function Admin() {
                   <div className="capa-coluna capa-coluna-direita">
                     <label>Frase da capa (abaixo do nome do salão)</label>
                     <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
-                    <div className="acoes" style={{ marginTop: 10 }}>
+                    <div className="preview-bloco">
                       <button type="button" className="btn btn-secundario" onClick={() => setPreviewCapa(true)}>Ver preview</button>
+                      <p className="preview-legenda">Preview: veja como fica no site.</p>
                     </div>
-                    <p className="muted">Veja como a foto fica no computador e no celular. Se não ficar boa, troque a imagem.</p>
                   </div>
                 </div>
                 {previewCapa && (() => {
@@ -2575,8 +2576,48 @@ export default function Admin() {
                     <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
                     <label>Sobre nós: texto</label>
                     <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={5} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
+                    <div className="preview-bloco">
+                      <button type="button" className="btn btn-secundario" onClick={() => setPreviewSobre(true)}>Ver preview</button>
+                      <p className="preview-legenda">Preview: veja como fica no site.</p>
+                    </div>
                   </div>
                 </div>
+                {previewSobre && (() => {
+                  const padrao: Record<string, { titulo: string; texto: string }> = {
+                    a: { titulo: 'Nossa história', texto: 'Nascemos do desejo de cuidar da beleza de cada cliente com carinho, técnica e atenção aos detalhes. Aqui, cada atendimento é pensado para você se sentir bem, confiante e renovada. Venha nos conhecer: será um prazer receber você.' },
+                    c: { titulo: 'Sobre nós', texto: 'Um espaço feito para você relaxar e se cuidar. Trabalhamos com produtos de qualidade e um atendimento próximo, do jeitinho que você merece. Agende seu horário e venha nos visitar.' },
+                    d: { titulo: 'Quem somos', texto: 'Estilo, atitude e técnica. Somos apaixonadas pelo que fazemos e levamos cada detalhe a sério para entregar o resultado que você procura. Chega mais: seu próximo visual começa aqui.' },
+                    e: { titulo: 'A academia', texto: 'Aqui o treino é sério e o ambiente é de família. Turmas para iniciantes e avançados, professores que acompanham sua evolução de perto e um tatame onde respeito vem antes de tudo. Agende sua aula experimental e venha sentir o clima.' },
+                  };
+                  const foto = formSite.foto_fachada_url || (formSite.tema === 'e' ? formSite.foto_capa_url : '');
+                  const conteudo = (
+                    <div className={`preview-escala site-tema-${formSite.tema}`} style={{ '--cor-primaria': empresaPublica?.cor_primaria ?? perfil.cor_primaria ?? '#7C3AED', '--cor-secundaria': empresaPublica?.cor_secundaria ?? perfil.cor_secundaria ?? '#7C3AED' } as React.CSSProperties}>
+                      <main className="site-corpo">
+                        <section>
+                          <h2>{formSite.sobre_titulo || padrao[formSite.tema].titulo}</h2>
+                          <div className="site-sobre-nos">
+                            {foto && <img src={foto} alt="" />}
+                            <p style={{ whiteSpace: 'pre-line' }}>{formSite.sobre || padrao[formSite.tema].texto}</p>
+                          </div>
+                        </section>
+                      </main>
+                    </div>
+                  );
+                  return (
+                    <div className="modal-fundo" onClick={() => setPreviewSobre(false)}>
+                      <div className="modal modal-preview-capa" onClick={(e) => e.stopPropagation()}>
+                        <h2>Preview do Sobre nós</h2>
+                        <h3>No computador</h3>
+                        <div className="preview-desktop preview-sobre">{conteudo}</div>
+                        <h3 style={{ marginTop: 16 }}>No celular</h3>
+                        <div className="preview-celular preview-sobre-cel">{conteudo}</div>
+                        <div className="acoes" style={{ marginTop: 16 }}>
+                          <button type="button" className="btn btn-secundario" onClick={() => setPreviewSobre(false)}>Fechar</button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
                             </SecaoSite>
               <SecaoSite titulo="Promoções" opcional aberta={secaoSiteAberta === 'promocoes'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'promocoes' ? null : 'promocoes')}>
               <label className="check-linha">
