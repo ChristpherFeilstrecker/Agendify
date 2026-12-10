@@ -182,6 +182,7 @@ export default function Admin() {
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
+  const [conversasIa, setConversasIa] = useState<Array<{ telefone: string; ultima_mensagem: string; atualizado_em: string; humano: boolean; pausado_ate: string | null }>>([]);
   const [usoIa, setUsoIa] = useState<{ mensagens: number; custo: number; incluso: number; excedente: number; excedente_mes_anterior: number } | null>(null);
   const [uso, setUso] = useState<UsoWhatsapp | null>(null);
   const [pagamento, setPagamento] = useState<PagamentoInfo | null>(null);
@@ -336,6 +337,7 @@ export default function Admin() {
       setWhatsappInfo(info);
       setUso(usoMes);
       setUsoIa(iaMes);
+      setConversasIa(await api<Array<{ telefone: string; ultima_mensagem: string; atualizado_em: string; humano: boolean; pausado_ate: string | null }>>(`/api/admin/${slug}/ia-conversas`, {}, token).catch(() => []));
     }
     if (sessao?.usuario.papel === 'master') {
       setPagamento(await api<PagamentoInfo>(`/api/admin/${slug}/pagamento`, {}, token));
@@ -2398,6 +2400,24 @@ export default function Admin() {
                       : <> Dentro do incluso — sem custo extra.</>}
                     {usoIa.excedente_mes_anterior > 0 && <> Na fatura deste mês entrou o excedente do mês passado: {formatarPreco(usoIa.excedente_mes_anterior)}.</>}
                   </p>
+                )}
+                {conversasIa.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <p className="muted">Conversas recentes da IA. Quando você responde uma cliente pelo WhatsApp, a IA para sozinha naquela conversa. Se preferir, assuma ou devolva aqui:</p>
+                    {conversasIa.map((c) => (
+                      <div key={c.telefone} className="linha">
+                        <span>
+                          <strong>{c.telefone}</strong> · {c.humano ? `você está atendendo (IA pausada até ${c.pausado_ate ? new Date(c.pausado_ate).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''})` : 'IA atendendo'}
+                          {c.ultima_mensagem && <span className="muted"> · "{c.ultima_mensagem}"</span>}
+                        </span>
+                        {c.humano ? (
+                          <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/ia-conversas/${c.telefone}/retomar`, { method: 'POST' }, token); setConversasIa(await api(`/api/admin/${slug}/ia-conversas`, {}, token)); }, 'Conversa devolvida para a IA.')}>Devolver para a IA</button>
+                        ) : (
+                          <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/ia-conversas/${c.telefone}/pausar`, { method: 'POST' }, token); setConversasIa(await api(`/api/admin/${slug}/ia-conversas`, {}, token)); }, 'Você assumiu a conversa. A IA parou de responder esta cliente.')}>Assumir conversa</button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </>
             ) : (

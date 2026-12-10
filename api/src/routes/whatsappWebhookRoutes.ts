@@ -87,6 +87,27 @@ router.post('/webhook', async (req, res) => {
         for (const status of statuses) {
           await processarStatus(status);
         }
+        // Coexistência: mensagem que a equipe mandou pelo app do
+        // WhatsApp Business chega como "echo" — a IA pausa na hora
+        // para a pessoa atender direto, sem atropelo.
+        if (change.field === 'smb_message_echoes') {
+          const echoes = (value.message_echoes ?? []) as Array<Record<string, unknown>>;
+          if (phoneNumberId && echoes.length > 0) {
+            const { buscarEmpresasDoNumero } = await import('../services/whatsappService');
+            const empresas = await buscarEmpresasDoNumero(phoneNumberId).catch(() => []);
+            const { pausarIaHumano } = await import('../services/atendenteIaService');
+            const { telefoneCanonicoMeta } = await import('../utils/phoneDates');
+            for (const echo of echoes) {
+              const destinoBruto = String(echo.to ?? '').replace(/\D/g, '');
+              if (!destinoBruto) continue;
+              const destino = telefoneCanonicoMeta(destinoBruto) ?? destinoBruto;
+              for (const emp of empresas) {
+                if (emp.atendente_ia_ativo) await pausarIaHumano(emp.id, destino).catch((err) => console.error('[atendente-ia] falha ao pausar por echo', err));
+              }
+            }
+          }
+          continue;
+        }
         const messages = (value.messages ?? []) as Array<Record<string, unknown>>;
         if (!phoneNumberId || messages.length === 0) continue;
         // Número comercial de vendas (Lia): fluxo próprio, sem empresa.

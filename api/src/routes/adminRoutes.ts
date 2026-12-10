@@ -2944,6 +2944,62 @@ router.get(
   }),
 );
 
+/* Conversas do Atendente IA: quem está com a IA e quem a equipe assumiu. */
+router.get(
+  '/:slug/ia-conversas',
+  requireAba('whatsapp'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db()
+      .from('ia_conversas')
+      .select('telefone_cliente, historico, atualizado_em')
+      .eq('empresa_id', empresa.id)
+      .order('atualizado_em', { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    let fluxos = new Map<string, { etapa?: string; pausado_ate?: string }>();
+    try {
+      const { data: comFluxo } = await db().from('ia_conversas').select('telefone_cliente, fluxo').eq('empresa_id', empresa.id);
+      fluxos = new Map(((comFluxo ?? []) as Array<{ telefone_cliente: string; fluxo?: { etapa?: string; pausado_ate?: string } | null }>).map((c) => [c.telefone_cliente, c.fluxo ?? {}]));
+    } catch { /* script 62 pendente */ }
+    const agora = Date.now();
+    res.json(((data ?? []) as Array<{ telefone_cliente: string; historico: Array<{ papel: string; texto: string }>; atualizado_em: string }>).map((c) => {
+      const fluxo = fluxos.get(c.telefone_cliente);
+      const humano = fluxo?.etapa === 'humano' && fluxo?.pausado_ate ? new Date(fluxo.pausado_ate).getTime() > agora : false;
+      const ultima = [...(c.historico ?? [])].reverse().find((h) => h.papel === 'cliente');
+      return {
+        telefone: c.telefone_cliente,
+        ultima_mensagem: ultima?.texto?.slice(0, 120) ?? '',
+        atualizado_em: c.atualizado_em,
+        humano,
+        pausado_ate: humano ? fluxo?.pausado_ate : null,
+      };
+    }));
+  }),
+);
+
+router.post(
+  '/:slug/ia-conversas/:telefone/pausar',
+  requireAba('whatsapp'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { pausarIaHumano } = await import('../services/atendenteIaService');
+    await pausarIaHumano(empresa.id, String(req.params.telefone));
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/ia-conversas/:telefone/retomar',
+  requireAba('whatsapp'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { retomarIaHumano } = await import('../services/atendenteIaService');
+    await retomarIaHumano(empresa.id, String(req.params.telefone));
+    res.json({ ok: true });
+  }),
+);
+
 router.put(
   '/:slug/whatsapp',
   requireMaster,

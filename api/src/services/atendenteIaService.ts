@@ -251,7 +251,8 @@ async function tentarAgendar(empresa: Empresa, telefone: string, dados: Resposta
 /* ------------------------------------------------------------------ */
 
 interface FluxoIa {
-  etapa: 'menu' | 'profissional' | 'servico' | 'ia';
+  etapa: 'menu' | 'profissional' | 'servico' | 'ia' | 'humano';
+  pausado_ate?: string;
   profissional_id?: string;
   servico_id?: string;
   atualizado_em: string;
@@ -362,6 +363,32 @@ function escolherDaLista<T extends { id: string; nome: string }>(lista: T[], tex
   return lista.find((item) => item.nome.toLowerCase() === limpo) ?? lista.find((item) => item.nome.toLowerCase().includes(limpo) && limpo.length >= 3) ?? null;
 }
 
+const PAUSA_HUMANO_HORAS = 12;
+
+/**
+ * A pessoa da equipe assumiu a conversa (respondeu pelo WhatsApp
+ * Business ou tocou em "Assumir conversa" no painel): a IA e a
+ * resposta automática param por 12h para aquela cliente. Cada nova
+ * mensagem da equipe renova a pausa.
+ */
+export async function pausarIaHumano(empresaId: string, telefone: string): Promise<void> {
+  const supabase = db();
+  const { data: conversa } = await supabase.from('ia_conversas').select('historico').eq('empresa_id', empresaId).eq('telefone_cliente', telefone).maybeSingle();
+  const historico = ((conversa?.historico as HistoricoIa | null) ?? []).slice(-12);
+  await salvarConversaIa(empresaId, telefone, historico, {
+    etapa: 'humano',
+    pausado_ate: new Date(Date.now() + PAUSA_HUMANO_HORAS * 60 * 60_000).toISOString(),
+    atualizado_em: new Date().toISOString(),
+  });
+}
+
+export async function retomarIaHumano(empresaId: string, telefone: string): Promise<void> {
+  const supabase = db();
+  const { data: conversa } = await supabase.from('ia_conversas').select('historico').eq('empresa_id', empresaId).eq('telefone_cliente', telefone).maybeSingle();
+  const historico = ((conversa?.historico as HistoricoIa | null) ?? []).slice(-12);
+  await salvarConversaIa(empresaId, telefone, historico, null);
+}
+
 async function avisarEquipeIa(empresa: Empresa, telefone: string, texto: string): Promise<void> {
   await db().from('notificacoes').insert({
     empresa_id: empresa.id,
@@ -405,6 +432,17 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
     }
     const textoCliente = payloadBotao ? '' : texto;
     if (textoCliente) historico = [...historico, { papel: 'cliente', texto: textoCliente }].slice(-12);
+
+    // Equipe assumiu: IA e resposta automática ficam em silêncio
+    // até a pausa vencer (ou o painel devolver para a IA).
+    if (fluxo?.etapa === 'humano') {
+      if (fluxo.pausado_ate && new Date(fluxo.pausado_ate).getTime() > agora) {
+        await salvarConversaIa(empresa.id, telefone, historico, fluxo);
+        return true;
+      }
+      fluxo = null;
+      historico = [];
+    }
 
     const irParaIa = async (mensagemIa: string, fluxoAtual: FluxoIa | null): Promise<boolean> => {
       const contexto = await contextoSalao(empresa);
