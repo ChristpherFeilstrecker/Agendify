@@ -1059,6 +1059,12 @@ export default function Admin() {
                 {a.status === 'agendado' && (a.whatsapp_confirmacao === 'falhou' || a.whatsapp_confirmacao === 'aguardando_janela') && (
                   <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/reenviar-confirmacao`, { method: 'POST' }, token); await carregarAgenda(); }, 'Confirmação reenviada.')}>Reenviar confirmação</button>
                 )}
+                {a.status === 'agendado' && !a.presenca_confirmada && (
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/presenca`, { method: 'PUT', body: JSON.stringify({ confirmada: true }) }, token); await carregarAgenda(); }, 'Presença confirmada.')}>Confirmar presença</button>
+                )}
+                {a.status === 'agendado' && a.presenca_confirmada && (
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/presenca`, { method: 'PUT', body: JSON.stringify({ confirmada: false }) }, token); await carregarAgenda(); }, 'Confirmação desfeita.')}>Desfazer confirmação</button>
+                )}
                 {perfil?.plano !== 'basico' && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({ agendamento_id: a.id }) }, token)); }, 'Comanda aberta.')}>Comanda</button>
                 )}

@@ -1154,6 +1154,27 @@ router.get(
   }),
 );
 
+router.put(
+  '/:slug/agenda/:id/presenca',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const agendamentoId = String(req.params.id);
+    await exigirAgendamentoProprio(req as never, empresa.id, agendamentoId);
+    const confirmada = Boolean((req.body as { confirmada?: boolean })?.confirmada);
+    const { data, error } = await db()
+      .from('agendamentos')
+      .update({ presenca_confirmada: confirmada, confirmado_em: confirmada ? new Date().toISOString() : null })
+      .eq('id', agendamentoId)
+      .eq('empresa_id', empresa.id)
+      .select('id, presenca_confirmada')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw notFound('Agendamento não encontrado');
+    res.json({ ok: true, presenca_confirmada: confirmada });
+  }),
+);
+
 router.post(
   '/:slug/agenda/:id/reenviar-confirmacao',
   requireAba('agenda'),
