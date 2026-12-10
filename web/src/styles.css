@@ -560,7 +560,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .secao-site-corpo { padding: 6px 16px 16px; border-top: 1px solid var(--borda); }
 
 /* Capa do site: duas colunas + preview */
-.capa-colunas { display: flex; gap: 18px; flex-wrap: wrap; align-items: stretch; }
+.capa-colunas { display: flex; gap: 28px; flex-wrap: wrap; align-items: stretch; justify-content: center; }
+.capa-colunas .capa-coluna:first-child { flex: 0 1 auto; }
+.capa-coluna-direita { flex: 1 1 300px; max-width: 440px; }
 .capa-coluna-direita { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
 .capa-coluna-direita label { align-self: flex-start; }
 .capa-coluna-direita input { width: 100%; }
