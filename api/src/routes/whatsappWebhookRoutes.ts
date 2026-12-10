@@ -200,6 +200,14 @@ router.post('/webhook', async (req, res) => {
                 ? String(button.payload ?? '')
                 : '';
           if (payloadBotao) {
+            // Botões do fluxo guiado do Atendente IA (menu/profissional/serviço).
+            if (payloadBotao.startsWith('ia_')) {
+              const { processarMensagemAtendenteIa } = await import('../services/atendenteIaService');
+              await processarMensagemAtendenteIa(empresa as Empresa, telefone, '', payloadBotao).catch((err) =>
+                console.error('[atendente-ia] erro no botão do fluxo', err),
+              );
+              continue;
+            }
             const resultado = await processarCliqueBotao(
               { id: empresa.id, nome_exibicao: empresa.nome_exibicao },
               telefone,

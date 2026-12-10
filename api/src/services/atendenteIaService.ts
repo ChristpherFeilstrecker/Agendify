@@ -123,7 +123,7 @@ async function contextoSalao(empresa: Empresa): Promise<string> {
     .join('\n');
 }
 
-async function chamarIa(contexto: string, historico: Array<{ papel: string; texto: string }>, mensagem: string): Promise<{ resposta: RespostaIa; tokensEntrada: number; tokensSaida: number } | null> {
+async function chamarIa(contexto: string, historico: Array<{ papel: string; texto: string }>, mensagem: string, escolhas?: { profissionalNome?: string; servicoNome?: string }): Promise<{ resposta: RespostaIa; tokensEntrada: number; tokensSaida: number } | null> {
   const chave = process.env.IA_API_KEY;
   if (!chave) return null;
   const url = process.env.IA_API_URL ?? 'https://api.openai.com/v1/chat/completions';
@@ -134,6 +134,7 @@ ${contexto}
 
 Você pode: responder dúvidas (preços, horários, endereço, serviços), ajudar a agendar e escalar para a equipe quando não souber ou quando a cliente pedir para falar com uma pessoa.
 
+${escolhas?.servicoNome ? `A cliente já escolheu pelo menu: serviço "${escolhas.servicoNome}"${escolhas.profissionalNome ? ` com "${escolhas.profissionalNome}"` : ''}. Não pergunte de novo serviço/profissional — peça só o nome dela e o dia/horário desejado, e use esses nomes nos campos servico/profissional.` : ''}
 Para agendar, você precisa de: nome da cliente, serviço, profissional (se a cliente não escolher, pergunte a preferência ou sugira), data e hora. Peça o que faltar, uma coisa de cada vez. Quando tiver tudo, use acao "agendar" com os campos preenchidos (data no formato AAAA-MM-DD, hora HH:MM). O sistema confirma se o horário está livre; não prometa o horário antes da confirmação — diga que vai verificar.
 
 Responda SEMPRE em JSON válido, sem markdown:
@@ -244,16 +245,144 @@ async function tentarAgendar(empresa: Empresa, telefone: string, dados: Resposta
   return `Prontinho! Agendei ${servico.nome} com ${profissional.nome} para ${local.data.split('-').reverse().join('/')} às ${local.hora}. Você vai receber a confirmação aqui no WhatsApp. 💜`;
 }
 
+/* ------------------------------------------------------------------ */
+/* Fluxo guiado (Christopher, 2026-12-10): menu com botões →           */
+/* profissional → serviço → IA assume (nome, dia e hora).              */
+/* ------------------------------------------------------------------ */
+
+interface FluxoIa {
+  etapa: 'menu' | 'profissional' | 'servico' | 'ia';
+  profissional_id?: string;
+  servico_id?: string;
+  atualizado_em: string;
+}
+
+type HistoricoIa = Array<{ papel: string; texto: string }>;
+
+async function salvarConversaIa(empresaId: string, telefone: string, historico: HistoricoIa, fluxo: FluxoIa | null): Promise<void> {
+  const supabase = db();
+  const base = { historico, atualizado_em: new Date().toISOString() };
+  const { data: existente } = await supabase.from('ia_conversas').select('id').eq('empresa_id', empresaId).eq('telefone_cliente', telefone).maybeSingle();
+  try {
+    if (existente) await supabase.from('ia_conversas').update({ ...base, fluxo }).eq('id', existente.id);
+    else await supabase.from('ia_conversas').insert({ empresa_id: empresaId, telefone_cliente: telefone, ...base, fluxo });
+  } catch {
+    // Script 62 (coluna fluxo) ainda não rodado: salva sem o fluxo.
+    if (existente) await supabase.from('ia_conversas').update(base).eq('id', existente.id);
+    else await supabase.from('ia_conversas').insert({ empresa_id: empresaId, telefone_cliente: telefone, ...base });
+  }
+}
+
+async function enviarBotoesIa(empresa: Empresa, telefone: string, texto: string, botoes: Array<{ id: string; titulo: string }>): Promise<void> {
+  const { buscarConexao, enviarInterativoMetaCloud } = await import('./whatsappService');
+  const conexao = await buscarConexao(empresa.id).catch(() => null);
+  if (conexao && botoes.length > 0) {
+    await enviarInterativoMetaCloud(conexao, telefone, texto, botoes.slice(0, 3)).catch(async () => {
+      await enviarTexto(empresa, telefone, `${texto}\n${botoes.map((b, i) => `${i + 1}. ${b.titulo}`).join('\n')}`);
+    });
+  } else {
+    await enviarTexto(empresa, telefone, botoes.length > 0 ? `${texto}\n${botoes.map((b, i) => `${i + 1}. ${b.titulo}`).join('\n')}` : texto);
+  }
+}
+
+async function profissionaisAtivos(empresaId: string): Promise<Array<{ id: string; nome: string }>> {
+  const { data } = await db().from('profissionais').select('id, nome').eq('empresa_id', empresaId).eq('ativo', true).order('nome');
+  return (data ?? []) as Array<{ id: string; nome: string }>;
+}
+
+async function servicosDoProfissional(empresaId: string, profissionalId?: string): Promise<Array<{ id: string; nome: string; preco: number }>> {
+  const { data } = await db()
+    .from('servicos')
+    .select('id, nome, preco, profissional_servicos(profissional_id, preco)')
+    .eq('empresa_id', empresaId)
+    .eq('ativo', true)
+    .order('nome');
+  return ((data ?? []) as Array<{ id: string; nome: string; preco: number; profissional_servicos?: Array<{ profissional_id: string; preco: number }> | null }>)
+    .filter((sv) => !profissionalId || (sv.profissional_servicos ?? []).some((v) => v.profissional_id === profissionalId))
+    .map((sv) => ({
+      id: sv.id,
+      nome: sv.nome,
+      preco: Number((sv.profissional_servicos ?? []).find((v) => v.profissional_id === profissionalId)?.preco ?? sv.preco),
+    }));
+}
+
+function tituloBotaoIa(nome: string): string {
+  return nome.length <= 20 ? nome : `${nome.slice(0, 19)}…`;
+}
+
+function precoTxt(valor: number): string {
+  return `R$ ${valor.toFixed(2).replace('.', ',')}`;
+}
+
+async function enviarMenuIa(empresa: Empresa, telefone: string, historico: HistoricoIa): Promise<void> {
+  const texto = `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`;
+  await enviarBotoesIa(empresa, telefone, texto, [
+    { id: 'ia_agendar', titulo: 'Agendar atendimento' },
+    { id: 'ia_duvida', titulo: 'Tirar uma dúvida' },
+    { id: 'ia_equipe', titulo: 'Falar com a equipe' },
+  ]);
+  await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto }].slice(-12), { etapa: 'menu', atualizado_em: new Date().toISOString() });
+}
+
+async function enviarProfissionaisIa(empresa: Empresa, telefone: string, historico: HistoricoIa): Promise<void> {
+  const profissionais = await profissionaisAtivos(empresa.id);
+  if (profissionais.length <= 1) {
+    await enviarServicosIa(empresa, telefone, historico, profissionais[0]?.id);
+    return;
+  }
+  const texto = 'Com quem você quer agendar?';
+  if (profissionais.length <= 3) {
+    await enviarBotoesIa(empresa, telefone, texto, profissionais.map((p) => ({ id: `ia_prof:${p.id}`, titulo: tituloBotaoIa(p.nome) })));
+  } else {
+    await enviarTexto(empresa, telefone, `${texto}\n${profissionais.map((p, i) => `${i + 1}. ${p.nome}`).join('\n')}\nResponda com o número ou o nome.`);
+  }
+  await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto }].slice(-12), { etapa: 'profissional', atualizado_em: new Date().toISOString() });
+}
+
+async function enviarServicosIa(empresa: Empresa, telefone: string, historico: HistoricoIa, profissionalId?: string): Promise<void> {
+  const servicos = await servicosDoProfissional(empresa.id, profissionalId);
+  if (servicos.length === 0) {
+    await enviarTexto(empresa, telefone, 'No momento não há serviços disponíveis para agendar por aqui. Você pode agendar pelo link: ' + `${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`);
+    await salvarConversaIa(empresa.id, telefone, historico, { etapa: 'ia', profissional_id: profissionalId, atualizado_em: new Date().toISOString() });
+    return;
+  }
+  const texto = 'Qual serviço você quer?';
+  if (servicos.length <= 3) {
+    await enviarBotoesIa(empresa, telefone, texto, servicos.map((sv) => ({ id: `ia_serv:${sv.id}`, titulo: tituloBotaoIa(sv.nome) })));
+  } else {
+    await enviarTexto(empresa, telefone, `${texto}\n${servicos.map((sv, i) => `${i + 1}. ${sv.nome} — ${precoTxt(sv.preco)}`).join('\n')}\nResponda com o número ou o nome do serviço.`);
+  }
+  await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto }].slice(-12), { etapa: 'servico', profissional_id: profissionalId, atualizado_em: new Date().toISOString() });
+}
+
+function escolherDaLista<T extends { id: string; nome: string }>(lista: T[], texto: string): T | null {
+  const limpo = texto.trim().toLowerCase();
+  const numero = Number(limpo);
+  if (Number.isInteger(numero) && numero >= 1 && numero <= lista.length) return lista[numero - 1];
+  return lista.find((item) => item.nome.toLowerCase() === limpo) ?? lista.find((item) => item.nome.toLowerCase().includes(limpo) && limpo.length >= 3) ?? null;
+}
+
+async function avisarEquipeIa(empresa: Empresa, telefone: string, texto: string): Promise<void> {
+  await db().from('notificacoes').insert({
+    empresa_id: empresa.id,
+    tipo: 'atendente_ia_escalacao',
+    titulo: 'Cliente quer falar com a equipe',
+    mensagem: `A cliente do número ${telefone} pediu atendimento humano no WhatsApp. Última mensagem: "${texto.slice(0, 200)}"`,
+  });
+}
+
 /**
  * Processa uma mensagem da cliente com o Atendente IA.
- * Retorna true se respondeu (o webhook não manda o link padrão).
+ * Começo padronizado por botões (menu → profissional → serviço);
+ * depois a IA assume a conversa (nome, dia e hora). Dúvidas livres
+ * vão direto para a IA. Retorna true se respondeu.
  */
-export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: string, texto: string): Promise<boolean> {
+export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: string, texto: string, payloadBotao = ''): Promise<boolean> {
   const empresaIa = empresa as Empresa & { atendente_ia_ativo?: boolean };
   if (!empresaIa.atendente_ia_ativo) return false;
   if (!planoDe(empresa.plano).financeiro) return false;
   if (!process.env.IA_API_KEY) return false;
-  if (!texto.trim()) return false;
+  if (!texto.trim() && !payloadBotao) return false;
   const supabase = db();
   try {
     if ((await custoMes(empresa.id)) >= IA_TETO_SEGURANCA_MES) {
@@ -267,32 +396,126 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       return true;
     }
     const { data: conversa } = await supabase.from('ia_conversas').select('*').eq('empresa_id', empresa.id).eq('telefone_cliente', telefone).maybeSingle();
-    const historico = ((conversa?.historico as Array<{ papel: string; texto: string }> | null) ?? []).slice(-10);
-    const contexto = await contextoSalao(empresa);
-    const resultado = await chamarIa(contexto, historico, texto);
-    if (!resultado) return false;
-    await registrarUso(empresa.id, resultado.tokensEntrada, resultado.tokensSaida);
-    const ia = resultado.resposta;
-    let respostaFinal = ia.resposta;
-    if (ia.acao === 'agendar' && ia.servico && ia.data && ia.hora) {
-      respostaFinal = await tentarAgendar(empresa, telefone, ia);
-    } else if (ia.acao === 'escalar') {
-      await supabase.from('notificacoes').insert({
-        empresa_id: empresa.id,
-        tipo: 'atendente_ia_escalacao',
-        titulo: 'Cliente quer falar com a equipe',
-        mensagem: `A cliente do número ${telefone} pediu atendimento humano no WhatsApp. Última mensagem: "${texto.slice(0, 200)}"`,
-      });
-      respostaFinal = `${ia.resposta}\n\nJá avisei a equipe daqui, e eles te respondem neste mesmo número.`;
+    let historico = ((conversa?.historico as HistoricoIa | null) ?? []).slice(-10);
+    let fluxo = ((conversa as { fluxo?: FluxoIa | null } | null)?.fluxo ?? null) as FluxoIa | null;
+    const agora = Date.now();
+    if (fluxo && agora - new Date(fluxo.atualizado_em).getTime() > 6 * 60 * 60_000) {
+      fluxo = null;
+      historico = [];
     }
-    await enviarTexto(empresa, telefone, respostaFinal);
-    const novoHistorico = [...historico, { papel: 'cliente', texto }, { papel: 'atendente', texto: respostaFinal }].slice(-12);
-    if (conversa) {
-      await supabase.from('ia_conversas').update({ historico: novoHistorico, atualizado_em: new Date().toISOString() }).eq('id', conversa.id);
-    } else {
-      await supabase.from('ia_conversas').insert({ empresa_id: empresa.id, telefone_cliente: telefone, historico: novoHistorico });
+    const textoCliente = payloadBotao ? '' : texto;
+    if (textoCliente) historico = [...historico, { papel: 'cliente', texto: textoCliente }].slice(-12);
+
+    const irParaIa = async (mensagemIa: string, fluxoAtual: FluxoIa | null): Promise<boolean> => {
+      const contexto = await contextoSalao(empresa);
+      let escolhas: { profissionalNome?: string; servicoNome?: string } | undefined;
+      if (fluxoAtual?.servico_id || fluxoAtual?.profissional_id) {
+        const [profs, servs] = await Promise.all([profissionaisAtivos(empresa.id), servicosDoProfissional(empresa.id, fluxoAtual.profissional_id)]);
+        escolhas = {
+          profissionalNome: profs.find((p) => p.id === fluxoAtual.profissional_id)?.nome,
+          servicoNome: servs.find((sv) => sv.id === fluxoAtual.servico_id)?.nome,
+        };
+      }
+      const resultado = await chamarIa(contexto, historico, mensagemIa, escolhas);
+      if (!resultado) return false;
+      await registrarUso(empresa.id, resultado.tokensEntrada, resultado.tokensSaida);
+      const ia = resultado.resposta;
+      if (escolhas?.servicoNome) ia.servico = escolhas.servicoNome;
+      if (escolhas?.profissionalNome) ia.profissional = escolhas.profissionalNome;
+      let respostaFinal = ia.resposta;
+      let agendou = false;
+      if (ia.acao === 'agendar' && ia.servico && ia.data && ia.hora) {
+        respostaFinal = await tentarAgendar(empresa, telefone, ia);
+        agendou = respostaFinal.startsWith('Prontinho!');
+      } else if (ia.acao === 'escalar') {
+        await avisarEquipeIa(empresa, telefone, mensagemIa);
+        respostaFinal = `${ia.resposta}\n\nJá avisei a equipe daqui, e eles te respondem neste mesmo número.`;
+      }
+      await enviarTexto(empresa, telefone, respostaFinal);
+      await salvarConversaIa(
+        empresa.id,
+        telefone,
+        [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12),
+        agendou ? null : { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, atualizado_em: new Date().toISOString() },
+      );
+      return true;
+    };
+
+    // Botões do fluxo guiado.
+    if (payloadBotao === 'ia_agendar') {
+      await enviarProfissionaisIa(empresa, telefone, historico);
+      return true;
     }
-    return true;
+    if (payloadBotao === 'ia_duvida') {
+      const resposta = 'Pode perguntar! Preços, horários, endereço, serviços — o que você quer saber?';
+      await enviarTexto(empresa, telefone, resposta);
+      await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'ia', atualizado_em: new Date().toISOString() });
+      return true;
+    }
+    if (payloadBotao === 'ia_equipe') {
+      await avisarEquipeIa(empresa, telefone, 'Pediu para falar com a equipe pelo menu.');
+      const resposta = `Já avisei a equipe do ${empresa.nome_exibicao} — eles te respondem neste mesmo número. Se preferir, você também pode agendar por aqui: ${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`;
+      await enviarTexto(empresa, telefone, resposta);
+      await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'ia', atualizado_em: new Date().toISOString() });
+      return true;
+    }
+    if (payloadBotao.startsWith('ia_prof:')) {
+      await enviarServicosIa(empresa, telefone, historico, payloadBotao.slice('ia_prof:'.length));
+      return true;
+    }
+    if (payloadBotao.startsWith('ia_serv:')) {
+      const servicoId = payloadBotao.slice('ia_serv:'.length);
+      const servicos = await servicosDoProfissional(empresa.id, fluxo?.profissional_id);
+      const servico = servicos.find((sv) => sv.id === servicoId);
+      const novoFluxo: FluxoIa = { etapa: 'ia', profissional_id: fluxo?.profissional_id, servico_id: servicoId, atualizado_em: new Date().toISOString() };
+      return irParaIa(`Quero agendar ${servico?.nome ?? 'um serviço'}`, novoFluxo);
+    }
+
+    const textoNorm = textoCliente.trim().toLowerCase();
+    const parecePergunta = textoCliente.includes('?') || /\b(preço|preco|quanto|horário|horario|endereço|endereco|onde|funciona|atende)\b/.test(textoNorm);
+
+    if (!fluxo) {
+      if (parecePergunta) return irParaIa(textoCliente, null);
+      await enviarMenuIa(empresa, telefone, historico);
+      return true;
+    }
+    if (fluxo.etapa === 'menu') {
+      if (/\b(agendar|marcar|hor[aá]rio|atendimento)\b/.test(textoNorm)) {
+        await enviarProfissionaisIa(empresa, telefone, historico);
+        return true;
+      }
+      if (/\b(equipe|respons[aá]vel|pessoa|humano|dona|dono)\b/.test(textoNorm)) {
+        await avisarEquipeIa(empresa, telefone, textoCliente);
+        const resposta = `Já avisei a equipe do ${empresa.nome_exibicao} — eles te respondem neste mesmo número.`;
+        await enviarTexto(empresa, telefone, resposta);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'ia', atualizado_em: new Date().toISOString() });
+        return true;
+      }
+      return irParaIa(textoCliente, fluxo);
+    }
+    if (fluxo.etapa === 'profissional') {
+      const profissionais = await profissionaisAtivos(empresa.id);
+      const escolhido = escolherDaLista(profissionais, textoCliente);
+      if (escolhido) {
+        await enviarServicosIa(empresa, telefone, historico, escolhido.id);
+        return true;
+      }
+      if (parecePergunta) return irParaIa(textoCliente, fluxo);
+      await enviarProfissionaisIa(empresa, telefone, historico);
+      return true;
+    }
+    if (fluxo.etapa === 'servico') {
+      const servicos = await servicosDoProfissional(empresa.id, fluxo.profissional_id);
+      const escolhido = escolherDaLista(servicos, textoCliente);
+      if (escolhido) {
+        const novoFluxo: FluxoIa = { etapa: 'ia', profissional_id: fluxo.profissional_id, servico_id: escolhido.id, atualizado_em: new Date().toISOString() };
+        return irParaIa(`Quero agendar ${escolhido.nome}`, novoFluxo);
+      }
+      if (parecePergunta) return irParaIa(textoCliente, fluxo);
+      await enviarServicosIa(empresa, telefone, historico, fluxo.profissional_id);
+      return true;
+    }
+    return irParaIa(textoCliente, fluxo);
   } catch (err) {
     console.error('[atendente-ia] erro ao processar', err);
     return false;

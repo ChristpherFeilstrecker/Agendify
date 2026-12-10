@@ -1146,12 +1146,12 @@ export async function processarMensagemPerguntar(
     await enviarInterativoMetaCloud(conexao, telefone, `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`, botoes);
   };
 
-  const responderComIa = async (empresa: EmpresaDoNumero, textoIa: string): Promise<boolean> => {
+  const responderComIa = async (empresa: EmpresaDoNumero, textoIa: string, payloadIa = ''): Promise<boolean> => {
     if (!empresa.atendente_ia_ativo) return false;
     const { data: empresaFull } = await db().from('empresas').select('*').eq('id', empresa.id).maybeSingle();
     if (!empresaFull) return false;
     const { processarMensagemAtendenteIa } = await import('./atendenteIaService');
-    return processarMensagemAtendenteIa(empresaFull as Empresa, telefone, textoIa).catch((err) => {
+    return processarMensagemAtendenteIa(empresaFull as Empresa, telefone, textoIa, payloadIa).catch((err) => {
       console.error('[atendente-ia] erro no fluxo compartilhado', err);
       return false;
     });
@@ -1168,6 +1168,11 @@ export async function processarMensagemPerguntar(
   };
 
   if (payloadBotao) {
+    // Botões do fluxo guiado do Atendente IA da empresa escolhida.
+    if (payloadBotao.startsWith('ia_') && escolhida) {
+      await responderComIa(escolhida, '', payloadBotao);
+      return true;
+    }
     if (payloadBotao.startsWith('demo_empresa:')) {
       const empresa = empresasReais.find((e) => e.id === payloadBotao.slice('demo_empresa:'.length));
       if (empresa) {
