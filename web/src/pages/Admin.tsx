@@ -159,6 +159,7 @@ export default function Admin() {
   const [formMensalidade, setFormMensalidade] = useState({ nome: '', valor: '', dia_vencimento: '10' });
   const [vales, setVales] = useState<Array<{ id: string; codigo: string; valor: number; saldo: number; status: string; presenteado_nome?: string | null }>>([]);
   const [formVale, setFormVale] = useState({ valor: '', presenteado_nome: '' });
+  const [suporteCategoria, setSuporteCategoria] = useState('');
   const [suporteAba, setSuporteAba] = useState('');
   const [suporteTopico, setSuporteTopico] = useState('');
   const [suporteTopicoOrigem, setSuporteTopicoOrigem] = useState('');
@@ -3134,12 +3135,62 @@ export default function Admin() {
       {aba === 'suporte' && (
         <div className="card">
           <h2>Suporte</h2>
-          <p className="muted">Vamos resolver juntos: primeiro me diga <strong>sobre qual parte do painel</strong> é a sua dúvida.</p>
+          {!suporteCategoria && (
+            <>
+              <p className="muted">Vamos resolver juntos. Toque em <strong>Iniciar atendimento</strong> e escolha o tipo da sua dúvida — na maioria dos casos, um vídeo curtinho resolve na hora.</p>
+              <div className="acoes" style={{ marginTop: 10 }}>
+                <button className="btn" onClick={() => setSuporteCategoria('menu')}>Iniciar atendimento</button>
+              </div>
+            </>
+          )}
+          {suporteCategoria === 'menu' && (
+            <>
+              <p><strong>Sua dúvida é sobre o quê?</strong></p>
+              <div className="abas" style={{ flexWrap: 'wrap' }}>
+                <button onClick={() => setSuporteCategoria('painel')}>Como usar o painel (admin)</button>
+                <button onClick={() => setSuporteCategoria('problema')}>Problema: algo não funciona</button>
+                <button onClick={() => { setSuporteCategoria('painel'); setSuporteAba('pagamento'); setSuporteTopico(''); setSuporteResposta(''); }}>Pagamentos e mensalidade</button>
+                <button onClick={() => { setSuporteCategoria('painel'); setSuporteAba('whatsapp'); setSuporteTopico(''); setSuporteResposta(''); }}>WhatsApp e mensagens</button>
+                <button onClick={() => setSuporteCategoria('christopher')}>Falar com o Christopher</button>
+              </div>
+            </>
+          )}
+          {(suporteCategoria === 'problema' || suporteCategoria === 'christopher') && suporteTopico !== 'nenhum' && (
+            <div style={{ marginTop: 14 }}>
+              <label>{suporteCategoria === 'problema' ? 'Conte o que não está funcionando' : 'Escreva sua mensagem para o Christopher'}</label>
+              <textarea value={suporteDuvida} onChange={(e) => setSuporteDuvida(e.target.value)} rows={3} placeholder={suporteCategoria === 'problema' ? 'Ex.: a cliente agendou mas não recebeu a confirmação no WhatsApp' : 'Ex.: queria conversar sobre um plano maior para a minha empresa'} />
+              <div className="acoes" style={{ marginTop: 8 }}>
+                <button className="btn" disabled={!suporteDuvida.trim()} onClick={() => acao(async () => {
+                  if (suporteCategoria === 'christopher') {
+                    await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: 'geral', duvida: suporteDuvida }) }, token);
+                    setSuporteResposta('ESCALADO');
+                  } else {
+                    const contexto = Object.values(GUIAS).flatMap((g) => g.secoes.map((secao) => `### ${secao.titulo}\n${secao.texto}`)).join('\n\n').slice(0, 11000);
+                    const r = await api<{ resposta: string | null }>(`/api/admin/${slug}/suporte/ia`, { method: 'POST', body: JSON.stringify({ aba: 'geral', aba_titulo: 'Suporte geral', mensagem: suporteDuvida, contexto }) }, token);
+                    if (r.resposta) { setSuporteResposta(r.resposta); setSuporteTopico('nenhum'); setSuporteAba('comecando'); }
+                    else {
+                      await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: 'geral', duvida: suporteDuvida }) }, token);
+                      setSuporteResposta('ESCALADO');
+                    }
+                  }
+                  setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token));
+                }, suporteCategoria === 'christopher' ? 'Mensagem enviada para o Christopher.' : 'Pronto!')}>{suporteCategoria === 'christopher' ? 'Enviar mensagem' : 'Perguntar'}</button>
+                <button className="btn btn-secundario" onClick={() => { setSuporteCategoria('menu'); setSuporteDuvida(''); setSuporteResposta(''); }}>Voltar</button>
+              </div>
+              {suporteResposta === 'ESCALADO' && <p className="ok">Sua mensagem foi enviada para a equipe PlinWeb. Respondemos em breve — e ela pode virar um vídeo novo no tutorial, para ajudar outras empresas também.</p>}
+            </div>
+          )}
+          {suporteCategoria === 'painel' && (
+          <>
+          <p className="muted">Sobre <strong>qual parte do painel</strong> é a sua dúvida?</p>
           <div className="abas" style={{ flexWrap: 'wrap' }}>
             {Object.entries({ comecando: 'Começando', agenda: 'Agenda', equipe: 'Equipe', servicos: 'Serviços', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', folgas: 'Férias e folgas' }).map(([chave, rotulo]) => (
               <button key={chave} className={suporteAba === chave ? 'ativa' : ''} onClick={() => { setSuporteAba(chave); setSuporteTopico(''); setSuporteResposta(''); }}>{rotulo}</button>
             ))}
+            <button className="btn btn-secundario" onClick={() => { setSuporteCategoria('menu'); setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); }}>Voltar</button>
           </div>
+          </>
+          )}
           {suporteAba && GUIAS[suporteAba] && (
             <>
               <p style={{ marginTop: 14 }}><strong>Sobre qual assunto?</strong></p>
@@ -3159,9 +3210,9 @@ export default function Admin() {
                 <a className="btn" href={`/tutoriais/${suporteAba}#${slugTopico(suporteTopico)}`} target="_blank" rel="noreferrer">Ver o vídeo curto deste assunto</a>
               </div>
               <p className="muted">No link você assiste ao vídeo e já vê os outros assuntos da aba — às vezes a dúvida vizinha resolve também.</p>
-              <p><strong>Esse link tirou a sua dúvida?</strong></p>
+              <p><strong>Esse vídeo foi útil? Tirou a sua dúvida?</strong></p>
               <div className="acoes">
-                <button className="btn btn-secundario" onClick={() => { setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); }}>Sim, tirou!</button>
+                <button className="btn btn-secundario" onClick={() => { setSuporteCategoria(''); setSuporteAba(''); setSuporteTopico(''); setSuporteResposta(''); }}>Sim, foi útil!</button>
                 <button className="btn btn-secundario" onClick={() => { setSuporteTopico('nenhum'); setSuporteResposta(''); }}>Não</button>
               </div>
               <p className="muted">Se não tirou, me conte o que ainda falta que eu tento resolver aqui mesmo antes de chamar a equipe.</p>
