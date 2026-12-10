@@ -273,7 +273,7 @@ function textoFechamento(): string[] {
 }
 
 function textoHandoff(motivo: string): string {
-  return `Essa parte quem resolve melhor é o Christopher, nosso técnico. Já passei teu contato pra ele (${motivo}) e ele vai te chamar do número pessoal dele ainda hoje. Obrigada pela paciência 😊`;
+  return `Essa parte quem resolve melhor é o Christopher, nosso técnico. Já passei teu contato pra ele (${motivo}) e ele vai te chamar do número pessoal dele para combinar contigo. Obrigada pela paciência 😊`;
 }
 
 const TEXTO_OPTOUT =
