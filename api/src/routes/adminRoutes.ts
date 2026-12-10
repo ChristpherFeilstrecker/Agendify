@@ -669,7 +669,8 @@ router.delete(
 /* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
 const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), preco_venda: z.number().min(0).nullable().optional(), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional(), disponivel_venda: z.boolean().optional() });
 
-function exigirProdutos(empresa: { plano: string }): void {
+function exigirProdutos(empresa: { plano: string; tipo?: string | null }): void {
+  if (empresa.tipo === 'loja') return; // Loja vende produtos em qualquer plano.
   if (!planoDe(empresa.plano).financeiro) {
     throw forbidden('Produtos e custos estão disponíveis nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
   }
@@ -1027,13 +1028,15 @@ router.put(
   '/:slug/venda-config',
   requireMaster,
   asyncHandler(async (req, res) => {
-    const body = z.object({ pix: z.boolean(), cartao: z.boolean(), dinheiro: z.boolean(), crediario: z.boolean().optional(), max_parcelas: z.number().int().min(1).max(24).optional() }).parse(req.body);
+    const body = z.object({ pix: z.boolean(), cartao: z.boolean(), dinheiro: z.boolean(), crediario: z.boolean().optional(), max_parcelas: z.number().int().min(1).max(24).optional(), entrega_ativo: z.boolean().optional(), taxa_entrega: z.number().min(0).optional(), frete_gratis_acima: z.number().min(0).nullable().optional(), vitrine_ativa: z.boolean().optional() }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirProdutos(empresa);
-    const { error } = await db()
-      .from('empresas')
-      .update({ venda_pix: body.pix, venda_cartao: body.cartao, venda_dinheiro: body.dinheiro, venda_crediario: body.crediario ?? false, crediario_max_parcelas: body.max_parcelas ?? 3 })
-      .eq('id', empresa.id);
+    const base = { venda_pix: body.pix, venda_cartao: body.cartao, venda_dinheiro: body.dinheiro, venda_crediario: body.crediario ?? false, crediario_max_parcelas: body.max_parcelas ?? 3 };
+    const comEntrega = { ...base, ...(body.entrega_ativo !== undefined ? { entrega_ativo: body.entrega_ativo } : {}), ...(body.taxa_entrega !== undefined ? { taxa_entrega: body.taxa_entrega } : {}), ...(body.frete_gratis_acima !== undefined ? { frete_gratis_acima: body.frete_gratis_acima } : {}), ...(body.vitrine_ativa !== undefined ? { vitrine_ativa: body.vitrine_ativa } : {}) };
+    let { error } = await db().from('empresas').update(comEntrega).eq('id', empresa.id);
+    if (error && (error.code === 'PGRST204' || error.code === '42703')) {
+      ({ error } = await db().from('empresas').update(base).eq('id', empresa.id));
+    }
     if (error) throw badRequest('Não foi possível salvar. A venda de produtos ainda está sendo ativada nesta empresa.');
     res.json({ ok: true });
   }),
@@ -2449,7 +2452,7 @@ router.get(
     const ate = String(req.query.ate ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(de) || !/^\d{4}-\d{2}-\d{2}$/.test(ate)) throw badRequest('Informe de=YYYY-MM-DD e ate=YYYY-MM-DD');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    if (!planoDe(empresa.plano).financeiro) {
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).financeiro) {
       throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
     }
     const profissionalId = filtroProfissional(req as never);
@@ -2527,7 +2530,7 @@ router.get(
     const mes = String(req.query.mes ?? '');
     if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    if (!planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
     await gerarDespesasRecorrentesDoMes(empresa.id, mes).catch(() => undefined);
     const [ano, mesNum] = mes.split('-').map(Number);
     const ultimoDia = new Date(Date.UTC(ano, mesNum, 0)).getUTCDate();
@@ -2559,7 +2562,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = despesaSchema.parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    if (!planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
     const { data, error } = await db()
       .from('despesas')
       .insert({
@@ -2635,7 +2638,7 @@ router.get(
     const mes = String(req.query.mes ?? '');
     if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    if (!planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
     const [ano, mesNum] = mes.split('-').map(Number);
     const ultimoDia = new Date(Date.UTC(ano, mesNum, 0)).getUTCDate();
     const de = `${mes}-01`;
@@ -2712,7 +2715,7 @@ router.get(
     const mes = String(req.query.mes ?? '');
     if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    if (!planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).financeiro) throw forbidden('O Financeiro está disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
     const supabase = db();
     const [ano, mesNum] = mes.split('-').map(Number);
     const ultimoDia = new Date(Date.UTC(ano, mesNum, 0)).getUTCDate();

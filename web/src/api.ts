@@ -2,6 +2,7 @@ const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://
 
 export interface Empresa {
   demo?: boolean;
+  tipo?: string;
   id: string;
   slug: string;
   nome_exibicao: string;

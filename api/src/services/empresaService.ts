@@ -11,6 +11,11 @@ export function db(): SupabaseClient {
 
 export interface Empresa {
   demo?: boolean;
+  tipo?: string;
+  entrega_ativo?: boolean;
+  taxa_entrega?: number;
+  frete_gratis_acima?: number | null;
+  vitrine_ativa?: boolean;
   id: string;
   slug: string;
   nome_exibicao: string;
@@ -49,6 +54,7 @@ export function empresaPublica(e: Empresa) {
     cor_primaria: e.cor_primaria,
     cor_secundaria: e.cor_secundaria,
     plano: e.plano,
+    tipo: e.tipo ?? 'agendamento',
     // Contato público da empresa: é o número que o cliente já usa
     // para falar com o salão e pelo qual os envios saem.
     whatsapp_telefone: e.whatsapp_telefone,

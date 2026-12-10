@@ -20,7 +20,7 @@ export function gerarSlug(nome: string): string {
 }
 
 export interface DadosCadastroEmpresa {
-  tipo?: 'agendamento' | 'comercio';
+  tipo?: 'agendamento' | 'turmas' | 'loja' | 'comercio';
   nome_exibicao: string;
   slug?: string;
   plano: 'basico' | 'intermediario' | 'completo';
@@ -63,6 +63,12 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     .insert({ ...baseInsert, tipo: dados.tipo ?? 'agendamento' })
     .select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em')
     .single();
+  if (error && (dados.tipo === 'turmas' || dados.tipo === 'loja')) {
+    // Script 66 ainda não rodado (constraint antiga): turmas/loja nascem
+    // como agendamento e o tipo é corrigido quando o script rodar.
+    const retry = await db().from('empresas').insert({ ...baseInsert, tipo: 'agendamento' }).select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em').single();
+    empresa = retry.data; error = retry.error;
+  }
   if (error && ((error as { code?: string }).code === 'PGRST204' || (error as { code?: string }).code === '42703')) {
     // Coluna tipo ainda não existe (script 50 pendente): cadastra sem ela.
     ({ data: empresa, error } = await db()
@@ -100,7 +106,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
   if (dados.site_adicional) {
     const { error: erroTema } = await db()
       .from('sites_empresa')
-      .upsert({ empresa_id: empresa.id, tema: dados.tema_site ?? 'a', atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' });
+      .upsert({ empresa_id: empresa.id, tema: dados.tema_site ?? (dados.tipo === 'turmas' ? 'e' : 'a'), atualizado_em: new Date().toISOString() }, { onConflict: 'empresa_id' });
     if (erroTema && erroTema.code !== '42703' && erroTema.code !== 'PGRST204') throw erroTema;
   }
   // Boas-vindas no WhatsApp da empresa (além do e-mail): confirma o cadastro

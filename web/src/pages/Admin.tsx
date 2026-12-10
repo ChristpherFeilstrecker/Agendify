@@ -121,8 +121,8 @@ export default function Admin() {
   const [sinais, setSinais] = useState<SinaisResumo | null>(null);
   const [comanda, setComanda] = useState<Comanda | null>(null);
   const [produtosAg, setProdutosAg] = useState<{ agendamentoId: string; itens: Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }> } | null>(null);
-  const [reservasProdutos, setReservasProdutos] = useState<{ reservas: Array<{ id: string; cliente_nome: string; cliente_telefone: string; forma_pagamento: string; status: string; total: number; criado_em: string; agendamentos?: { data_hora_inicio: string; servicos?: { nome: string } | null } | null; produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }> }>; balcao: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string | null; fechado_em?: string | null; comanda_itens?: Array<{ descricao: string; quantidade: number; valor_unitario: number; produto_id?: string | null }> }> } | null>(null);
-  const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3 });
+  const [reservasProdutos, setReservasProdutos] = useState<{ reservas: Array<{ id: string; cliente_nome: string; cliente_telefone: string; forma_pagamento: string; status: string; total: number; criado_em: string; entrega_tipo?: string; endereco?: string | null; taxa_entrega?: number; agendamentos?: { data_hora_inicio: string; servicos?: { nome: string } | null } | null; produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }> }>; balcao: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string | null; fechado_em?: string | null; comanda_itens?: Array<{ descricao: string; quantidade: number; valor_unitario: number; produto_id?: string | null }> }> } | null>(null);
+  const [formasVenda, setFormasVenda] = useState<{ pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean; max_parcelas: number; entrega_ativo: boolean; taxa_entrega: number; frete_gratis_acima: number | null }>({ pix: true, cartao: true, dinheiro: true, crediario: false, max_parcelas: 3, entrega_ativo: false, taxa_entrega: 0, frete_gratis_acima: null });
   const [indicadores, setIndicadores] = useState<{ servicos_top: Array<{ nome: string; quantidade: number; receita: number }>; produtos_top: Array<{ nome: string; quantidade: number; receita: number; lucro: number }>; dias_semana: Array<{ nome: string; atendimentos: number; receita: number }>; profissionais: Array<{ nome: string; quantidade: number; receita: number }>; clientes_top: Array<{ nome: string; visitas: number; gasto: number }>; faltas: { total: number; faltas: number; cancelamentos: number; taxa_faltas: number; taxa_cancelamentos: number } } | null>(null);
   const [taxaCartao, setTaxaCartao] = useState('');
   const [dominioInfo, setDominioInfo] = useState<{ dominio: string | null; tipo: string | null; vencimento: string | null; pendente: boolean; endereco_atual: string } | null>(null);
@@ -429,8 +429,8 @@ export default function Admin() {
       api(`/api/admin/${slug}/produto-reservas`, {}, token)
         .then((r) => setReservasProdutos(r as typeof reservasProdutos))
         .catch((err: Error) => setErro(err.message));
-      api<{ formas: { pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }; max_parcelas: number }>(`/api/${slug}/produtos`)
-        .then((r) => setFormasVenda({ ...r.formas, max_parcelas: r.max_parcelas ?? 3 }))
+      api<{ formas: { pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }; max_parcelas: number; entrega?: { entrega_ativo: boolean; taxa_entrega: number; frete_gratis_acima: number | null } }>(`/api/${slug}/produtos`)
+        .then((r) => setFormasVenda({ ...r.formas, max_parcelas: r.max_parcelas ?? 3, entrega_ativo: r.entrega?.entrega_ativo ?? false, taxa_entrega: r.entrega?.taxa_entrega ?? 0, frete_gratis_acima: r.entrega?.frete_gratis_acima ?? null }))
         .catch(() => undefined);
       api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token).then(setProdutos).catch(() => undefined);
     }
@@ -671,10 +671,13 @@ export default function Admin() {
     );
   }
 
+  const ehLoja = perfil?.tipo === 'loja';
   const abasVisiveis = (bloqueada
     ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
-      ? ((['agenda', 'profissionais', 'servicos', 'folgas', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || perfil?.plano !== 'basico')))
+      ? (ehLoja
+        ? (['produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
+        : ((['agenda', 'profissionais', 'servicos', 'folgas', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || perfil?.plano !== 'basico'))))
       : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
   useEffect(() => {
     if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
@@ -1961,6 +1964,20 @@ export default function Admin() {
             <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Formas de pagamento salvas.')}>Salvar formas de pagamento</button>
           </div>
           </SecaoSite>
+          <SecaoSite titulo="Entrega" aberta={secaoProdutosAberta === 'entrega'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'entrega' ? null : 'entrega')}>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.entrega_ativo} onChange={(e) => setFormasVenda({ ...formasVenda, entrega_ativo: e.target.checked })} /> Faço entrega (a cliente escolhe entrega ou retirada no pedido)</label>
+          {formasVenda.entrega_ativo && (
+            <>
+              <label>Taxa de entrega (R$)</label>
+              <input type="number" min={0} step={0.5} value={formasVenda.taxa_entrega} onChange={(e) => setFormasVenda({ ...formasVenda, taxa_entrega: Number(e.target.value) || 0 })} />
+              <label>Frete grátis em pedidos acima de (R$, vazio = nunca)</label>
+              <input type="number" min={0} step={1} value={formasVenda.frete_gratis_acima ?? ''} onChange={(e) => setFormasVenda({ ...formasVenda, frete_gratis_acima: e.target.value === '' ? null : Number(e.target.value) })} />
+            </>
+          )}
+          <div className="acoes">
+            <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Entrega salva.')}>Salvar entrega</button>
+          </div>
+          </SecaoSite>
           <SecaoSite titulo="Produtos à venda no link" aberta={secaoProdutosAberta === 'venda-link'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'venda-link' ? null : 'venda-link')}>
           {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre em Serviços, no campo Adicionar produto, ou na aba Estoque.</p>}
           {produtos.map((prod) => (
@@ -1986,6 +2003,7 @@ export default function Admin() {
                 <div className="muted">
                   {(r.produto_reserva_itens ?? []).map((i) => `${i.quantidade}× ${i.nome}`).join(', ')} · {r.forma_pagamento === 'pix' ? 'Pix' : r.forma_pagamento === 'cartao' ? 'Cartão na retirada' : r.forma_pagamento === 'crediario' ? 'Crediário' : 'Dinheiro na retirada'}
                   {r.agendamentos ? ` · junto do agendamento de ${formatarDataHora(r.agendamentos.data_hora_inicio)}` : ' · só produto'}
+                  {r.entrega_tipo === 'entrega' ? ` · Entrega: ${r.endereco ?? ''}${Number(r.taxa_entrega ?? 0) > 0 ? ` (taxa R$ ${Number(r.taxa_entrega).toFixed(2).replace('.', ',')})` : ' (frete grátis)'}` : ' · Retirada na loja'}
                 </div>
                 <span className={`selo-status ${r.status === 'pago' || r.status === 'entregue' ? 'selo-ok' : r.status === 'cancelado' ? 'selo-erro' : 'selo-teste'}`}>{r.status === 'reservado' ? 'Aguardando confirmação' : r.status === 'pago' ? 'Compra confirmada · pago' : r.status === 'entregue' ? 'Entregue' : 'Cancelado'}</span>
               </div>

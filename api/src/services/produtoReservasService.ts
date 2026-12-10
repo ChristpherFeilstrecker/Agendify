@@ -20,6 +20,27 @@ interface EmpresaVenda {
   venda_dinheiro?: boolean | null;
   venda_crediario?: boolean | null;
   crediario_max_parcelas?: number | null;
+  tipo?: string | null;
+  entrega_ativo?: boolean | null;
+  taxa_entrega?: number | null;
+  frete_gratis_acima?: number | null;
+  vitrine_ativa?: boolean | null;
+}
+
+/** Configuração de entrega da vitrine (loja/comércio). */
+export function configEntrega(empresa: EmpresaVenda) {
+  return {
+    entrega_ativo: empresa.entrega_ativo === true,
+    taxa_entrega: Math.max(0, Number(empresa.taxa_entrega ?? 0)),
+    frete_gratis_acima: empresa.frete_gratis_acima === null || empresa.frete_gratis_acima === undefined ? null : Math.max(0, Number(empresa.frete_gratis_acima)),
+  };
+}
+
+function taxaDeEntrega(empresa: EmpresaVenda, subtotal: number, entregaTipo: 'retirada' | 'entrega'): number {
+  if (entregaTipo !== 'entrega') return 0;
+  const cfg = configEntrega(empresa);
+  if (cfg.frete_gratis_acima !== null && subtotal >= cfg.frete_gratis_acima) return 0;
+  return Math.round(cfg.taxa_entrega * 100) / 100;
 }
 
 export function formasPagamento(empresa: EmpresaVenda): Record<FormaPagamentoProduto, boolean> {
@@ -48,8 +69,36 @@ function dataISO(data: Date): string {
 
 /** Produtos que a cliente pode reservar pelo link de agendamento. */
 export async function listarProdutosVenda(empresa: EmpresaVenda) {
-  const base = { produtos: [] as Array<{ id: string; nome: string; preco: number; esgotado: boolean }>, formas: formasPagamento(empresa), max_parcelas: maxParcelasCrediario(empresa) };
-  if (!planoDe(empresa.plano).financeiro) return base;
+  const base = { produtos: [] as Array<{ id: string; nome: string; preco: number; esgotado: boolean; imagem_url?: string | null; tipo_medida?: string }>, formas: formasPagamento(empresa), max_parcelas: maxParcelasCrediario(empresa), entrega: configEntrega(empresa), tipo: empresa.tipo ?? 'agendamento', nome_empresa: empresa.nome_exibicao };
+  // Comércio (V2): vitrine usa o catálogo do balcão, quando ativada.
+  if (empresa.tipo === 'comercio') {
+    if (empresa.vitrine_ativa !== true) return base;
+    try {
+      const { data, error } = await db()
+        .from('produtos_comercio')
+        .select('id, nome, preco, estoque, imagem_url, tipo_medida')
+        .eq('empresa_id', empresa.id)
+        .eq('ativo', true)
+        .eq('disponivel_venda', true)
+        .order('nome');
+      if (error) return base;
+      return {
+        ...base,
+        produtos: (data ?? []).map((p) => ({
+          id: p.id,
+          nome: p.nome,
+          preco: Number(p.preco),
+          esgotado: Number(p.estoque ?? 0) <= 0,
+          imagem_url: p.imagem_url ?? null,
+          tipo_medida: p.tipo_medida,
+        })),
+      };
+    } catch {
+      return base;
+    }
+  }
+  // Loja vende em qualquer plano; salões/turmas precisam do financeiro (Intermediário+).
+  if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).financeiro) return base;
   try {
     const { data, error } = await db()
       .from('produtos')
@@ -77,7 +126,7 @@ interface ItemReserva { produto_id: string; quantidade: number }
 
 export async function criarReservaProduto(
   empresa: EmpresaVenda,
-  dados: { clienteId?: string; clienteNome: string; clienteTelefone: string; itens: ItemReserva[]; formaPagamento: FormaPagamentoProduto; agendamentoId?: string; parcelas?: number; entrada?: number },
+  dados: { clienteId?: string; clienteNome: string; clienteTelefone: string; itens: ItemReserva[]; formaPagamento: FormaPagamentoProduto; agendamentoId?: string; parcelas?: number; entrada?: number; entregaTipo?: 'retirada' | 'entrega'; endereco?: string },
 ) {
   const supabase = db();
   const formas = formasPagamento(empresa);
@@ -85,27 +134,50 @@ export async function criarReservaProduto(
   if (dados.itens.length === 0) throw badRequest('Escolha ao menos um produto.');
 
   const ids = dados.itens.map((i) => i.produto_id);
-  const { data: produtos, error } = await supabase
-    .from('produtos')
-    .select('id, nome, custo, preco_venda, estoque_qtd, disponivel_venda')
-    .eq('empresa_id', empresa.id)
-    .in('id', ids);
-  if (error) throw error;
-  const porId = new Map((produtos ?? []).map((p) => [p.id, p]));
+  interface ProdutoReserva { id: string; nome: string; custo: number; preco: number; estoque: number | null; comercio: boolean }
+  let catalogo: ProdutoReserva[] = [];
+  if (empresa.tipo === 'comercio') {
+    if (empresa.vitrine_ativa !== true) throw badRequest('A vitrine online desta loja não está ativa.');
+    const { data, error } = await supabase
+      .from('produtos_comercio')
+      .select('id, nome, custo, preco, estoque, disponivel_venda, ativo')
+      .eq('empresa_id', empresa.id)
+      .in('id', ids);
+    if (error) throw error;
+    catalogo = (data ?? []).filter((p) => p.ativo && p.disponivel_venda).map((p) => ({ id: p.id, nome: p.nome, custo: Number(p.custo ?? 0), preco: Number(p.preco), estoque: Number(p.estoque ?? 0), comercio: true }));
+  } else {
+    const { data, error } = await supabase
+      .from('produtos')
+      .select('id, nome, custo, preco_venda, estoque_qtd, disponivel_venda')
+      .eq('empresa_id', empresa.id)
+      .in('id', ids);
+    if (error) throw error;
+    catalogo = (data ?? []).filter((p) => p.disponivel_venda && p.preco_venda !== null).map((p) => ({ id: p.id, nome: p.nome, custo: Number(p.custo ?? 0), preco: Number(p.preco_venda), estoque: p.estoque_qtd === null || p.estoque_qtd === undefined ? null : Number(p.estoque_qtd), comercio: false }));
+  }
+  const porId = new Map(catalogo.map((p) => [p.id, p]));
 
-  let total = 0;
+  let subtotal = 0;
   const itensValidados = dados.itens.map((item) => {
     const produto = porId.get(item.produto_id);
-    if (!produto || !produto.disponivel_venda || produto.preco_venda === null) throw notFound('Produto não disponível para reserva');
+    if (!produto) throw notFound('Produto não disponível para reserva');
     const quantidade = Number(item.quantidade);
     if (!(quantidade > 0)) throw badRequest('Quantidade inválida');
-    if (produto.estoque_qtd !== null && produto.estoque_qtd !== undefined && Number(produto.estoque_qtd) < quantidade) {
+    if (produto.estoque !== null && produto.estoque < quantidade) {
       throw badRequest(`O produto ${produto.nome} está esgotado no momento.`);
     }
-    total += Number(produto.preco_venda) * quantidade;
+    subtotal += produto.preco * quantidade;
     return { produto, quantidade };
   });
-  total = Math.round(total * 100) / 100;
+  subtotal = Math.round(subtotal * 100) / 100;
+
+  // Entrega ou retirada (loja/comércio com entrega ativa).
+  const entregaTipo: 'retirada' | 'entrega' = dados.entregaTipo === 'entrega' ? 'entrega' : 'retirada';
+  if (entregaTipo === 'entrega') {
+    if (!configEntrega(empresa).entrega_ativo) throw badRequest('Esta loja não faz entrega; o pedido é para retirada.');
+    if (!dados.endereco || dados.endereco.trim().length < 8) throw badRequest('Informe o endereço de entrega.');
+  }
+  const taxaEntrega = taxaDeEntrega(empresa, subtotal, entregaTipo);
+  const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
 
   // Valida o crediário ANTES de criar a reserva (senão uma entrada ou
   // número de parcelas inválido deixaria reserva órfã e estoque baixado).
@@ -126,39 +198,56 @@ export async function criarReservaProduto(
     }
   }
 
-  const { data: reserva, error: rError } = await supabase
-    .from('produto_reservas')
-    .insert({
-      empresa_id: empresa.id,
-      cliente_id: dados.clienteId ?? null,
-      cliente_nome: dados.clienteNome,
-      cliente_telefone: dados.clienteTelefone,
-      agendamento_id: dados.agendamentoId ?? null,
-      forma_pagamento: dados.formaPagamento,
-      status: 'reservado',
-      total,
-    })
-    .select('*')
-    .single();
-  if (rError) throw rError;
+  const baseReserva = {
+    empresa_id: empresa.id,
+    cliente_id: dados.clienteId ?? null,
+    cliente_nome: dados.clienteNome,
+    cliente_telefone: dados.clienteTelefone,
+    agendamento_id: dados.agendamentoId ?? null,
+    forma_pagamento: dados.formaPagamento,
+    status: 'reservado',
+    total,
+  };
+  let reserva: { id: string } | null = null;
+  {
+    const { data, error: rError } = await supabase
+      .from('produto_reservas')
+      .insert({ ...baseReserva, entrega_tipo: entregaTipo, endereco: entregaTipo === 'entrega' ? dados.endereco!.trim() : null, taxa_entrega: taxaEntrega })
+      .select('*')
+      .single();
+    if (!rError) reserva = data;
+    else {
+      // Script 66 ainda não rodado: grava sem os campos de entrega.
+      const { data: data2, error: rError2 } = await supabase.from('produto_reservas').insert(baseReserva).select('*').single();
+      if (rError2) throw rError2;
+      reserva = data2;
+    }
+  }
+  if (!reserva) throw new Error('Não foi possível criar a reserva');
 
-  await supabase.from('produto_reserva_itens').insert(
-    itensValidados.map(({ produto, quantidade }) => ({
-      reserva_id: reserva.id,
-      produto_id: produto.id,
+  {
+    const itensInsert = itensValidados.map(({ produto, quantidade }) => ({
+      reserva_id: reserva!.id,
+      produto_id: produto.comercio ? null : produto.id,
+      produto_comercio_id: produto.comercio ? produto.id : null,
       nome: produto.nome,
       quantidade,
-      valor_unitario: Number(produto.preco_venda),
-      custo_unitario: Number(produto.custo ?? 0),
-    })),
-  );
+      valor_unitario: produto.preco,
+      custo_unitario: produto.custo,
+    }));
+    const { error: iError } = await supabase.from('produto_reserva_itens').insert(itensInsert);
+    if (iError) {
+      await supabase.from('produto_reserva_itens').insert(itensInsert.map(({ produto_comercio_id: _omit, ...resto }) => resto));
+    }
+  }
 
   // Reserva segura o estoque; cancelar devolve.
-  if (planoDe(empresa.plano).estoqueProdutos) {
-    for (const { produto, quantidade } of itensValidados) {
-      if (produto.estoque_qtd !== null && produto.estoque_qtd !== undefined) {
-        await supabase.from('produtos').update({ estoque_qtd: Math.max(0, Number(produto.estoque_qtd) - quantidade) }).eq('id', produto.id);
-      }
+  for (const { produto, quantidade } of itensValidados) {
+    if (produto.estoque === null) continue;
+    if (produto.comercio) {
+      await supabase.from('produtos_comercio').update({ estoque: Math.max(0, produto.estoque - quantidade) }).eq('id', produto.id);
+    } else if (planoDe(empresa.plano).estoqueProdutos || empresa.tipo === 'loja') {
+      await supabase.from('produtos').update({ estoque_qtd: Math.max(0, produto.estoque - quantidade) }).eq('id', produto.id);
     }
   }
 
@@ -190,6 +279,7 @@ export async function criarReservaProduto(
         const { data: conexao } = await supabase.from('whatsapp_conexoes').select('*').eq('empresa_id', empresa.id).eq('status', 'conectado').maybeSingle();
         if (!conexao) return;
         const lista = itensValidados.map(({ produto, quantidade }) => `${quantidade}× ${produto.nome}`).join(', ');
+        const linhaEntrega = entregaTipo === 'entrega' ? `\nEntrega em: ${dados.endereco!.trim()}${taxaEntrega > 0 ? ` (taxa de R$ ${taxaEntrega.toFixed(2).replace('.', ',')})` : ' (frete grátis)'}` : '\nRetirada na loja.';
         const valor = `R$ ${total.toFixed(2).replace('.', ',')}`;
         const formatar = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
         const pagamento =
@@ -197,17 +287,17 @@ export async function criarReservaProduto(
             ? [
                 `Pagamento no crediário: ${parcelasGeradas.filter((p) => p.numero > 0).length}× de ${formatar(parcelasGeradas.find((p) => p.numero === 1)?.valor ?? 0)}${parcelasGeradas.some((p) => p.numero === 0) ? `, com entrada de ${formatar(parcelasGeradas[0].valor)}` : ''}.`,
                 pix ? `Pague a entrada pelo Pix:\n${pix.copia_cola}` : '',
-                'Um dia antes de cada vencimento te mandamos o Pix da parcela por aqui. Retire seu produto no salão!',
+                `Um dia antes de cada vencimento te mandamos o Pix da parcela por aqui. ${entregaTipo === 'entrega' ? 'Entregaremos no endereço informado.' : 'Retire seu produto na loja!'}`,
               ].filter(Boolean).join('\n')
             : dados.formaPagamento === 'pix' && pix
-              ? `Pagamento via Pix de ${valor}. Copie o código para pagar:\n${pix.copia_cola}\n\nAssim que pagar, é só retirar no salão.`
+              ? `Pagamento via Pix de ${valor}. Copie o código para pagar:\n${pix.copia_cola}\n\n${entregaTipo === 'entrega' ? 'Assim que pagar, preparamos sua entrega.' : 'Assim que pagar, é só retirar na loja.'}`
               : dados.formaPagamento === 'cartao'
-                ? `Pagamento de ${valor} no cartão, na retirada.`
-                : `Pagamento de ${valor} em dinheiro, na retirada.`;
+                ? `Pagamento de ${valor} no cartão, ${entregaTipo === 'entrega' ? 'na entrega' : 'na retirada'}.`
+                : `Pagamento de ${valor} em dinheiro, ${entregaTipo === 'entrega' ? 'na entrega' : 'na retirada'}.`;
         await enviarTextoServicoMetaCloud(
           conexao as never,
           destino,
-          `Olá, ${dados.clienteNome}! Você reservou: ${lista}.\nTotal: ${valor}.\n${pagamento}\n\nObrigada pela preferência! 💛`,
+          `Olá, ${dados.clienteNome}! Você reservou: ${lista}.\nTotal: ${valor}.${linhaEntrega}\n${pagamento}\n\nObrigada pela preferência! 💛`,
         );
       } catch (err) {
         console.error('[reserva-produto] falha no WhatsApp', err);
@@ -218,8 +308,11 @@ export async function criarReservaProduto(
   return {
     reserva_id: reserva.id,
     total,
+    subtotal,
+    taxa_entrega: taxaEntrega,
+    entrega_tipo: entregaTipo,
     forma_pagamento: dados.formaPagamento,
-    itens: itensValidados.map(({ produto, quantidade }) => ({ nome: produto.nome, quantidade, valor_unitario: Number(produto.preco_venda) })),
+    itens: itensValidados.map(({ produto, quantidade }) => ({ nome: produto.nome, quantidade, valor_unitario: produto.preco })),
     parcelas: parcelasGeradas,
     pix,
   };
@@ -233,13 +326,23 @@ export async function cancelarReservaProduto(empresa: EmpresaVenda, reservaId: s
   try {
     await supabase.from('produto_parcelas').update({ status: 'cancelado' }).eq('reserva_id', reservaId).eq('status', 'pendente');
   } catch { /* sem parcelas */ }
-  if (planoDe(empresa.plano).estoqueProdutos) {
-    const { data: itens } = await supabase.from('produto_reserva_itens').select('produto_id, quantidade').eq('reserva_id', reservaId);
+  {
+    let itens: Array<{ produto_id: string | null; produto_comercio_id?: string | null; quantidade: number }> | null = null;
+    const comComercio = await supabase.from('produto_reserva_itens').select('produto_id, produto_comercio_id, quantidade').eq('reserva_id', reservaId);
+    if (!comComercio.error) itens = (comComercio.data ?? []) as Array<{ produto_id: string | null; produto_comercio_id?: string | null; quantidade: number }>;
+    else {
+      const semComercio = await supabase.from('produto_reserva_itens').select('produto_id, quantidade').eq('reserva_id', reservaId);
+      itens = (semComercio.data ?? []) as Array<{ produto_id: string | null; quantidade: number }>;
+    }
     for (const item of itens ?? []) {
-      if (!item.produto_id) continue;
-      const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', item.produto_id).maybeSingle();
-      if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
-        await supabase.from('produtos').update({ estoque_qtd: Number(prod.estoque_qtd) + Number(item.quantidade) }).eq('id', item.produto_id);
+      if (item.produto_comercio_id) {
+        const { data: prod } = await supabase.from('produtos_comercio').select('estoque').eq('id', item.produto_comercio_id).maybeSingle();
+        if (prod) await supabase.from('produtos_comercio').update({ estoque: Number(prod.estoque ?? 0) + Number(item.quantidade) }).eq('id', item.produto_comercio_id);
+      } else if (item.produto_id && (planoDe(empresa.plano).estoqueProdutos || empresa.tipo === 'loja')) {
+        const { data: prod } = await supabase.from('produtos').select('estoque_qtd').eq('id', item.produto_id).maybeSingle();
+        if (prod && prod.estoque_qtd !== null && prod.estoque_qtd !== undefined) {
+          await supabase.from('produtos').update({ estoque_qtd: Number(prod.estoque_qtd) + Number(item.quantidade) }).eq('id', item.produto_id);
+        }
       }
     }
   }

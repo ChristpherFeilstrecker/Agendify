@@ -1167,6 +1167,8 @@ export interface EmpresaDoNumero {
   whatsapp_modo: string;
   demo?: boolean;
   atendente_ia_ativo?: boolean;
+  tipo?: string | null;
+  vitrine_ativa?: boolean | null;
 }
 
 export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<EmpresaDoNumero[]> {
@@ -1178,11 +1180,20 @@ export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<Emp
   if (error) throw error;
   const ids = (conexoes ?? []).map((c) => c.empresa_id as string);
   if (ids.length === 0) return [];
-  const { data: empresas, error: eError } = await db()
+  let { data: empresas, error: eError } = await db()
     .from('empresas')
-    .select('id, slug, nome_exibicao, whatsapp_modo, demo, atendente_ia_ativo')
+    .select('id, slug, nome_exibicao, whatsapp_modo, demo, atendente_ia_ativo, tipo, vitrine_ativa')
     .in('id', ids)
     .order('criado_em', { ascending: true });
+  if (eError) {
+    // Script 66 ainda não rodado: busca sem vitrine_ativa.
+    const retry = await db()
+      .from('empresas')
+      .select('id, slug, nome_exibicao, whatsapp_modo, demo, atendente_ia_ativo, tipo')
+      .in('id', ids)
+      .order('criado_em', { ascending: true });
+    empresas = retry.data as never; eError = retry.error;
+  }
   if (eError) throw eError;
   return (empresas ?? []) as EmpresaDoNumero[];
 }
@@ -1284,7 +1295,12 @@ export async function processarMensagemPerguntar(
       { id: 'demo_agendar:nao', titulo: 'Agora não' },
     ];
     if (empresasReais.length > 1) botoes.push({ id: 'demo_trocar', titulo: 'Outra empresa' });
-    await enviarInterativoMetaCloud(conexao, telefone, `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`, botoes);
+    const pergunta = empresa.tipo === 'loja' || (empresa.tipo === 'comercio' && empresa.vitrine_ativa === true)
+      ? `Oi! Você quer ver os produtos e fazer um pedido na ${empresa.nome_exibicao}?`
+      : empresa.tipo === 'turmas'
+        ? `Oi! Você quer conhecer as turmas e garantir sua vaga na ${empresa.nome_exibicao}?`
+        : `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`;
+    await enviarInterativoMetaCloud(conexao, telefone, pergunta, botoes);
   };
 
   const responderComIa = async (empresa: EmpresaDoNumero, textoIa: string, payloadIa = ''): Promise<boolean> => {
@@ -1300,11 +1316,22 @@ export async function processarMensagemPerguntar(
 
   const enviarLink = async (empresa: EmpresaDoNumero) => {
     await salvar(empresa.id, 'link_enviado');
-    const link = `${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`;
+    const base = env.publicWebUrl.replace(/\/$/, '');
+    const ehLoja = empresa.tipo === 'loja' || (empresa.tipo === 'comercio' && empresa.vitrine_ativa === true);
+    if (ehLoja) {
+      await enviarTextoServicoMetaCloud(
+        conexao,
+        telefone,
+        `Perfeito! Veja nossos produtos e faça seu pedido por aqui: ${base}/produtos/${empresa.slug}\nQualquer dúvida, me chama por aqui. — ${empresa.nome_exibicao}`,
+      );
+      return;
+    }
+    const link = `${base}/${empresa.slug}`;
+    const chamada = empresa.tipo === 'turmas' ? 'É só escolher a turma e garantir sua vaga por aqui' : 'É só escolher o serviço e o horário por aqui';
     await enviarTextoServicoMetaCloud(
       conexao,
       telefone,
-      `Perfeito! É só escolher o serviço e o horário por aqui: ${link}\nQualquer dúvida, me chama por aqui. — ${empresa.nome_exibicao}`,
+      `Perfeito! ${chamada}: ${link}\nQualquer dúvida, me chama por aqui. — ${empresa.nome_exibicao}`,
     );
   };
 

@@ -29,6 +29,7 @@ router.post(
     const body = z
       .object({
         nome_exibicao: z.string().trim().min(2, 'Informe o nome da empresa'),
+        tipo: z.enum(['agendamento', 'turmas', 'loja', 'comercio']).default('agendamento'),
         slug: z.string().trim().optional(),
         plano: z.enum(['basico', 'intermediario', 'completo']),
         whatsapp_telefone: z.string().trim().min(1, 'Informe o WhatsApp da empresa'),
@@ -49,7 +50,7 @@ router.post(
       // Até 2 meses grátis: o segundo mês é para quem pega Intermediário
       // ou Completo com site E atendente IA (a IA é paga desde o
       // primeiro mês, sem cortesia). Sem a IA, 1 mês.
-      teste_meses: body.plano !== 'basico' && body.site_adicional && body.atendente_ia ? 2 : 1,
+      teste_meses: (body.tipo === 'agendamento' || body.tipo === 'turmas') && body.plano !== 'basico' && body.site_adicional && body.atendente_ia ? 2 : 1,
     });
     recentes.push(agora);
     cadastrosRecentes.set(ip, recentes);
@@ -161,6 +162,8 @@ router.post(
         forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'crediario']),
         parcelas: z.number().int().min(1).max(24).optional(),
         entrada: z.number().min(0).optional(),
+        entrega_tipo: z.enum(['retirada', 'entrega']).optional(),
+        endereco: z.string().trim().max(300).optional(),
         itens: z.array(z.object({ produto_id: z.string().uuid(), quantidade: z.number().positive().max(999) })).min(1),
       })
       .parse(req.body);
@@ -195,6 +198,8 @@ router.post(
       agendamentoId: body.agendamento_id,
       parcelas: body.parcelas,
       entrada: body.entrada,
+      entregaTipo: body.entrega_tipo,
+      endereco: body.endereco,
     });
     res.status(201).json(resultado);
   }),

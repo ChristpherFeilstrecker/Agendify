@@ -16,6 +16,21 @@ interface Produto {
   doses_por_garrafa: number | null;
   garrafas_estoque: number;
   doses_restantes_garrafa: number;
+  disponivel_venda?: boolean;
+}
+
+interface Reserva {
+  id: string;
+  cliente_nome: string;
+  cliente_telefone: string;
+  forma_pagamento: string;
+  status: string;
+  total: number;
+  criado_em: string;
+  entrega_tipo?: string;
+  endereco?: string | null;
+  taxa_entrega?: number;
+  produto_reserva_itens?: Array<{ nome: string; quantidade: number; valor_unitario: number }>;
 }
 
 interface ItemCarrinho {
@@ -56,7 +71,9 @@ export default function ComercioApp() {
   const [nomeEmpresa, setNomeEmpresa] = useState('');
   const [produtos, setProdutos] = useState<Produto[]>([]);
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
-  const [aba, setAba] = useState<'venda' | 'produtos' | 'financeiro' | 'config'>('venda');
+  const [aba, setAba] = useState<'venda' | 'produtos' | 'vitrine' | 'financeiro' | 'config'>('venda');
+  const [vitrine, setVitrine] = useState<{ vitrine_ativa: boolean; pix: boolean; cartao: boolean; dinheiro: boolean; entrega_ativo: boolean; taxa_entrega: number; frete_gratis_acima: number | null }>({ vitrine_ativa: false, pix: true, cartao: true, dinheiro: true, entrega_ativo: false, taxa_entrega: 0, frete_gratis_acima: null });
+  const [reservas, setReservas] = useState<Reserva[]>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [carregando, setCarregando] = useState(false);
@@ -133,7 +150,19 @@ export default function ComercioApp() {
     if (aba === 'financeiro') void carregarFinanceiro();
   }, [aba, carregarFinanceiro]);
 
-  function trocarAba(nova: 'venda' | 'produtos' | 'financeiro' | 'config') {
+  const carregarVitrine = useCallback(async () => {
+    if (!token) return;
+    const emp = await api<{ vitrine_ativa?: boolean; formas?: { pix: boolean; cartao: boolean; dinheiro: boolean }; entrega?: { entrega_ativo: boolean; taxa_entrega: number; frete_gratis_acima: number | null } }>(`/api/v2/${slug}/empresa`, {}, token).catch(() => null);
+    if (emp) setVitrine({ vitrine_ativa: emp.vitrine_ativa === true, pix: emp.formas?.pix !== false, cartao: emp.formas?.cartao !== false, dinheiro: emp.formas?.dinheiro !== false, entrega_ativo: emp.entrega?.entrega_ativo === true, taxa_entrega: emp.entrega?.taxa_entrega ?? 0, frete_gratis_acima: emp.entrega?.frete_gratis_acima ?? null });
+    const lista = await api<Reserva[]>(`/api/v2/${slug}/reservas`, {}, token).catch(() => [] as Reserva[]);
+    setReservas(lista);
+  }, [slug, token]);
+
+  useEffect(() => {
+    if (aba === 'vitrine') void carregarVitrine();
+  }, [aba, carregarVitrine]);
+
+  function trocarAba(nova: 'venda' | 'produtos' | 'vitrine' | 'financeiro' | 'config') {
     setAba(nova);
     setErro('');
     setAviso('');
@@ -309,6 +338,7 @@ export default function ComercioApp() {
       <div className="abas">
         <button className={aba === 'venda' ? 'ativa' : ''} onClick={() => trocarAba('venda')}>Venda</button>
         <button className={aba === 'produtos' ? 'ativa' : ''} onClick={() => trocarAba('produtos')}>Produtos</button>
+        <button className={aba === 'vitrine' ? 'ativa' : ''} onClick={() => trocarAba('vitrine')}>Vendas pelo link</button>
         <button className={aba === 'financeiro' ? 'ativa' : ''} onClick={() => trocarAba('financeiro')}>Financeiro</button>
         <button className={aba === 'config' ? 'ativa' : ''} onClick={() => trocarAba('config')}>Configurações</button>
       </div>
@@ -452,6 +482,61 @@ export default function ComercioApp() {
             ))}
           </div>
         </>
+      )}
+
+      {aba === 'vitrine' && (
+        <div className="card">
+          <h2>Vendas pelo link</h2>
+          <p className="muted">Sua vitrine online: o cliente vê os produtos, faz o pedido e paga pelo Pix, cartão ou dinheiro. Você confirma o pedido aqui e define entrega ou retirada.</p>
+          <p className="muted">Link da vitrine: <strong>{window.location.origin}/produtos/{slug}</strong></p>
+          <label className="check-linha"><input type="checkbox" checked={vitrine.vitrine_ativa} onChange={(e) => setVitrine({ ...vitrine, vitrine_ativa: e.target.checked })} /> Vitrine online ativa</label>
+          <label className="check-linha"><input type="checkbox" checked={vitrine.pix} onChange={(e) => setVitrine({ ...vitrine, pix: e.target.checked })} /> Pix (o cliente recebe o código para pagar)</label>
+          <label className="check-linha"><input type="checkbox" checked={vitrine.cartao} onChange={(e) => setVitrine({ ...vitrine, cartao: e.target.checked })} /> Cartão na entrega/retirada</label>
+          <label className="check-linha"><input type="checkbox" checked={vitrine.dinheiro} onChange={(e) => setVitrine({ ...vitrine, dinheiro: e.target.checked })} /> Dinheiro na entrega/retirada</label>
+          <label className="check-linha"><input type="checkbox" checked={vitrine.entrega_ativo} onChange={(e) => setVitrine({ ...vitrine, entrega_ativo: e.target.checked })} /> Faço entrega (o cliente escolhe entrega ou retirada)</label>
+          {vitrine.entrega_ativo && (
+            <>
+              <label>Taxa de entrega (R$)</label>
+              <input type="number" min={0} step={0.5} value={vitrine.taxa_entrega} onChange={(e) => setVitrine({ ...vitrine, taxa_entrega: Number(e.target.value) || 0 })} />
+              <label>Frete grátis em pedidos acima de (R$, vazio = nunca)</label>
+              <input type="number" min={0} step={1} value={vitrine.frete_gratis_acima ?? ''} onChange={(e) => setVitrine({ ...vitrine, frete_gratis_acima: e.target.value === '' ? null : Number(e.target.value) })} />
+            </>
+          )}
+          <div className="acoes">
+            <button className="btn" onClick={() => void (async () => { try { await api(`/api/v2/${slug}/vitrine-config`, { method: 'PUT', body: JSON.stringify(vitrine) }, token); setAviso('Vitrine salva.'); } catch (err) { setErro((err as Error).message); } })()}>Salvar vitrine</button>
+          </div>
+          <h3 style={{ marginTop: 20 }}>Produtos na vitrine</h3>
+          {produtos.map((p) => (
+            <div className="linha" key={p.id}>
+              <span>{p.nome} · {formatarPreco(p.preco)}</span>
+              <label className="check-linha">
+                <input type="checkbox" checked={Boolean(p.disponivel_venda)} onChange={(e) => void (async () => { try { await api(`/api/v2/${slug}/produtos/${p.id}/vitrine`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, disponivel_venda: e.target.checked } : x))); } catch (err) { setErro((err as Error).message); } })()} />
+                Vender no link
+              </label>
+            </div>
+          ))}
+          <h3 style={{ marginTop: 20 }}>Pedidos pelo link</h3>
+          {reservas.length === 0 && <p className="muted">Nenhum pedido ainda. Quando um cliente pedir pelo link, aparece aqui.</p>}
+          {reservas.map((r) => (
+            <div className="linha" key={r.id}>
+              <div>
+                <strong>{r.cliente_nome}</strong> ({r.cliente_telefone}) · {formatarPreco(Number(r.total))}
+                <div className="muted">
+                  {(r.produto_reserva_itens ?? []).map((i) => `${i.quantidade}× ${i.nome}`).join(', ')} · {r.forma_pagamento === 'pix' ? 'Pix' : r.forma_pagamento === 'cartao' ? 'Cartão' : 'Dinheiro'}
+                  {r.entrega_tipo === 'entrega' ? ` · Entrega: ${r.endereco ?? ''}${Number(r.taxa_entrega ?? 0) > 0 ? ` (taxa ${formatarPreco(Number(r.taxa_entrega))})` : ' (frete grátis)'}` : ' · Retirada na loja'}
+                </div>
+                <span className={`selo-status ${r.status === 'pago' || r.status === 'entregue' ? 'selo-ok' : r.status === 'cancelado' ? 'selo-erro' : 'selo-teste'}`}>{r.status === 'reservado' ? 'Aguardando confirmação' : r.status === 'pago' ? 'Pedido confirmado' : r.status === 'entregue' ? 'Entregue' : 'Cancelado'}</span>
+              </div>
+              {r.status !== 'cancelado' && (
+                <div className="acoes">
+                  {r.status === 'reservado' && <button className="btn" onClick={() => void (async () => { try { await api(`/api/v2/${slug}/reservas/${r.id}/confirmar`, { method: 'POST' }, token); await carregarVitrine(); setAviso('Pedido confirmado.'); } catch (err) { setErro((err as Error).message); } })()}>Confirmar pedido</button>}
+                  {r.status === 'pago' && <button className="btn btn-secundario" onClick={() => void (async () => { try { await api(`/api/v2/${slug}/reservas/${r.id}/confirmar`, { method: 'POST' }, token); await carregarVitrine(); setAviso('Pedido entregue.'); } catch (err) { setErro((err as Error).message); } })()}>Entregue</button>}
+                  <button className="btn btn-perigo" onClick={() => void (async () => { try { await api(`/api/v2/${slug}/reservas/${r.id}/cancelar`, { method: 'POST' }, token); await carregarVitrine(); setAviso('Pedido cancelado e estoque devolvido.'); } catch (err) { setErro((err as Error).message); } })()}>Cancelar</button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       )}
 
       {aba === 'financeiro' && !financeiro && <div className="card"><p className="muted">Carregando financeiro…</p></div>}

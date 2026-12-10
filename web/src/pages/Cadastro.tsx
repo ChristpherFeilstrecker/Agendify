@@ -27,9 +27,17 @@ interface Resultado {
   mesesGratis: number;
 }
 
+const TIPOS = [
+  { id: 'agendamento', nome: 'Horários', descricao: 'Atendo com hora marcada: salão, barbearia, estética, pilates...' },
+  { id: 'turmas', nome: 'Turmas', descricao: 'Dou aulas em turma: artes marciais, yoga, dança, música...' },
+  { id: 'loja', nome: 'Loja', descricao: 'Vendo produtos: vitrine online e pedidos pelo link' },
+  { id: 'comercio', nome: 'Comércio', descricao: 'Balcão e estoque: fruteira, ferragem, padaria, bar...' },
+] as const;
+
 export default function Cadastro() {
   const [params] = useSearchParams();
   const planoInicial = PLANOS.some((p) => p.id === params.get('plano')) ? (params.get('plano') as string) : 'intermediario';
+  const [tipo, setTipo] = useState<'agendamento' | 'turmas' | 'loja' | 'comercio'>('agendamento');
   const [nome, setNome] = useState('');
   const [endereco, setEndereco] = useState('');
   const [enderecoEditado, setEnderecoEditado] = useState(false);
@@ -52,7 +60,8 @@ export default function Cadastro() {
   const slugFinal = useMemo(() => slugDoNome(enderecoEditado ? endereco : nome), [endereco, enderecoEditado, nome]);
   const senhasConferem = confirmar.length > 0 && senha === confirmar;
   // Até 2 meses grátis: o segundo mês é para Intermediário ou Completo com site.
-  const mesesGratis = plano !== 'basico' && site && ia ? 2 : 1;
+  const mesesGratis = (tipo === 'agendamento' || tipo === 'turmas') && plano !== 'basico' && site && ia ? 2 : 1;
+  const comAgenda = tipo === 'agendamento' || tipo === 'turmas';
 
   async function cadastrar(ev: React.FormEvent) {
     ev.preventDefault();
@@ -66,14 +75,15 @@ export default function Cadastro() {
       const r = await api<{ empresa: { slug: string }; master: { nome_usuario: string } }>('/api/cadastro', {
         method: 'POST',
         body: JSON.stringify({
+          tipo,
           nome_exibicao: nome,
           slug: slugFinal,
           plano,
           whatsapp_telefone: whatsapp,
-          site_adicional: site,
-          atendente_ia: plano !== 'basico' && ia,
+          site_adicional: comAgenda && site,
+          atendente_ia: comAgenda && plano !== 'basico' && ia,
           ...(site && dominioOpcao !== 'nenhum' && dominioNome.trim() ? { dominio_tipo: dominioOpcao, dominio: dominioNome.trim().toLowerCase() } : {}),
-          tema_site: temaSite,
+          tema_site: tipo === 'turmas' ? 'e' : temaSite,
           master: { nome_usuario: usuario, email, senha },
         }),
       });
@@ -94,8 +104,8 @@ export default function Cadastro() {
 
   if (resultado) {
     const origem = window.location.origin;
-    const linkAdmin = `${origem}/admin/${resultado.slug}`;
-    const linkClientes = `${origem}/${resultado.slug}`;
+    const linkAdmin = tipo === 'comercio' ? `${origem}/v2/${resultado.slug}` : `${origem}/admin/${resultado.slug}`;
+    const linkClientes = tipo === 'loja' || tipo === 'comercio' ? `${origem}/produtos/${resultado.slug}` : `${origem}/${resultado.slug}`;
     const linkSite = `${origem}/${resultado.slug}/site`;
     return (
       <div className="container login-pagina">
@@ -116,7 +126,7 @@ export default function Cadastro() {
           <div className="links-empresa">
             <div>
               <strong>Seu acesso de admin</strong>
-              <p className="muted">É aqui que você cadastra profissionais, serviços e acompanha a agenda.</p>
+              <p className="muted">{tipo === 'loja' ? 'É aqui que você cadastra seus produtos e acompanha os pedidos.' : tipo === 'comercio' ? 'É aqui que você vende no balcão, controla o estoque e ativa sua vitrine online.' : tipo === 'turmas' ? 'É aqui que você cadastra turmas, alunos e acompanha as mensalidades.' : 'É aqui que você cadastra profissionais, serviços e acompanha a agenda.'}</p>
               <div className="link-linha">
                 <span><a href={linkAdmin} target="_blank" rel="noreferrer">{linkAdmin}</a></span>
                 <button className="btn btn-secundario btn-copiar" onClick={() => copiar(linkAdmin, 'admin')}>{copiado === 'admin' ? 'Copiado!' : 'Copiar'}</button>
@@ -124,7 +134,7 @@ export default function Cadastro() {
             </div>
             <div>
               <strong>Link pros seus clientes</strong>
-              <p className="muted">Esse é o link que você manda pras clientes agendarem o serviço.</p>
+              <p className="muted">{tipo === 'loja' || tipo === 'comercio' ? 'Esse é o link da sua vitrine: seus clientes veem os produtos e fazem o pedido.' : tipo === 'turmas' ? 'Esse é o link que você manda para os alunos garantirem vaga nas turmas.' : 'Esse é o link que você manda pras clientes agendarem o serviço.'}</p>
               <div className="link-linha">
                 <span><a href={linkClientes} target="_blank" rel="noreferrer">{linkClientes}</a></span>
                 <button className="btn btn-secundario btn-copiar" onClick={() => copiar(linkClientes, 'clientes')}>{copiado === 'clientes' ? 'Copiado!' : 'Copiar'}</button>
@@ -162,6 +172,15 @@ export default function Cadastro() {
           </div>
         </div>
         <form onSubmit={cadastrar}>
+          <label>O que é o teu negócio?</label>
+          <div className="temas-site">
+            {TIPOS.map((t) => (
+              <button key={t.id} type="button" className={`tema-site-opcao${tipo === t.id ? ' selecionado' : ''}`} onClick={() => setTipo(t.id)}>
+                <strong>{t.nome}</strong>
+                <small>{t.descricao}</small>
+              </button>
+            ))}
+          </div>
           <label>Nome da empresa</label>
           <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Salão da Maria" required />
           <label>Endereço do seu link</label>
@@ -171,7 +190,7 @@ export default function Cadastro() {
             placeholder="salao-da-maria"
             required
           />
-          <p className="muted">Seu link de agendamento vai ser pw.tec.br/{slugFinal || 'sua-empresa'}</p>
+          <p className="muted">Seu link vai ser pw.tec.br/{slugFinal || 'sua-empresa'}{tipo === 'loja' || tipo === 'comercio' ? ' (vitrine em /produtos)' : ''}</p>
           <label>WhatsApp da empresa</label>
           <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" required />
           <label>Plano</label>
@@ -180,14 +199,18 @@ export default function Cadastro() {
               <option key={p.id} value={p.id}>{p.nome} — {p.preco} · {p.descricao}</option>
             ))}
           </select>
-          <label className="check-linha">
-            <input type="checkbox" checked={site} onChange={(e) => setSite(e.target.checked)} />
-            Quero também o site do meu salão (+R$ 9,90/mês, grátis no teste)
-          </label>
-          <label className="check-linha">
-            <input type="checkbox" checked={ia} disabled={plano === 'basico'} onChange={(e) => setIa(e.target.checked)} />
-            Quero o atendente IA no WhatsApp (+R$ 49,90/mês, pago desde o primeiro mês{plano === 'basico' ? '; disponível no Intermediário e no Completo' : ''})
-          </label>
+          {comAgenda && (
+            <>
+              <label className="check-linha">
+                <input type="checkbox" checked={site} onChange={(e) => setSite(e.target.checked)} />
+                Quero também o site do meu negócio (+R$ 9,90/mês, grátis no teste)
+              </label>
+              <label className="check-linha">
+                <input type="checkbox" checked={ia} disabled={plano === 'basico'} onChange={(e) => setIa(e.target.checked)} />
+                Quero o atendente IA no WhatsApp (+R$ 49,90/mês, pago desde o primeiro mês{plano === 'basico' ? '; disponível no Intermediário e no Completo' : ''})
+              </label>
+            </>
+          )}
           {mesesGratis === 2 ? (
             <p className="ok">Você ganhou 2 meses grátis de plano + site: {plano === 'completo' ? 'Completo' : 'Intermediário'} + site + atendente IA.</p>
           ) : (

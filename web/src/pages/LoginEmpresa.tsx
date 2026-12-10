@@ -21,6 +21,10 @@ export default function LoginEmpresa() {
   useEffect(() => {
     api<Empresa>(`/api/empresas/${slug}`)
       .then((e) => {
+        if (e.tipo === 'loja' || e.tipo === 'comercio') {
+          navigate(`/produtos/${slug}`, { replace: true });
+          return;
+        }
         setEmpresa(e);
         aplicarCores(e);
         salvarBrandingCache(slug, e);
@@ -29,7 +33,7 @@ export default function LoginEmpresa() {
       })
       .catch((err: Error) => setErro(err.message))
       .finally(() => setCarregando(false));
-  }, [slug]);
+  }, [slug, navigate]);
 
   async function entrar(ev: React.FormEvent) {
     ev.preventDefault();
