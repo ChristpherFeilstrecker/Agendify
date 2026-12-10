@@ -114,6 +114,7 @@ export default function ProdutosEmpresa() {
             <p className="muted">Você paga {reserva.forma_pagamento === 'cartao' ? 'no cartão' : 'em dinheiro'} {reserva.entrega_tipo === 'entrega' ? 'na entrega' : 'na retirada'}.</p>
           )}
           <div className="acoes">
+            {ehLoja && <Link className="btn" to={`/compras/${slug}`}>Ver minhas compras</Link>}
             {!ehLoja && <Link className="btn" to={`/servicos/${slug}`}>Agendar um horário</Link>}
             <Link className="btn btn-secundario" to={`/${slug}`}>Voltar</Link>
           </div>
@@ -124,7 +125,12 @@ export default function ProdutosEmpresa() {
 
   return (
     <div className="container">
-      {!ehLoja && (
+      {ehLoja ? (
+        <nav className="abas-cliente">
+          <Link className="ativa" to={`/produtos/${slug}`}>Produtos</Link>
+          <Link to={`/compras/${slug}`}>Minhas compras</Link>
+        </nav>
+      ) : (
         <nav className="abas-cliente">
           <Link to={`/servicos/${slug}`}>Agendar</Link>
           <Link className="ativa" to={`/produtos/${slug}`}>Produtos</Link>

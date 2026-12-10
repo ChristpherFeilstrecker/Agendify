@@ -14,6 +14,7 @@ import Representantes from './pages/Representantes';
 import ComercioApp from './pages/ComercioApp';
 import SiteEmpresa from './pages/SiteEmpresa';
 import ProdutosEmpresa from './pages/ProdutosEmpresa';
+import ComprasEmpresa from './pages/ComprasEmpresa';
 import Privacidade from './pages/Privacidade';
 
 function NaoEncontrado() {
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="/agendamento/:empresa" element={<Agendamento />} />
         <Route path="/meus-agendamentos/:empresa" element={<MeusAgendamentos />} />
         <Route path="/produtos/:empresa" element={<ProdutosEmpresa />} />
+        <Route path="/compras/:empresa" element={<ComprasEmpresa />} />
         <Route path="/:empresa/site" element={<SiteEmpresa />} />
         <Route path="/:codigo/cadastro" element={<RepresentanteArea />} />
         <Route path="/:empresa" element={<LoginEmpresa />} />

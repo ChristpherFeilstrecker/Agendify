@@ -206,6 +206,31 @@ router.post(
 );
 
 router.get(
+  '/:slug/compras',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    const clienteId = typeof req.query.cliente_id === 'string' ? req.query.cliente_id : '';
+    const telefone = typeof req.query.telefone === 'string' ? somenteDigitos(req.query.telefone) : '';
+    if (!clienteId && !telefone) throw badRequest('Informe o cliente');
+    let query = db()
+      .from('produto_reservas')
+      .select('id, status, forma_pagamento, total, criado_em, pago_em, produto_reserva_itens(nome, quantidade, valor_unitario)')
+      .eq('empresa_id', empresa.id)
+      .order('criado_em', { ascending: false })
+      .limit(50);
+    query = clienteId ? query.eq('cliente_id', clienteId) : query.eq('cliente_telefone', telefone);
+    const { data, error } = await query;
+    if (error) throw error;
+    const compras = data ?? [];
+    res.json({
+      reservados: compras.filter((c) => c.status === 'reservado'),
+      comprados: compras.filter((c) => c.status === 'pago' || c.status === 'entregue'),
+      cancelados: compras.filter((c) => c.status === 'cancelado'),
+    });
+  }),
+);
+
+router.get(
   '/:slug/profissionais',
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
