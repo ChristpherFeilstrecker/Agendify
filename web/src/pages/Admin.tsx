@@ -2598,10 +2598,12 @@ export default function Admin() {
                     <div className={`preview-escala site-tema-${formSite.tema}`} style={{ '--cor-primaria': empresaPublica?.cor_primaria ?? perfil.cor_primaria ?? '#7C3AED', '--cor-secundaria': empresaPublica?.cor_secundaria ?? perfil.cor_secundaria ?? '#7C3AED' } as React.CSSProperties}>
                       <main className="site-corpo">
                         <section>
-                          <h2>{formSite.sobre_titulo || padrao[formSite.tema].titulo}</h2>
                           <div className="site-sobre-nos">
                             {foto && <img src={foto} alt="" />}
-                            <p style={{ whiteSpace: 'pre-line' }}>{formSite.sobre || padrao[formSite.tema].texto}</p>
+                            <div className="site-sobre-texto">
+                              <h2>{formSite.sobre_titulo || padrao[formSite.tema].titulo}</h2>
+                              <p style={{ whiteSpace: 'pre-line' }}>{formSite.sobre || padrao[formSite.tema].texto}</p>
+                            </div>
                           </div>
                         </section>
                       </main>

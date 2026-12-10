@@ -253,12 +253,14 @@ export default function SiteEmpresa() {
 
       <main className="site-corpo">
         <section>
-          <h2>{conteudo?.sobre_titulo || SOBRE_PADRAO[tema].titulo}</h2>
           <div className="site-sobre-nos">
             {(conteudo?.foto_fachada_url || (academia && conteudo?.foto_capa_url)) && (
               <img src={conteudo?.foto_fachada_url || conteudo?.foto_capa_url || ''} alt={`Fachada de ${empresa.nome_exibicao}`} loading="lazy" />
             )}
-            <p style={{ whiteSpace: 'pre-line' }}>{conteudo?.sobre || SOBRE_PADRAO[tema].texto}</p>
+            <div className="site-sobre-texto">
+              <h2>{conteudo?.sobre_titulo || SOBRE_PADRAO[tema].titulo}</h2>
+              <p style={{ whiteSpace: 'pre-line' }}>{conteudo?.sobre || SOBRE_PADRAO[tema].texto}</p>
+            </div>
           </div>
         </section>
 
