@@ -599,3 +599,19 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .preview-sobre-cel .preview-escala { height: 640px; }
 .preview-sobre-cel .site-sobre-nos { grid-template-columns: 1fr; }
 .preview-sobre .site-corpo, .preview-sobre-cel .site-corpo { padding-top: 20px; }
+
+/* Preview das secoes do site (promocoes, combos, destaques, fotos, depoimentos, rodape) */
+.preview-secao { aspect-ratio: 1920 / 600; background: #fff; }
+.preview-secao .preview-escala { height: 600px; }
+.preview-secao-alta { aspect-ratio: 1920 / 780; }
+.preview-secao-alta .preview-escala { height: 780px; }
+.preview-secao-baixa { aspect-ratio: 1920 / 400; }
+.preview-secao-baixa .preview-escala { height: 400px; }
+.preview-secao-cel { aspect-ratio: 390 / 820; background: #fff; }
+.preview-secao-cel .preview-escala { height: 820px; }
+.preview-secao-cel-alta { aspect-ratio: 390 / 1080; }
+.preview-secao-cel-alta .preview-escala { height: 1080px; }
+.preview-secao-cel-baixa { aspect-ratio: 390 / 560; }
+.preview-secao-cel-baixa .preview-escala { height: 560px; }
+.preview-secao .site-corpo, .preview-secao-cel .site-corpo { padding-top: 20px; }
+.preview-celular .site-destaques { grid-template-columns: repeat(2, 1fr); }

@@ -228,6 +228,7 @@ export default function Admin() {
   const [secaoSiteAberta, setSecaoSiteAberta] = useState<string | null>(null);
   const [previewCapa, setPreviewCapa] = useState(false);
   const [previewSobre, setPreviewSobre] = useState(false);
+  const [previewSecaoSite, setPreviewSecaoSite] = useState<string | null>(null);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
@@ -616,6 +617,262 @@ export default function Admin() {
     suporte: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>),
     produtos: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>),
     folgas: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>),
+  };
+
+  // ---- Preview das seções do site (mesmo padrão da Capa e do Sobre nós) ----
+  const academiaPreview = formSite.tema === 'e';
+  const estiloPreviewSecao = { '--cor-primaria': empresaPublica?.cor_primaria ?? perfil.cor_primaria ?? '#7C3AED', '--cor-secundaria': empresaPublica?.cor_secundaria ?? perfil.cor_secundaria ?? '#7C3AED' } as React.CSSProperties;
+  const precoOriginalPreview = (servicoId: string) => {
+    const sv = servicos.find((x) => x.id === servicoId);
+    if (!sv) return null;
+    const precos = (sv.profissional_servicos ?? []).filter((v) => v.preco != null).map((v) => Number(v.preco));
+    return precos.length ? Math.min(...precos) : Number(sv.preco);
+  };
+  const DIAS_PREVIEW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const horariosAgrupadosPreview = (() => {
+    const porDia = [1, 2, 3, 4, 5, 6, 0].map((d) => {
+      const h = formSite.horarios_funcionamento.find((x) => x.dia_semana === d);
+      return { dia: d, faixa: h?.aberto && h.abre && h.fecha ? `${h.abre}–${h.fecha}` : 'Fechado' };
+    });
+    const grupos: { dias: number[]; faixa: string }[] = [];
+    for (const h of porDia) {
+      const ultimo = grupos[grupos.length - 1];
+      if (ultimo && ultimo.faixa === h.faixa) ultimo.dias.push(h.dia);
+      else grupos.push({ dias: [h.dia], faixa: h.faixa });
+    }
+    return grupos.map((g) => ({
+      rotulo: g.dias.length === 1 ? DIAS_PREVIEW[g.dias[0]] : g.dias.length === 2 ? `${DIAS_PREVIEW[g.dias[0]]} e ${DIAS_PREVIEW[g.dias[1]].toLowerCase()}` : `${DIAS_PREVIEW[g.dias[0]]} a ${DIAS_PREVIEW[g.dias[g.dias.length - 1]].toLowerCase()}`,
+      faixa: g.faixa,
+    }));
+  })();
+  const formatarTelefonePreview = (digitos: string) => {
+    const d = digitos.replace(/\D/g, '');
+    const nacional = d.startsWith('55') ? d.slice(2) : d;
+    if (nacional.length === 11) return `(${nacional.slice(0, 2)}) ${nacional.slice(2, 7)}-${nacional.slice(7)}`;
+    if (nacional.length === 10) return `(${nacional.slice(0, 2)}) ${nacional.slice(2, 6)}-${nacional.slice(6)}`;
+    return digitos;
+  };
+  const whatsappPreview = (perfil.whatsapp_telefone ?? '').replace(/\D/g, '');
+  const redesPreview = [
+    formSite.instagram ? { nome: 'Instagram', url: formSite.instagram.startsWith('http') ? formSite.instagram : `https://instagram.com/${formSite.instagram.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg> } : null,
+    formSite.facebook ? { nome: 'Facebook', url: formSite.facebook.startsWith('http') ? formSite.facebook : `https://facebook.com/${formSite.facebook.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14 9h3l-.5 3H14v9h-3.5v-9H8V9h2.5V7.1C10.5 4.6 12 3 14.6 3H17v3h-1.8c-.9 0-1.2.4-1.2 1.2V9Z" /></svg> } : null,
+    formSite.tiktok ? { nome: 'TikTok', url: formSite.tiktok.startsWith('http') ? formSite.tiktok : `https://tiktok.com/@${formSite.tiktok.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 3c.4 2 1.8 3.6 3.9 3.9v3c-1.5 0-2.9-.5-3.9-1.3v6.6c0 3.4-2.4 5.8-5.6 5.8A5.5 5.5 0 0 1 5.5 15c0-3.2 2.6-5.6 5.9-5.4v3.1c-1.5-.3-2.8.7-2.8 2.3 0 1.4 1.1 2.5 2.5 2.5 1.5 0 2.5-1.1 2.5-2.8V3h3Z" /></svg> } : null,
+    formSite.youtube ? { nome: 'YouTube', url: formSite.youtube.startsWith('http') ? formSite.youtube : `https://youtube.com/@${formSite.youtube.replace('@', '')}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12s0-3.3-.4-4.8a2.5 2.5 0 0 0-1.8-1.8C18.3 5 12 5 12 5s-6.3 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.7 2 12 2 12s0 3.3.4 4.8c.2.9.9 1.6 1.8 1.8 1.5.4 7.8.4 7.8.4s6.3 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.5.4-4.8.4-4.8ZM10 15.5v-7l6 3.5-6 3.5Z" /></svg> } : null,
+    whatsappPreview ? { nome: 'WhatsApp', url: `https://wa.me/${whatsappPreview}`, icone: <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2Z" /></svg> } : null,
+  ].filter(Boolean) as { nome: string; url: string; icone: React.ReactNode }[];
+  const botaoPreviewSecao = (chave: string) => (
+    <div className="preview-bloco">
+      <button type="button" className="btn btn-secundario" onClick={() => setPreviewSecaoSite(chave)}>Ver preview</button>
+      <p className="preview-legenda">Preview: veja como fica no site.</p>
+    </div>
+  );
+  const conteudoPreviewSecao = (chave: string): { conteudo: React.ReactNode; vazio?: string } => {
+    const escala = (interno: React.ReactNode) => (
+      <div className={`preview-escala site-empresa site-tema-${formSite.tema}`} style={estiloPreviewSecao}>{interno}</div>
+    );
+    const corpo = (secao: React.ReactNode) => escala(<main className="site-corpo">{secao}</main>);
+    if (chave === 'promocoes') {
+      if (!formSite.promocoes_ativo) return { conteudo: null, vazio: 'Esta seção está desligada: ligue "Mostrar promoções no site" para ela aparecer.' };
+      if (promocoesSite.length === 0) return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+      return { conteudo: corpo(
+        <section>
+          <h2>{academiaPreview ? 'Planos e ofertas' : 'Promoções'}</h2>
+          <div className="site-grade">
+            {promocoesSite.map((p) => {
+              const original = precoOriginalPreview(p.servico_id);
+              return (
+                <article className="site-card site-promocao" key={p.id}>
+                  <span className="site-promo-selo">Promoção</span>
+                  <h3>{p.titulo}</h3>
+                  <p className="site-promo-servico">{p.servico_nome}</p>
+                  {p.descricao && <p>{p.descricao}</p>}
+                  <p className="site-preco">
+                    {original != null && original > p.preco_promocional && <span className="site-preco-antigo">{formatarPreco(original)}</span>}
+                    {formatarPreco(p.preco_promocional)}
+                  </p>
+                  <span className="btn">Agendar</span>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) };
+    }
+    if (chave === 'combos') {
+      const planosPreview = academiaPreview ? (mensalidades?.planos ?? []) : [];
+      if (!formSite.combos_ativo && planosPreview.length === 0) return { conteudo: null, vazio: 'Esta seção está desligada: ligue "Mostrar combos no site" para ela aparecer.' };
+      if (combosSite.length === 0 && planosPreview.length === 0) return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+      return { conteudo: corpo(
+        <section>
+          <h2>{academiaPreview ? 'Planos' : 'Combos especiais'}</h2>
+          <div className="site-grade">
+            {planosPreview.map((p) => (
+              <article className="site-card site-combo" key={p.id}>
+                <h3>{p.nome}</h3>
+                <p className="site-preco">{formatarPreco(p.valor)}/mês</p>
+                <span className="btn">Quero esse plano</span>
+              </article>
+            ))}
+            {(formSite.combos_ativo ? combosSite : []).map((c) => (
+              <article className="site-card site-combo" key={c.id}>
+                <h3>{c.titulo}</h3>
+                {c.descricao && <p>{c.descricao}</p>}
+                <ul className="site-combo-servicos">
+                  {c.servicos.map((sv) => <li key={sv.id}>{sv.nome}</li>)}
+                </ul>
+                <p className="site-preco">{formatarPreco(c.preco)}</p>
+                <span className="btn">{whatsappPreview ? 'Agendar combo' : 'Agendar'}</span>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) };
+    }
+    if (chave === 'destaques') {
+      if (!formSite.destaques_ativo) return { conteudo: null, vazio: 'Esta seção está desligada: ligue "Mostrar destaques do Instagram no site" para ela aparecer.' };
+      if (destaquesSite.length === 0) return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+      const categorias = [...new Set(destaquesSite.map((d) => d.categoria).filter(Boolean))];
+      return { conteudo: corpo(
+        <section>
+          <h2>Destaques do Instagram</h2>
+          {categorias.length > 1 && (
+            <div className="site-filtros">
+              <button type="button" className="site-filtro ativo">Todas</button>
+              {categorias.map((c) => <button type="button" key={c} className="site-filtro">{c}</button>)}
+            </div>
+          )}
+          <div className="site-destaques">
+            {destaquesSite.map((d) => (
+              <figure className="site-destaque" key={d.id}>
+                <img src={d.imagem_url} alt={d.legenda || 'Publicação no Instagram'} />
+                {d.legenda && <p>{d.legenda}</p>}
+              </figure>
+            ))}
+          </div>
+          {formSite.instagram && (
+            <p className="site-seguir"><span className="btn">Seguir no Instagram</span></p>
+          )}
+        </section>
+      ) };
+    }
+    if (chave === 'fotos') {
+      const fotos = formSite.fotos.filter(Boolean);
+      if (fotos.length === 0) return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+      return { conteudo: corpo(
+        <section>
+          <h2>{academiaPreview ? 'O tatame' : 'Nosso trabalho'}</h2>
+          <div className="site-fotos">
+            {fotos.map((f, i) => <img key={i} src={f} alt={`Foto ${i + 1}`} />)}
+          </div>
+        </section>
+      ) };
+    }
+    if (chave === 'depoimentos') {
+      const deps = formSite.depoimentos.filter((d) => d.nome.trim() || d.texto.trim());
+      if (deps.length === 0) return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+      return { conteudo: corpo(
+        <section>
+          <h2>{academiaPreview ? 'Quem treina aqui' : 'O que dizem os clientes'}</h2>
+          <div className="site-grade">
+            {deps.map((d, i) => (
+              <article className="site-card site-depoimento" key={i}>
+                <p className="site-estrelas" aria-label="5 estrelas">★★★★★</p>
+                <p>“{d.texto}”</p>
+                <p className="site-depoimento-nome">
+                  {d.foto_url && <img className="site-depoimento-foto" src={d.foto_url} alt={d.nome} />}
+                  {d.nome}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) };
+    }
+    if (chave === 'horario') {
+      return { conteudo: escala(
+        <footer className="site-rodape">
+          <div className="site-rodape-colunas">
+            <div>
+              <strong>Horários de funcionamento</strong>
+              <div className="site-horarios">
+                {horariosAgrupadosPreview.map((h) => (
+                  <p key={h.rotulo}><span>{h.rotulo}</span><strong>{h.faixa}</strong></p>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="site-credito">Desenvolvido por Plin Web</p>
+        </footer>
+      ) };
+    }
+    if (chave === 'redes') {
+      const temAlgo = Boolean(formSite.endereco || redesPreview.length > 0 || whatsappPreview || formSite.email_contato);
+      if (!temAlgo) return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+      return { conteudo: escala(
+        <footer className="site-rodape">
+          <div className="site-rodape-colunas">
+            {formSite.endereco && (
+              <div className="site-rodape-contato">
+                <strong>Endereço</strong>
+                <p><span className="site-endereco-rodape site-endereco-mapa"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" /></svg>{formSite.endereco}</span></p>
+              </div>
+            )}
+            {redesPreview.length > 0 && (
+              <div className="site-rodape-contato">
+                <strong>Redes Sociais</strong>
+                <div className="site-redes">
+                  {redesPreview.map((r) => (
+                    <a key={r.nome} href={r.url} target="_blank" rel="noreferrer" aria-label={r.nome} title={r.nome}>{r.icone}</a>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="site-rodape-contato">
+              <strong>Contato</strong>
+              {whatsappPreview && <p><span>Telefone</span><span className="site-endereco-rodape">{formatarTelefonePreview(whatsappPreview)}</span></p>}
+              {formSite.email_contato && <p><span>E-mail</span><span className="site-endereco-rodape">{formSite.email_contato}</span></p>}
+            </div>
+          </div>
+          <p className="site-credito">Desenvolvido por Plin Web</p>
+        </footer>
+      ) };
+    }
+    return { conteudo: null, vazio: 'Esta seção não aparece no site enquanto estiver vazia.' };
+  };
+  const modalPreviewSecao = () => {
+    if (!previewSecaoSite) return null;
+    const titulos: Record<string, string> = { promocoes: 'Preview das Promoções', combos: 'Preview dos Combos', destaques: 'Preview dos Destaques do Instagram', fotos: 'Preview das Fotos do trabalho', depoimentos: 'Preview dos Depoimentos', horario: 'Preview do Horário de atendimento', redes: 'Preview das Redes sociais e endereço' };
+    const classes: Record<string, { desktop: string; celular: string }> = {
+      promocoes: { desktop: 'preview-secao', celular: 'preview-secao-cel preview-secao-cel-alta' },
+      combos: { desktop: 'preview-secao', celular: 'preview-secao-cel preview-secao-cel-alta' },
+      destaques: { desktop: 'preview-secao preview-secao-alta', celular: 'preview-secao-cel preview-secao-cel-alta' },
+      fotos: { desktop: 'preview-secao preview-secao-alta', celular: 'preview-secao-cel preview-secao-cel-alta' },
+      depoimentos: { desktop: 'preview-secao', celular: 'preview-secao-cel preview-secao-cel-alta' },
+      horario: { desktop: 'preview-secao preview-secao-baixa', celular: 'preview-secao-cel preview-secao-cel-baixa' },
+      redes: { desktop: 'preview-secao preview-secao-baixa', celular: 'preview-secao-cel preview-secao-cel-baixa' },
+    };
+    const { conteudo, vazio } = conteudoPreviewSecao(previewSecaoSite);
+    const cls = classes[previewSecaoSite] ?? classes.promocoes;
+    return (
+      <div className="modal-fundo" onClick={() => setPreviewSecaoSite(null)}>
+        <div className="modal modal-preview-capa" onClick={(e) => e.stopPropagation()}>
+          <h2>{titulos[previewSecaoSite] ?? 'Preview'}</h2>
+          {vazio ? (
+            <p className="muted">{vazio}</p>
+          ) : (
+            <>
+              <h3>No computador</h3>
+              <div className={`preview-desktop ${cls.desktop}`}>{conteudo}</div>
+              <h3 style={{ marginTop: 16 }}>No celular</h3>
+              <div className={`preview-celular ${cls.celular}`}>{conteudo}</div>
+            </>
+          )}
+          <div className="acoes" style={{ marginTop: 16 }}>
+            <button type="button" className="btn btn-secundario" onClick={() => setPreviewSecaoSite(null)}>Fechar</button>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -2661,6 +2918,7 @@ export default function Admin() {
                 setFormPromocao({ servico_id: '', titulo: '', descricao: '', preco: '' });
                 await recarregarComponentesSite();
               }, 'Promoção adicionada.')}>Adicionar promoção</button>
+              {botaoPreviewSecao('promocoes')}
 
                             </SecaoSite>
               <SecaoSite titulo="Combos" opcional aberta={secaoSiteAberta === 'combos'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'combos' ? null : 'combos')}>
@@ -2703,6 +2961,7 @@ export default function Admin() {
                 setFormCombo({ titulo: '', descricao: '', preco: '', servico_ids: [] });
                 await recarregarComponentesSite();
               }, 'Combo adicionado.')}>Adicionar combo</button>
+              {botaoPreviewSecao('combos')}
 
                             </SecaoSite>
               <SecaoSite titulo="Destaques do Instagram" opcional aberta={secaoSiteAberta === 'destaques-do-instagram'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'destaques-do-instagram' ? null : 'destaques-do-instagram')}>
@@ -2722,19 +2981,28 @@ export default function Admin() {
                   <button className="btn btn-perigo" type="button" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/site/destaques/${d.id}`, { method: 'DELETE' }, token); await recarregarComponentesSite(); }, 'Destaque removido.')}>Remover</button>
                 </div>
               ))}
-              <CampoImagem rotulo="Foto do destaque" valor={formDestaque.imagem_url} aoMudar={(v) => setFormDestaque({ ...formDestaque, imagem_url: v })} aoEnviar={enviarImagem} />
-              <div className="grade-campos grade-2">
-                <div><label>Categoria (vira filtro no site)</label><input value={formDestaque.categoria} onChange={(e) => setFormDestaque({ ...formDestaque, categoria: e.target.value })} placeholder="Ex.: Cabelos" list="categorias-destaques" /><datalist id="categorias-destaques">{[...new Set(destaquesSite.map((d) => d.categoria).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist></div>
-                <div><label>Link da postagem no Instagram</label><input value={formDestaque.link} onChange={(e) => setFormDestaque({ ...formDestaque, link: e.target.value })} placeholder="https://instagram.com/p/…" /></div>
+              <div className="capa-colunas">
+                <div className="capa-coluna">
+                  <CampoImagem rotulo="Foto do destaque" valor={formDestaque.imagem_url} aoMudar={(v) => setFormDestaque({ ...formDestaque, imagem_url: v })} aoEnviar={enviarImagem} />
+                </div>
+                <div className="capa-coluna capa-coluna-direita">
+                  <div className="capa-campos">
+                    <div className="grade-campos grade-2">
+                      <div><label>Categoria (vira filtro no site)</label><input value={formDestaque.categoria} onChange={(e) => setFormDestaque({ ...formDestaque, categoria: e.target.value })} placeholder="Ex.: Cabelos" list="categorias-destaques" /><datalist id="categorias-destaques">{[...new Set(destaquesSite.map((d) => d.categoria).filter(Boolean))].map((c) => <option key={c} value={c} />)}</datalist></div>
+                      <div><label>Link da postagem no Instagram</label><input value={formDestaque.link} onChange={(e) => setFormDestaque({ ...formDestaque, link: e.target.value })} placeholder="https://instagram.com/p/…" /></div>
+                    </div>
+                    <label>Legenda</label>
+                    <input value={formDestaque.legenda} onChange={(e) => setFormDestaque({ ...formDestaque, legenda: e.target.value })} placeholder="Ex.: Mechas iluminadas com acabamento natural" />
+                    <button className="btn btn-secundario" type="button" style={{ marginTop: 10 }} onClick={() => void acao(async () => {
+                      if (!formDestaque.imagem_url) throw new Error('Envie a foto do destaque.');
+                      await api(`/api/admin/${slug}/site/destaques`, { method: 'POST', body: JSON.stringify({ imagem_url: formDestaque.imagem_url, categoria: formDestaque.categoria.trim(), legenda: formDestaque.legenda.trim(), link: formDestaque.link.trim() }) }, token);
+                      setFormDestaque({ imagem_url: '', categoria: '', legenda: '', link: '' });
+                      await recarregarComponentesSite();
+                    }, 'Destaque adicionado.')}>Adicionar destaque</button>
+                  </div>
+                  {botaoPreviewSecao('destaques')}
+                </div>
               </div>
-              <label>Legenda</label>
-              <input value={formDestaque.legenda} onChange={(e) => setFormDestaque({ ...formDestaque, legenda: e.target.value })} placeholder="Ex.: Mechas iluminadas com acabamento natural" />
-              <button className="btn btn-secundario" type="button" onClick={() => void acao(async () => {
-                if (!formDestaque.imagem_url) throw new Error('Envie a foto do destaque.');
-                await api(`/api/admin/${slug}/site/destaques`, { method: 'POST', body: JSON.stringify({ imagem_url: formDestaque.imagem_url, categoria: formDestaque.categoria.trim(), legenda: formDestaque.legenda.trim(), link: formDestaque.link.trim() }) }, token);
-                setFormDestaque({ imagem_url: '', categoria: '', legenda: '', link: '' });
-                await recarregarComponentesSite();
-              }, 'Destaque adicionado.')}>Adicionar destaque</button>
 
                             </SecaoSite>
               <SecaoSite titulo="Fotos do trabalho" opcional aberta={secaoSiteAberta === 'fotos-do-trabalho'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'fotos-do-trabalho' ? null : 'fotos-do-trabalho')}>
@@ -2801,6 +3069,7 @@ export default function Admin() {
                 <div><label>Endereço (rodapé do site)</label><input value={formSite.endereco} onChange={(e) => setFormSite({ ...formSite, endereco: e.target.value })} /></div>
               </div>
                             </SecaoSite>
+              {modalPreviewSecao()}
               <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin. O modelo muda só o visual, o endereço do site continua o mesmo.</p>
               <button className="btn" type="submit">{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar site'}</button>
             </form>
