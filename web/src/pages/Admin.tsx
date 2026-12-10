@@ -2535,6 +2535,7 @@ export default function Admin() {
                   const corBotao = empresaPublica?.cor_primaria ?? perfil.cor_primaria ?? '#7C3AED';
                   const conteudo = (
                     <div className={`preview-escala site-tema-${formSite.tema}`} style={{ '--cor-primaria': corBotao, '--cor-secundaria': empresaPublica?.cor_secundaria ?? perfil.cor_secundaria ?? corBotao } as React.CSSProperties}>
+                      <div className="site-topo"><strong>{nome}</strong></div>
                       <header className="site-capa">
                         <img className="site-capa-img" src={img} alt="" />
                         <div className="site-capa-conteudo">
