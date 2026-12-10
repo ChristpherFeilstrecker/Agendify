@@ -549,3 +549,12 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .site-tema-d .site-prof-descricao { color: #f3f4f6; }
 .site-tema-d .site-rodape { color: #f3f4f6; }
 .site-tema-d .site-rodape .site-credito, .site-tema-d .site-rodape .site-credito a { color: #f3f4f6; }
+
+/* Seções recolhíveis da aba Site */
+.secao-site { border: 1px solid var(--borda); border-radius: 14px; margin: 10px 0; overflow: hidden; background: #fff; }
+.secao-site-cabecalho { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 16px; background: none; border: none; cursor: pointer; font-size: 16px; font-weight: 700; color: inherit; text-align: left; font-family: inherit; }
+.secao-site-opcional { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); border: 1px solid var(--borda); padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.secao-site-seta { margin-left: auto; flex: none; transition: transform .2s; color: var(--muted); }
+.secao-site-opcional + .secao-site-seta { margin-left: 0; }
+.secao-site.aberta .secao-site-seta { transform: rotate(180deg); }
+.secao-site-corpo { padding: 6px 16px 16px; border-top: 1px solid var(--borda); }

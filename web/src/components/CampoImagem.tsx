@@ -9,8 +9,7 @@ interface Props {
   ajuda?: string;
 }
 
-/** Campo de imagem: enviar o arquivo (foto/print do banco, logo)
- *  ou colar uma URL. O envio preenche a URL automaticamente. */
+/** Campo de imagem: enviar o arquivo (foto/print do banco, logo). */
 export default function CampoImagem({ rotulo, valor, aoMudar, aoEnviar, ajuda }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -49,12 +48,6 @@ export default function CampoImagem({ rotulo, valor, aoMudar, aoEnviar, ajuda }:
         accept="image/png,image/jpeg,image/webp"
         style={{ display: 'none' }}
         onChange={(e) => void escolher(e.target.files?.[0])}
-      />
-      <input
-        value={valor}
-        onChange={(e) => aoMudar(e.target.value)}
-        placeholder="…ou cole a URL da imagem"
-        aria-label={`URL de ${rotulo}`}
       />
       {ajuda && <p className="muted">{ajuda}</p>}
       {erro && <p className="erro">{erro}</p>}

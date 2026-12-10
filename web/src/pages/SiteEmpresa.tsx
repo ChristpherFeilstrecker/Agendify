@@ -233,7 +233,7 @@ export default function SiteEmpresa() {
   const capasPadrao: Record<string, string> = { e: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg', a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680710441-f003b774.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680712555-2f28a475.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg' };
   const capaPadrao = capasPadrao[tema];
   const capaUrl = conteudo?.foto_capa_url || capaPadrao;
-  const fotosExibidas = conteudo?.fotos && conteudo.fotos.length > 0 ? conteudo.fotos : ['https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680715564-928aaf5f.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680717366-f31ba0d4.jpg', 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680718817-0e419596.jpg'];
+  const fotosExibidas = conteudo?.fotos ?? [];
 
   return (
     <div className={`site-empresa site-tema-${tema}`} style={{ '--cor-primaria': primaria, '--cor-secundaria': secundaria } as React.CSSProperties}>
@@ -421,12 +421,14 @@ export default function SiteEmpresa() {
           </section>
         )}
 
+        {fotosExibidas.length > 0 && (
         <section>
           <h2>{academia ? 'O tatame' : 'Nosso trabalho'}</h2>
           <div className="site-fotos">
             {fotosExibidas.map((f, i) => <img key={i} src={f} alt={`Foto ${i + 1} de ${empresa.nome_exibicao}`} loading="lazy" />)}
           </div>
         </section>
+        )}
 
         {depoimentos.length > 0 && (
           <section>
