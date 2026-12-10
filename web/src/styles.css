@@ -572,8 +572,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .preview-capa-botao { margin-top: 6px; padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 14px; }
 
 /* Preview da capa fiel ao site */
-.preview-desktop { border-radius: 14px; overflow: hidden; }
-.preview-celular { width: 250px; border-radius: 32px; border: 10px solid #111; overflow: hidden; margin: 0 auto; background: #111; }
-.preview-celular .site-capa { padding: 44px 14px 34px; }
-.preview-celular .site-capa h1 { font-size: 26px; }
-.preview-capa-real .site-logo { width: 64px; height: 64px; object-fit: contain; }
+.preview-desktop { container-type: inline-size; position: relative; aspect-ratio: 1280 / 380; border-radius: 14px; overflow: hidden; background: #111; }
+.preview-desktop .preview-escala { position: absolute; top: 0; left: 0; width: 1280px; height: 380px; transform-origin: top left; transform: scale(calc(100cqw / 1280px)); }
+.preview-celular { container-type: inline-size; position: relative; width: 250px; aspect-ratio: 390 / 460; border-radius: 32px; border: 10px solid #111; overflow: hidden; margin: 0 auto; background: #111; }
+.preview-celular .preview-escala { position: absolute; top: 0; left: 0; width: 390px; height: 460px; transform-origin: top left; transform: scale(calc(100cqw / 390px)); }
+.preview-escala .site-capa { height: 100%; box-sizing: border-box; }
