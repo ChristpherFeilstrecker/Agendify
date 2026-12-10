@@ -2516,9 +2516,6 @@ export default function Admin() {
 <label>Frase da capa (abaixo do nome do salão)</label>
               <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
               <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
-              <div className="grade-campos grade-2">
-                <div><label>Avaliação das clientes (ex.: 4,9)</label><input value={formSite.avaliacao} onChange={(e) => setFormSite({ ...formSite, avaliacao: e.target.value })} placeholder="Deixe vazio pra não mostrar" /></div>
-              </div>
                             </SecaoSite>
               <SecaoSite titulo="Sobre nós" aberta={secaoSiteAberta === 'sobre-n-s'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'sobre-n-s' ? null : 'sobre-n-s')}>
 <label>Sobre nós: título</label>
@@ -2655,6 +2652,9 @@ export default function Admin() {
                             </SecaoSite>
               <SecaoSite titulo="Depoimentos" opcional aberta={secaoSiteAberta === 'depoimentos'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'depoimentos' ? null : 'depoimentos')}>
 <p className="muted">Até 6 depoimentos.</p>
+              <div className="grade-campos grade-2">
+                <div><label>Avaliação das clientes (ex.: 4,9)</label><input value={formSite.avaliacao} onChange={(e) => setFormSite({ ...formSite, avaliacao: e.target.value })} placeholder="Deixe vazio pra não mostrar" /></div>
+              </div>
               {formSite.depoimentos.map((d, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
                   <div style={{ flex: 1 }}>
