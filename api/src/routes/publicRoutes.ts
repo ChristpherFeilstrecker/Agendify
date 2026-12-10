@@ -37,7 +37,7 @@ router.post(
         atendente_ia: z.boolean().default(false),
         dominio_tipo: z.enum(['plinweb', 'proprio']).optional(),
         dominio: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/).optional(),
-        tema_site: z.enum(['a', 'c', 'd', 'e']).default('a'),
+        tema_site: z.enum(['a', 'c', 'd', 'e']).optional(),
         master: z.object({
           nome_usuario: z.string().trim().min(2, 'Informe um nome de usuário'),
           email: z.string().email('E-mail inválido'),
