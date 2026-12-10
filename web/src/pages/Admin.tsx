@@ -77,11 +77,10 @@ function hojeISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function SecaoSite({ titulo, opcional, children }: { titulo: string; opcional?: boolean; children: ReactNode }) {
-  const [aberta, setAberta] = useState(false);
+function SecaoSite({ titulo, opcional, aberta, aoAlternar, children }: { titulo: string; opcional?: boolean; aberta: boolean; aoAlternar: () => void; children: ReactNode }) {
   return (
     <div className={`secao-site${aberta ? ' aberta' : ''}`}>
-      <button type="button" className="secao-site-cabecalho" onClick={() => setAberta(!aberta)} aria-expanded={aberta}>
+      <button type="button" className="secao-site-cabecalho" onClick={aoAlternar} aria-expanded={aberta}>
         <span>{titulo}</span>
         {opcional && <span className="secao-site-opcional">Opcional</span>}
         <svg className="secao-site-seta" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
@@ -226,6 +225,7 @@ export default function Admin() {
   const [formCombo, setFormCombo] = useState({ titulo: '', descricao: '', preco: '', servico_ids: [] as string[] });
   const [formDestaque, setFormDestaque] = useState({ imagem_url: '', categoria: '', legenda: '', link: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
+  const [secaoSiteAberta, setSecaoSiteAberta] = useState<string | null>(null);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
@@ -2479,7 +2479,7 @@ export default function Admin() {
               <p className="muted">Endereço do seu site: <strong>pw.tec.br/{slug}/site</strong> · <a href={`/${slug}/site`} target="_blank" rel="noreferrer">Ver como ficou</a></p>
               <p className="muted">Toque numa seção para abrir e editar. As seções marcadas como <strong>opcionais</strong> só aparecem no site quando têm conteúdo (foto, texto ou itens) — sem conteúdo, elas somem do site. As seções estão na mesma ordem em que aparecem no site.</p>
               <div className="acoes"><button className="btn" type="submit">{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar site'}</button></div>
-              <SecaoSite titulo="Domínio">
+              <SecaoSite titulo="Domínio" aberta={secaoSiteAberta === 'dominio'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'dominio' ? null : 'dominio')}>
                 <p className="muted">Domínio é o endereço do seu site na internet. Hoje ele é <strong>{dominioInfo?.endereco_atual ?? `pw.tec.br/${slug}/site`}</strong>. Com domínio próprio, ele fica com o seu nome (ex.: salaodamaria.com.br), mais profissional para divulgar.</p>
                 {dominioInfo?.dominio ? (
                   <p>{dominioInfo.tipo === 'plinweb' ? (dominioInfo.pendente ? <>Domínio <strong>{dominioInfo.dominio}</strong> reservado — o registro de 1 ano (R$ 40,00) está na sua mensalidade. Assim que o pagamento for confirmado, registramos no seu nome.</> : <>Domínio <strong>{dominioInfo.dominio}</strong> ativo até {dominioInfo.vencimento ? new Date(`${dominioInfo.vencimento}T12:00:00`).toLocaleDateString('pt-BR') : ''}. Avisamos no WhatsApp antes de vencer para renovar.</>) : <>Domínio <strong>{dominioInfo.dominio}</strong> — a PlinWeb configura seu site nesse endereço.</>}</p>
@@ -2501,7 +2501,7 @@ export default function Admin() {
                   </>
                 )}
                             </SecaoSite>
-              <SecaoSite titulo="Modelo do site">
+              <SecaoSite titulo="Modelo do site" aberta={secaoSiteAberta === 'modelo-do-site'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'modelo-do-site' ? null : 'modelo-do-site')}>
               <div className="temas-site">
                 {([['a', 'Elegante', 'Foto grande, visual de revista'], ['c', 'Minimalista', 'Limpo e suave, preços em cardápio'], ['d', 'Preto moderno', 'Estilo barbearia atual, fundo preto'], ['e', 'Academia', 'Artes marciais: modalidades, grade de horários e aula experimental']] as const).map(([valor, nome, desc]) => (
                   <button key={valor} type="button" className={`tema-site-opcao tema-${valor}${formSite.tema === valor ? ' selecionado' : ''}`} onClick={() => { setFormSite({ ...formSite, tema: valor }); void acao(async () => { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify({ tema: valor }) }, token); }, 'Modelo do site salvo.'); }}>
@@ -2512,7 +2512,7 @@ export default function Admin() {
                 ))}
               </div>
                             </SecaoSite>
-              <SecaoSite titulo="Capa">
+              <SecaoSite titulo="Capa" aberta={secaoSiteAberta === 'capa'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'capa' ? null : 'capa')}>
 <label>Frase da capa (abaixo do nome do salão)</label>
               <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
               <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
@@ -2520,14 +2520,14 @@ export default function Admin() {
                 <div><label>Avaliação das clientes (ex.: 4,9)</label><input value={formSite.avaliacao} onChange={(e) => setFormSite({ ...formSite, avaliacao: e.target.value })} placeholder="Deixe vazio pra não mostrar" /></div>
               </div>
                             </SecaoSite>
-              <SecaoSite titulo="Sobre nós">
+              <SecaoSite titulo="Sobre nós" aberta={secaoSiteAberta === 'sobre-n-s'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'sobre-n-s' ? null : 'sobre-n-s')}>
 <label>Sobre nós: título</label>
               <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
               <label>Sobre nós: texto</label>
               <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={4} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
               <CampoImagem rotulo="Foto da fachada (seção Sobre nós)" valor={formSite.foto_fachada_url} aoMudar={(v) => setFormSite({ ...formSite, foto_fachada_url: v })} aoEnviar={enviarImagem} />
                             </SecaoSite>
-              <SecaoSite titulo="Promoções" opcional>
+              <SecaoSite titulo="Promoções" opcional aberta={secaoSiteAberta === 'promocoes'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'promocoes' ? null : 'promocoes')}>
               <label className="check-linha">
                 <input type="checkbox" checked={formSite.promocoes_ativo} onChange={(e) => void alternarComponenteSite('promocoes_ativo', e.target.checked)} />
                 Mostrar promoções no site
@@ -2565,7 +2565,7 @@ export default function Admin() {
               }, 'Promoção adicionada.')}>Adicionar promoção</button>
 
                             </SecaoSite>
-              <SecaoSite titulo="Combos" opcional>
+              <SecaoSite titulo="Combos" opcional aberta={secaoSiteAberta === 'combos'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'combos' ? null : 'combos')}>
               <label className="check-linha">
                 <input type="checkbox" checked={formSite.combos_ativo} onChange={(e) => void alternarComponenteSite('combos_ativo', e.target.checked)} />
                 Mostrar combos no site
@@ -2607,7 +2607,7 @@ export default function Admin() {
               }, 'Combo adicionado.')}>Adicionar combo</button>
 
                             </SecaoSite>
-              <SecaoSite titulo="Destaques do Instagram" opcional>
+              <SecaoSite titulo="Destaques do Instagram" opcional aberta={secaoSiteAberta === 'destaques-do-instagram'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'destaques-do-instagram' ? null : 'destaques-do-instagram')}>
               <label className="check-linha">
                 <input type="checkbox" checked={formSite.destaques_ativo} onChange={(e) => void alternarComponenteSite('destaques_ativo', e.target.checked)} />
                 Mostrar destaques do Instagram no site
@@ -2639,7 +2639,7 @@ export default function Admin() {
               }, 'Destaque adicionado.')}>Adicionar destaque</button>
 
                             </SecaoSite>
-              <SecaoSite titulo="Fotos do trabalho" opcional>
+              <SecaoSite titulo="Fotos do trabalho" opcional aberta={secaoSiteAberta === 'fotos-do-trabalho'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'fotos-do-trabalho' ? null : 'fotos-do-trabalho')}>
 <p className="muted">Até 8 fotos do seu trabalho.</p>
               {formSite.fotos.map((f, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
@@ -2653,7 +2653,7 @@ export default function Admin() {
                 <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, fotos: [...formSite.fotos, ''] })}>Adicionar foto</button>
               )}
                             </SecaoSite>
-              <SecaoSite titulo="Depoimentos" opcional>
+              <SecaoSite titulo="Depoimentos" opcional aberta={secaoSiteAberta === 'depoimentos'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'depoimentos' ? null : 'depoimentos')}>
 <p className="muted">Até 6 depoimentos.</p>
               {formSite.depoimentos.map((d, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
@@ -2669,7 +2669,7 @@ export default function Admin() {
                 <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, depoimentos: [...formSite.depoimentos, { nome: '', texto: '' }] })}>Adicionar depoimento</button>
               )}
                             </SecaoSite>
-              <SecaoSite titulo="Horário de atendimento">
+              <SecaoSite titulo="Horário de atendimento" aberta={secaoSiteAberta === 'horario-de-atendimento'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'horario-de-atendimento' ? null : 'horario-de-atendimento')}>
 <p className="muted">Aparece no rodapé do site. Quem manda nos horários de agendamento é o horário de cada profissional (aba Equipe).</p>
               {formSite.horarios_funcionamento.map((h, i) => (
                 <div key={h.dia_semana} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -2688,7 +2688,7 @@ export default function Admin() {
               ))}
               <p className="muted">Dias seguidos com o mesmo horário aparecem juntos no site, tipo "Segunda a sexta: 09:00–18:00".</p>
                             </SecaoSite>
-              <SecaoSite titulo="Redes sociais e endereço">
+              <SecaoSite titulo="Redes sociais e endereço" aberta={secaoSiteAberta === 'redes-sociais-e-endereco'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'redes-sociais-e-endereco' ? null : 'redes-sociais-e-endereco')}>
 <p className="muted">Aparecem no rodapé do site, só as preenchidas.</p>
               <div className="grade-campos grade-2">
                 <div><label>Instagram (ex.: @seusalao)</label><input value={formSite.instagram} onChange={(e) => setFormSite({ ...formSite, instagram: e.target.value })} /></div>
