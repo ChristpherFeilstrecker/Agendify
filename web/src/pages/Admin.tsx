@@ -3151,17 +3151,17 @@ export default function Admin() {
                 <button onClick={() => setSuporteCategoria('problema')}>Problema: algo não funciona</button>
                 <button onClick={() => { setSuporteCategoria('painel'); setSuporteAba('pagamento'); setSuporteTopico(''); setSuporteResposta(''); }}>Pagamentos e mensalidade</button>
                 <button onClick={() => { setSuporteCategoria('painel'); setSuporteAba('whatsapp'); setSuporteTopico(''); setSuporteResposta(''); }}>WhatsApp e mensagens</button>
-                <button onClick={() => setSuporteCategoria('christopher')}>Falar com o Christopher</button>
+                <button onClick={() => setSuporteCategoria('tecnico')}>Falar com o técnico</button>
               </div>
             </>
           )}
-          {(suporteCategoria === 'problema' || suporteCategoria === 'christopher') && suporteTopico !== 'nenhum' && (
+          {(suporteCategoria === 'problema' || suporteCategoria === 'tecnico') && suporteTopico !== 'nenhum' && (
             <div style={{ marginTop: 14 }}>
-              <label>{suporteCategoria === 'problema' ? 'Conte o que não está funcionando' : 'Escreva sua mensagem para o Christopher'}</label>
+              <label>{suporteCategoria === 'problema' ? 'Conte o que não está funcionando' : 'Escreva sua mensagem para o técnico'}</label>
               <textarea value={suporteDuvida} onChange={(e) => setSuporteDuvida(e.target.value)} rows={3} placeholder={suporteCategoria === 'problema' ? 'Ex.: a cliente agendou mas não recebeu a confirmação no WhatsApp' : 'Ex.: queria conversar sobre um plano maior para a minha empresa'} />
               <div className="acoes" style={{ marginTop: 8 }}>
                 <button className="btn" disabled={!suporteDuvida.trim()} onClick={() => acao(async () => {
-                  if (suporteCategoria === 'christopher') {
+                  if (suporteCategoria === 'tecnico') {
                     await api(`/api/admin/${slug}/suporte/escalar`, { method: 'POST', body: JSON.stringify({ aba: 'geral', duvida: suporteDuvida }) }, token);
                     setSuporteResposta('ESCALADO');
                   } else {
@@ -3174,7 +3174,7 @@ export default function Admin() {
                     }
                   }
                   setMensagens(await api<MensagemSuporte[]>(`/api/admin/${slug}/suporte`, {}, token));
-                }, suporteCategoria === 'christopher' ? 'Mensagem enviada para o Christopher.' : 'Pronto!')}>{suporteCategoria === 'christopher' ? 'Enviar mensagem' : 'Perguntar'}</button>
+                }, suporteCategoria === 'tecnico' ? 'Mensagem enviada para o técnico.' : 'Pronto!')}>{suporteCategoria === 'tecnico' ? 'Enviar mensagem' : 'Perguntar'}</button>
                 <button className="btn btn-secundario" onClick={() => { setSuporteCategoria('menu'); setSuporteDuvida(''); setSuporteResposta(''); }}>Voltar</button>
               </div>
               {suporteResposta === 'ESCALADO' && <p className="ok">Sua mensagem foi enviada para a equipe PlinWeb. Respondemos em breve — e ela pode virar um vídeo novo no tutorial, para ajudar outras empresas também.</p>}
