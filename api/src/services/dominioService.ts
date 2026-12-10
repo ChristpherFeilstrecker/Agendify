@@ -61,7 +61,7 @@ export async function registrarPagamentoDominio(empresaId: string): Promise<void
   const supabase = db();
   const { data: empresa } = await supabase
     .from('empresas')
-    .select('dominio, dominio_tipo, dominio_vencimento')
+    .select('dominio, dominio_tipo, dominio_vencimento, nome_exibicao')
     .eq('id', empresaId)
     .maybeSingle();
   if (!empresa || empresa.dominio_tipo !== 'plinweb' || !empresa.dominio) return;
@@ -79,6 +79,7 @@ export async function registrarPagamentoDominio(empresaId: string): Promise<void
     'Domínio garantido por mais 1 ano',
     `Recebemos o pagamento do domínio ${empresa.dominio}. Ele está garantido até ${venc}.`,
   ).catch(() => undefined);
+  await avisarChristopher(empresaId, `✅ Domínio pago: *${empresa.nome_exibicao ?? 'empresa'}* pagou o domínio ${empresa.dominio}. Registra no registro.br no nome dela — garantido até ${venc}.`);
 }
 
 async function conexaoPlataforma(empresaId: string) {
@@ -115,6 +116,18 @@ export async function enviarWhatsappDominio(empresa: Empresa, texto: string): Pr
   }
 }
 
+/** Alerta operacional no WhatsApp pessoal do Christopher. */
+async function avisarChristopher(empresaId: string, texto: string): Promise<void> {
+  try {
+    const conexao = await conexaoPlataforma(empresaId);
+    if (!conexao) return;
+    const destino = process.env.CHRISTOPHER_WHATSAPP ?? '5551989477910';
+    await enviarTextoServicoMetaCloud(conexao as never, destino, texto);
+  } catch (err) {
+    console.error('[dominio] falha no alerta ao Christopher', err);
+  }
+}
+
 /** Aviso de contratação do domínio (cadastro ou aquisição posterior). */
 export async function avisarContratacaoDominio(empresa: Empresa): Promise<void> {
   const emp = empresa as Empresa & EmpresaDominio;
@@ -125,6 +138,7 @@ export async function avisarContratacaoDominio(empresa: Empresa): Promise<void> 
   let texto = `Olá! Seu domínio *${emp.dominio}* foi reservado 🎉\n\nO registro dele por 1 ano (R$ 40,00) já está incluído na sua mensalidade deste mês (${valorFmt}). Assim que o pagamento for confirmado, registramos o domínio no seu nome.\n\nPague aqui: ${link} (aba Pagamento)`;
   if (copiaCola) texto += `\n\nPix copia e cola:\n${copiaCola}`;
   await enviarWhatsappDominio(empresa, texto);
+  await avisarChristopher(empresa.id, `🌐 Domínio contratado: *${empresa.nome_exibicao}* reservou ${emp.dominio} para a PlinWeb registrar. Os R$ 40,00 entraram na mensalidade dela — quando o pagamento for confirmado, te aviso aqui para registrar no registro.br. Acompanhe em Master → Domínios.`);
   await criarNotificacao(
     empresa.id,
     'dominio_contratado',
