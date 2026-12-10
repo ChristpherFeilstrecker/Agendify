@@ -1053,7 +1053,7 @@ export default function Master() {
           {relatorio ? (
             <>
               <p>Custo Meta total: <strong>{formatarPreco(relatorio.totais.custo_meta_total)}</strong> · Total a receber (mensalidades + WhatsApp): <strong>{formatarPreco(relatorio.totais.total_a_receber)}</strong> · Margem das mensalidades: <strong>{formatarPreco(relatorio.totais.margem_mensalidades)}</strong></p>
-              <table>
+              <div className="tabela-rolavel"><table>
                 <thead><tr><th>Empresa</th><th>Plano</th><th>Serviço (grátis/pagas)</th><th>Utilidade</th><th>WhatsApp</th><th>Total a receber</th></tr></thead>
                 <tbody>
                   {relatorio.empresas.map((l) => (
@@ -1067,7 +1067,7 @@ export default function Master() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               {relatorio.empresas.length === 0 && <p className="muted">Nenhuma empresa cadastrada.</p>}
             </>
           ) : (

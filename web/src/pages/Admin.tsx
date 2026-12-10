@@ -2117,14 +2117,14 @@ export default function Admin() {
               {(financeiro.total.custo_taxa_cartao ?? 0) > 0 && <p>Taxa de cartão: <strong>{formatarPreco(financeiro.total.custo_taxa_cartao ?? 0)}</strong> <span className="muted">({String(financeiro.total.taxa_cartao_pct ?? 0).replace('.', ',')}% sobre {formatarPreco(financeiro.total.receita_cartao ?? 0)} recebidos no cartão; já descontado do lucro)</span></p>}
               <p>Despesas pagas: <strong>{formatarPreco(financeiro.total.despesas ?? 0)}</strong> <span className="muted">(contas lançadas abaixo; já descontadas do lucro)</span></p>
               <p>Lucro: <strong>{formatarPreco(financeiro.total.lucro)}</strong></p>
-              <table>
+              <div className="tabela-rolavel"><table>
                 <thead><tr><th>Dia</th><th>Serviços</th><th>Receita</th><th>Lucro</th></tr></thead>
                 <tbody>
                   {financeiro.por_dia.map((d) => (
                     <tr key={d.dia}><td>{d.dia}</td><td>{d.servicos}</td><td>{formatarPreco(d.receita)}</td><td>{formatarPreco(d.lucro)}</td></tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           )}
           <SecaoSite titulo="Horários de pico" aberta={secaoFinanceiroAberta === 'pico'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'pico' ? null : 'pico')}>
@@ -2374,14 +2374,14 @@ export default function Admin() {
               <p>Saldo a sacar: <strong>{formatarPreco(sinais.saldo_a_sacar)}</strong></p>
               {sinais.itens.length === 0 && <p className="muted">Nenhum sinal ainda. Ligue o sinal no Perfil para começar.</p>}
               {sinais.itens.length > 0 && (
-                <table>
+                <div className="tabela-rolavel"><table>
                   <thead><tr><th>Data</th><th>Cliente</th><th>Serviço</th><th>Valor</th><th>Status</th></tr></thead>
                   <tbody>
                     {sinais.itens.map((i) => (
                       <tr key={i.id}><td>{new Date(i.pago_em ?? i.criado_em).toLocaleDateString('pt-BR')}</td><td>{i.cliente_nome ?? '—'}</td><td>{i.servico_nome ?? '—'}</td><td>{formatarPreco(i.valor)}</td><td>{{ pago: 'Recebido', aguardando: 'Aguardando', expirado: 'Expirado', devolvido: 'Devolvido', falhou: 'Falhou' }[i.status] ?? i.status}</td></tr>
                     ))}
                   </tbody>
-                </table>
+                </table></div>
               )}
             </div>
           )}
@@ -2600,7 +2600,7 @@ export default function Admin() {
             {pagamento.pagamento && (pagamento.valor_total > 0 || pagamento.pagamento.status === 'confirmado' || pagamento.pagamento.status === 'aguardando_confirmacao') ? (
             <>
               <p>Plano: <strong>{pagamento.plano_nome}</strong>{pagamento.situacao !== 'teste' && pagamento.vencimento ? ` · pague até ${formatarDataCurta(pagamento.vencimento)}` : ''}{pagamento.situacao === 'teste' ? ' · fatura do teste' : ''}</p>
-              <table>
+              <div className="tabela-rolavel"><table>
                 <tbody>
                   <tr><td>Plano {pagamento.plano_nome}</td><td><strong>{formatarPreco(pagamento.valor_plano ?? pagamento.pagamento?.valor_plano ?? pagamento.valor_mensal)}</strong></td></tr>
                   <tr>
@@ -2618,7 +2618,7 @@ export default function Admin() {
                   )}
                   <tr><td><strong>Total do mês</strong></td><td><strong>{formatarPreco(pagamento.valor_total ?? pagamento.pagamento?.valor ?? pagamento.valor_mensal)}</strong></td></tr>
                 </tbody>
-              </table>
+              </table></div>
               <p className="muted">O valor de WhatsApp corresponde às mensagens pagas do mês anterior, a R$ 0,04 por mensagem entregue.</p>
               <p>
                 Status: <strong>{pagamento.pagamento ? (ROTULO_STATUS_PAGAMENTO[pagamento.pagamento.status] ?? pagamento.pagamento.status) : ''}</strong>

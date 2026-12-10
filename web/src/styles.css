@@ -37,6 +37,8 @@ label { font-size: 14px; font-weight: 600; }
 .linha:last-child { border-bottom: none; }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tabela-rolavel { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabela-rolavel table { min-width: 560px; }
 th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--borda); }
 .qr { max-width: 240px; width: 100%; border: 1px solid var(--borda); border-radius: 12px; }
 .codigo { word-break: break-all; background: var(--cor-secundaria); padding: 10px; border-radius: 10px; font-size: 13px; }
