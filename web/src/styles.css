@@ -570,3 +570,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .preview-capa-conteudo strong { font-size: 22px; line-height: 1.15; }
 .preview-celular .preview-capa-conteudo strong { font-size: 18px; }
 .preview-capa-botao { margin-top: 6px; padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 14px; }
+
+/* Preview da capa fiel ao site */
+.preview-desktop { border-radius: 14px; overflow: hidden; }
+.preview-celular { width: 250px; border-radius: 32px; border: 10px solid #111; overflow: hidden; margin: 0 auto; background: #111; }
+.preview-celular .site-capa { padding: 44px 14px 34px; }
+.preview-celular .site-capa h1 { font-size: 26px; }
+.preview-capa-real .site-logo { width: 64px; height: 64px; object-fit: contain; }

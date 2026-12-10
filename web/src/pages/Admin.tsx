@@ -2534,11 +2534,16 @@ export default function Admin() {
                   const frase = formSite.titulo || (formSite.tema === 'e' ? 'Modalidades para todas as idades. Agende sua aula experimental e venha treinar com a gente.' : 'Agende seu horário online, em menos de um minuto.');
                   const corBotao = empresaPublica?.cor_primaria ?? perfil.cor_primaria ?? '#7C3AED';
                   const conteudo = (
-                    <div className="preview-capa-conteudo">
-                      <strong>{nome}</strong>
-                      <span>{frase}</span>
-                      <span className="preview-capa-botao" style={{ background: corBotao }}>{formSite.tema === 'e' ? 'Agendar aula experimental' : 'Agendar agora'}</span>
-                    </div>
+                    <header className="site-capa preview-capa-real">
+                      <img className="site-capa-img" src={img} alt="" />
+                      <div className="site-capa-conteudo">
+                        {empresaPublica?.imagem_url && <img className="site-logo" src={empresaPublica.imagem_url} alt={nome} />}
+                        <h1>{nome}</h1>
+                        <p>{frase}</p>
+                        {formSite.avaliacao && <p className="site-avaliacao">★ {formSite.avaliacao} · avaliação {formSite.tema === 'e' ? 'dos nossos alunos' : 'das nossas clientes'}</p>}
+                        <span className="btn btn-grande" style={{ background: corBotao }}>{formSite.tema === 'e' ? 'Agendar aula experimental' : 'Agendar agora'}</span>
+                      </div>
+                    </header>
                   );
                   return (
                     <div className="modal-fundo" onClick={() => setPreviewCapa(false)}>
@@ -2546,9 +2551,9 @@ export default function Admin() {
                         <h2>Preview da capa</h2>
                         <p className="muted">É assim que a foto aparece no site. Se cortar o rosto ou ficar estranha, feche e troque a imagem.</p>
                         <h3>No computador</h3>
-                        <div className="preview-capa preview-desktop"><img className="preview-capa-img" src={img} alt="" />{conteudo}</div>
+                        <div className="preview-desktop">{conteudo}</div>
                         <h3 style={{ marginTop: 16 }}>No celular</h3>
-                        <div className="preview-capa preview-celular"><img className="preview-capa-img" src={img} alt="" />{conteudo}</div>
+                        <div className="preview-celular">{conteudo}</div>
                         <div className="acoes" style={{ marginTop: 16 }}>
                           <button type="button" className="btn" onClick={() => setPreviewCapa(false)}>Fechar</button>
                         </div>
