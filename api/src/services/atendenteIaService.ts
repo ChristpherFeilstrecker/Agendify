@@ -474,7 +474,11 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         empresa.id,
         telefone,
         [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12),
-        agendou ? null : { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, atualizado_em: new Date().toISOString() },
+        agendou
+          ? null
+          : ia.acao === 'escalar'
+            ? { etapa: 'humano', pausado_ate: new Date(Date.now() + PAUSA_HUMANO_HORAS * 60 * 60_000).toISOString(), atualizado_em: new Date().toISOString() }
+            : { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, atualizado_em: new Date().toISOString() },
       );
       return true;
     };
@@ -494,7 +498,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       await avisarEquipeIa(empresa, telefone, 'Pediu para falar com a equipe pelo menu.');
       const resposta = `Certo! Aguarde alguns minutos que logo uma pessoa da equipe do ${empresa.nome_exibicao} vai te atender por aqui. 😊`;
       await enviarTexto(empresa, telefone, resposta);
-      await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'ia', atualizado_em: new Date().toISOString() });
+      await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'humano', pausado_ate: new Date(Date.now() + PAUSA_HUMANO_HORAS * 60 * 60_000).toISOString(), atualizado_em: new Date().toISOString() });
       return true;
     }
     if (payloadBotao.startsWith('ia_prof:')) {
@@ -526,7 +530,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         await avisarEquipeIa(empresa, telefone, textoCliente);
         const resposta = `Certo! Aguarde alguns minutos que logo uma pessoa da equipe do ${empresa.nome_exibicao} vai te atender por aqui. 😊`;
         await enviarTexto(empresa, telefone, resposta);
-        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'ia', atualizado_em: new Date().toISOString() });
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), { etapa: 'humano', pausado_ate: new Date(Date.now() + PAUSA_HUMANO_HORAS * 60 * 60_000).toISOString(), atualizado_em: new Date().toISOString() });
         return true;
       }
       return irParaIa(textoCliente, fluxo);
