@@ -47,6 +47,9 @@ export interface DadosPix {
   cidade: string;
   valor: number;
   txid: string;
+  /** Descrição do pagamento (ex.: o que está sendo comprado). Vai no campo
+   * 26-02 do BR Code; a maioria dos bancos mostra na tela de confirmação. */
+  descricao?: string;
 }
 
 export function gerarPixCopiaCola(dados: DadosPix): string {
@@ -54,7 +57,8 @@ export function gerarPixCopiaCola(dados: DadosPix): string {
   const nome = normalizarTextoPix(dados.nomeRecebedor || 'RECEBEDOR', 25) || 'RECEBEDOR';
   const cidade = normalizarTextoPix(dados.cidade || 'BRASIL', 15) || 'BRASIL';
   const txid = (dados.txid.replace(/[^A-Za-z0-9]/g, '').slice(0, 25) || 'AGENDIFY').toUpperCase();
-  const conta = campo('00', 'BR.GOV.BCB.PIX') + campo('01', chave);
+  const descricao = dados.descricao ? normalizarTextoPix(dados.descricao, 40) : '';
+  const conta = campo('00', 'BR.GOV.BCB.PIX') + campo('01', chave) + (descricao ? campo('02', descricao) : '');
   const adicional = campo('05', txid);
   const semCrc =
     campo('00', '01') +

@@ -557,6 +557,7 @@ router.get(
           cidade: empresa.pix_cidade || 'BRASIL',
           valor: Number(data.preco_cobrado),
           txid: `AGD${String(data.id).replace(/-/g, '').slice(0, 20)}`,
+          descricao: `${(data as { servicos?: { nome?: string } }).servicos?.nome ?? 'Agendamento'} ${empresa.nome_exibicao}`,
         })
       : { valor: Number(data.preco_cobrado), valor_fixo: false, copia_cola: empresa.pix_copia_cola, qr_code_url: empresa.pix_qr_code_url };
     res.json({ ...data, pix });

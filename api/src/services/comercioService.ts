@@ -206,6 +206,7 @@ export async function criarVenda(
       cidade: empresa.pix_cidade ?? 'Rolante',
       valor: total,
       txid: `V2${Date.now().toString(36).toUpperCase()}`,
+      descricao: linhas.length === 1 ? `${linhas[0].quantidade}x ${linhas[0].produto.nome}` : `${linhas.length} itens ${empresa.nome_exibicao}`,
     });
   }
 

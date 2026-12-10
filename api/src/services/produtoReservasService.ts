@@ -263,6 +263,7 @@ export async function criarReservaProduto(
       cidade: empresa.pix_cidade || 'BRASIL',
       valor: valorPix,
       txid: reserva.id.replace(/-/g, '').slice(0, 25),
+      descricao: itensValidados.length === 1 ? `${itensValidados[0].quantidade}x ${itensValidados[0].produto.nome}` : `${itensValidados.reduce((soma, i) => soma + i.quantidade, 0)} itens ${empresa.nome_exibicao}`,
     });
     pix = { valor: valorPix, copia_cola: gerado.copia_cola, qr_code_url: gerado.qr_code_url };
   }
@@ -389,6 +390,7 @@ export async function processarLembretesParcelas(): Promise<void> {
           cidade: empresa.pix_cidade || 'BRASIL',
           valor: Number(parcela.valor),
           txid: parcela.id.replace(/-/g, '').slice(0, 25),
+          descricao: parcela.numero === 0 ? `Entrada ${empresa.nome_exibicao}` : `Parcela ${parcela.numero}/${totalParcelas} ${empresa.nome_exibicao}`,
         });
         texto += `\n\nPague pelo Pix copia e cola:\n${gerado.copia_cola}`;
       }
