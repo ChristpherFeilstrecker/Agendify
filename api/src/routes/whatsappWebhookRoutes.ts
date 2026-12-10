@@ -29,11 +29,19 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
   const provedorId = String(status.id ?? '');
   const novoStatus = STATUS_META[String(status.status ?? '')];
   if (!provedorId || !novoStatus) return;
-  const { data: atual } = await db()
+  let { data: atual } = await db()
     .from('whatsapp_mensagens')
     .select('id, status, entregue_em, tipo, categoria, tentativas')
     .eq('provedor_mensagem_id', provedorId)
     .maybeSingle();
+  if (!atual) {
+    // Sem o script 64 (coluna tentativas): busca sem ela.
+    ({ data: atual } = await db()
+      .from('whatsapp_mensagens')
+      .select('id, status, entregue_em, tipo, categoria')
+      .eq('provedor_mensagem_id', provedorId)
+      .maybeSingle());
+  }
   if (!atual) return;
   const pricing = (status.pricing ?? {}) as Record<string, unknown>;
   const metaCategoria = typeof pricing.category === 'string' ? pricing.category : null;
