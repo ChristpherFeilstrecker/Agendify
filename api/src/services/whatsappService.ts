@@ -1174,11 +1174,10 @@ export interface EmpresaDoNumero {
 export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<EmpresaDoNumero[]> {
   const { data: conexoes, error } = await db()
     .from('whatsapp_conexoes')
-    .select('empresa_id')
-    .eq('meta_phone_number_id', phoneNumberId)
-    .eq('status', 'conectado');
+    .select('empresa_id, status')
+    .eq('meta_phone_number_id', phoneNumberId);
   if (error) throw error;
-  const ids = (conexoes ?? []).map((c) => c.empresa_id as string);
+  const ids = (conexoes ?? []).filter((c) => c.status !== 'desconectado').map((c) => c.empresa_id as string);
   if (ids.length === 0) return [];
   let { data: empresas, error: eError } = await db()
     .from('empresas')

@@ -104,6 +104,7 @@ router.post(
         estoque_minimo: z.number().min(0).optional(),
         doses_por_garrafa: z.number().int().min(1).optional().nullable(),
         garrafas_estoque: z.number().int().min(0).optional(),
+        imagem_url: z.string().trim().max(2000).nullable().optional(),
       })
       .parse(req.body);
     res.status(201).json(await criarProduto(empresa.id, body));
@@ -126,6 +127,7 @@ router.put(
         doses_por_garrafa: z.number().int().min(1).optional().nullable(),
         garrafas_estoque: z.number().int().min(0).optional(),
         ativo: z.boolean().optional(),
+        imagem_url: z.string().trim().max(2000).nullable().optional(),
       })
       .parse(req.body);
     res.json(await atualizarProduto(empresa.id, String(req.params.id), body));

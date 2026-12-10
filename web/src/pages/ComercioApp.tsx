@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { api, formatarPreco } from '../api';
+import { api, apiForm, formatarPreco } from '../api';
+import CampoImagem from '../components/CampoImagem';
 import CampoSenha from '../components/CampoSenha';
 
 type TipoMedida = 'unidade' | 'peso' | 'metro' | 'dose';
@@ -17,6 +18,7 @@ interface Produto {
   garrafas_estoque: number;
   doses_restantes_garrafa: number;
   disponivel_venda?: boolean;
+  imagem_url?: string | null;
 }
 
 interface Reserva {
@@ -499,7 +501,10 @@ export default function ComercioApp() {
           <h3 style={{ marginTop: 20 }}>Produtos na vitrine</h3>
           {produtos.map((p) => (
             <div className="linha" key={p.id}>
-              <span>{p.nome} · {formatarPreco(p.preco)}</span>
+              <div>
+                <span>{p.nome} · {formatarPreco(p.preco)}</span>
+                <CampoImagem rotulo="Foto do produto" valor={p.imagem_url ?? ''} aoEnviar={async (arquivo) => { const form = new FormData(); form.append('arquivo', arquivo); const r = await apiForm<{ url: string }>(`/api/admin/${slug}/upload-imagem`, form, token); return r.url; }} aoMudar={(url) => void (async () => { try { await api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ imagem_url: url || null }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, imagem_url: url || null } : x))); setAviso('Foto do produto salva.'); } catch (err) { setErro((err as Error).message); } })()} />
+              </div>
               <label className="check-linha">
                 <input type="checkbox" checked={Boolean(p.disponivel_venda)} onChange={(e) => void (async () => { try { await api(`/api/v2/${slug}/produtos/${p.id}/vitrine`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, disponivel_venda: e.target.checked } : x))); } catch (err) { setErro((err as Error).message); } })()} />
                 Vender no link

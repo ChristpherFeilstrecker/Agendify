@@ -96,6 +96,7 @@ export interface DadosProduto {
   estoque_minimo?: number;
   doses_por_garrafa?: number | null;
   garrafas_estoque?: number;
+  imagem_url?: string | null;
 }
 
 export async function criarProduto(empresaId: string, dados: DadosProduto): Promise<ProdutoComercio> {
@@ -134,6 +135,7 @@ export async function atualizarProduto(
   if (dados.doses_por_garrafa !== undefined) patch.doses_por_garrafa = dados.doses_por_garrafa;
   if (dados.garrafas_estoque !== undefined) patch.garrafas_estoque = dados.garrafas_estoque;
   if (dados.ativo !== undefined) patch.ativo = dados.ativo;
+  if (dados.imagem_url !== undefined) patch.imagem_url = dados.imagem_url;
   const { data, error } = await db()
     .from('produtos_comercio')
     .update(patch)
