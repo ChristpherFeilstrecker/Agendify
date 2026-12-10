@@ -180,8 +180,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 /* Navegação inferior igual no celular e no PC */
 .master-container, .admin-container { padding-bottom: 110px; }
 .master-container .abas-principal, .admin-container .abas-principal { display: none; }
-.master-nav-inferior { display: flex; position: fixed; left: 50%; transform: translateX(-50%); width: min(760px, calc(100% - 20px)); bottom: 10px; z-index: 40; background: #fff; border: 1px solid var(--borda); border-radius: 20px; box-shadow: 0 10px 30px rgba(31, 41, 55, .16); padding: 8px 6px; }
-.master-nav-inferior button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; cursor: pointer; font-size: 12px; color: var(--muted); padding: 6px 2px; border-radius: 14px; }
+.master-nav-inferior { display: flex; position: fixed; left: 50%; transform: translateX(-50%); width: min(760px, calc(100% - 20px)); bottom: 10px; z-index: 40; background: #fff; border: 1px solid var(--borda); border-radius: 20px; box-shadow: 0 10px 30px rgba(31, 41, 55, .16); padding: 8px 6px; overflow-x: auto; scrollbar-width: none; }
+.master-nav-inferior::-webkit-scrollbar { display: none; }
+.master-nav-inferior button { flex: 0 0 auto; min-width: 68px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; cursor: pointer; font-size: 12px; color: var(--muted); padding: 6px 2px; border-radius: 14px; white-space: nowrap; }
+@media (min-width: 769px) { .master-nav-inferior button { flex: 1; } }
 .master-nav-inferior button.ativa { color: var(--cor-primaria); font-weight: 700; }
 .master-nav-icone { position: relative; display: flex; }
 .master-nav-badge { position: absolute; top: -6px; right: -10px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 1px 6px; }
