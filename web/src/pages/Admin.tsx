@@ -2518,7 +2518,7 @@ export default function Admin() {
                   <div className="capa-coluna">
                     <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
                   </div>
-                  <div className="capa-coluna">
+                  <div className="capa-coluna capa-coluna-direita">
                     <label>Frase da capa (abaixo do nome do salão)</label>
                     <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
                     <div className="acoes" style={{ marginTop: 10 }}>
