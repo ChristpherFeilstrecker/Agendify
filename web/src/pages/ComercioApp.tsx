@@ -487,21 +487,12 @@ export default function ComercioApp() {
       {aba === 'vitrine' && (
         <div className="card">
           <h2>Vendas pelo link</h2>
-          <p className="muted">Sua vitrine online: o cliente vê os produtos, faz o pedido e paga pelo Pix, cartão ou dinheiro. Você confirma o pedido aqui e define entrega ou retirada.</p>
+          <p className="muted">Sua vitrine online: o cliente vê os produtos e faz o pedido como reserva. Você confirma o pedido aqui e combina a entrega ou retirada com o cliente.</p>
           <p className="muted">Link da vitrine: <strong>{window.location.origin}/produtos/{slug}</strong></p>
           <label className="check-linha"><input type="checkbox" checked={vitrine.vitrine_ativa} onChange={(e) => setVitrine({ ...vitrine, vitrine_ativa: e.target.checked })} /> Vitrine online ativa</label>
           <label className="check-linha"><input type="checkbox" checked={vitrine.pix} onChange={(e) => setVitrine({ ...vitrine, pix: e.target.checked })} /> Pix (o cliente recebe o código para pagar)</label>
-          <label className="check-linha"><input type="checkbox" checked={vitrine.cartao} onChange={(e) => setVitrine({ ...vitrine, cartao: e.target.checked })} /> Cartão na entrega/retirada</label>
-          <label className="check-linha"><input type="checkbox" checked={vitrine.dinheiro} onChange={(e) => setVitrine({ ...vitrine, dinheiro: e.target.checked })} /> Dinheiro na entrega/retirada</label>
-          <label className="check-linha"><input type="checkbox" checked={vitrine.entrega_ativo} onChange={(e) => setVitrine({ ...vitrine, entrega_ativo: e.target.checked })} /> Faço entrega (o cliente escolhe entrega ou retirada)</label>
-          {vitrine.entrega_ativo && (
-            <>
-              <label>Taxa de entrega (R$)</label>
-              <input type="number" min={0} step={0.5} value={vitrine.taxa_entrega} onChange={(e) => setVitrine({ ...vitrine, taxa_entrega: Number(e.target.value) || 0 })} />
-              <label>Frete grátis em pedidos acima de (R$, vazio = nunca)</label>
-              <input type="number" min={0} step={1} value={vitrine.frete_gratis_acima ?? ''} onChange={(e) => setVitrine({ ...vitrine, frete_gratis_acima: e.target.value === '' ? null : Number(e.target.value) })} />
-            </>
-          )}
+          <label className="check-linha"><input type="checkbox" checked={vitrine.cartao} onChange={(e) => setVitrine({ ...vitrine, cartao: e.target.checked })} /> Cartão na retirada/entrega combinada</label>
+          <label className="check-linha"><input type="checkbox" checked={vitrine.dinheiro} onChange={(e) => setVitrine({ ...vitrine, dinheiro: e.target.checked })} /> Dinheiro na retirada/entrega combinada</label>
           <div className="acoes">
             <button className="btn" onClick={() => void (async () => { try { await api(`/api/v2/${slug}/vitrine-config`, { method: 'PUT', body: JSON.stringify(vitrine) }, token); setAviso('Vitrine salva.'); } catch (err) { setErro((err as Error).message); } })()}>Salvar vitrine</button>
           </div>

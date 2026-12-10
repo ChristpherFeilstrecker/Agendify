@@ -1964,20 +1964,6 @@ export default function Admin() {
             <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Formas de pagamento salvas.')}>Salvar formas de pagamento</button>
           </div>
           </SecaoSite>
-          <SecaoSite titulo="Entrega" aberta={secaoProdutosAberta === 'entrega'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'entrega' ? null : 'entrega')}>
-          <label className="check-linha"><input type="checkbox" checked={formasVenda.entrega_ativo} onChange={(e) => setFormasVenda({ ...formasVenda, entrega_ativo: e.target.checked })} /> Faço entrega (a cliente escolhe entrega ou retirada no pedido)</label>
-          {formasVenda.entrega_ativo && (
-            <>
-              <label>Taxa de entrega (R$)</label>
-              <input type="number" min={0} step={0.5} value={formasVenda.taxa_entrega} onChange={(e) => setFormasVenda({ ...formasVenda, taxa_entrega: Number(e.target.value) || 0 })} />
-              <label>Frete grátis em pedidos acima de (R$, vazio = nunca)</label>
-              <input type="number" min={0} step={1} value={formasVenda.frete_gratis_acima ?? ''} onChange={(e) => setFormasVenda({ ...formasVenda, frete_gratis_acima: e.target.value === '' ? null : Number(e.target.value) })} />
-            </>
-          )}
-          <div className="acoes">
-            <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Entrega salva.')}>Salvar entrega</button>
-          </div>
-          </SecaoSite>
           <SecaoSite titulo="Produtos à venda no link" aberta={secaoProdutosAberta === 'venda-link'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'venda-link' ? null : 'venda-link')}>
           {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre em Serviços, no campo Adicionar produto, ou na aba Estoque.</p>}
           {produtos.map((prod) => (

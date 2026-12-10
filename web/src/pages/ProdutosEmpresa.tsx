@@ -49,7 +49,7 @@ export default function ProdutosEmpresa() {
 
   const selecionados = produtos.filter((p) => (qtd[p.id] ?? 0) > 0).map((p) => ({ produto_id: p.id, quantidade: qtd[p.id] }));
   const subtotal = selecionados.reduce((soma, item) => soma + (produtos.find((p) => p.id === item.produto_id)?.preco ?? 0) * item.quantidade, 0);
-  const taxaEntrega = entregaTipo === 'entrega' ? (entrega.frete_gratis_acima !== null && subtotal >= entrega.frete_gratis_acima ? 0 : entrega.taxa_entrega) : 0;
+  const taxaEntrega = 0; // Frete adiado: pedido é reserva, entrega combinada depois.
   const total = subtotal + taxaEntrega;
   const ehLoja = tipoEmpresa === 'loja' || tipoEmpresa === 'comercio';
 
@@ -64,8 +64,7 @@ export default function ProdutosEmpresa() {
           forma_pagamento: forma,
           itens: selecionados,
           ...(forma === 'crediario' ? { parcelas, entrada: Number(entrada.replace(',', '.')) || 0 } : {}),
-          entrega_tipo: entregaTipo,
-          ...(entregaTipo === 'entrega' ? { endereco } : {}),
+          entrega_tipo: 'retirada',
         }),
       });
       setReserva(r);
@@ -86,7 +85,7 @@ export default function ProdutosEmpresa() {
           ))}
           {(reserva.taxa_entrega ?? 0) > 0 && <div className="linha"><span>Taxa de entrega</span><span>{formatarPreco(reserva.taxa_entrega ?? 0)}</span></div>}
           <p>Total: <strong>{formatarPreco(reserva.total)}</strong></p>
-          <p className="muted">{reserva.entrega_tipo === 'entrega' ? 'Entregaremos no endereço informado.' : 'Retire seu pedido na loja.'}</p>
+          <p className="muted">Pedido reservado! A loja confirma e combina a entrega ou retirada com você pelo WhatsApp.</p>
           {reserva.forma_pagamento === 'crediario' ? (
             <>
               <p className="muted">Crediário: {(reserva.parcelas ?? []).filter((p) => p.numero > 0).length}× mensais{(reserva.parcelas ?? []).some((p) => p.numero === 0) ? `, com entrada de ${formatarPreco((reserva.parcelas ?? []).find((p) => p.numero === 0)?.valor ?? 0)}` : ''}. Um dia antes de cada vencimento, te mandamos o Pix da parcela no WhatsApp.</p>
@@ -134,7 +133,7 @@ export default function ProdutosEmpresa() {
       )}
       <div className="card">
         <h1>Produtos</h1>
-        <p className="muted">{ehLoja ? 'Escolha seus produtos, faça o pedido e pague pelo Pix ou na entrega/retirada.' : 'Escolha o que quer levar, reserve e retire no salão — sem precisar agendar serviço.'}</p>
+        <p className="muted">{ehLoja ? 'Escolha seus produtos e faça seu pedido. A loja confirma e combina a entrega ou retirada com você.' : 'Escolha o que quer levar, reserve e retire no salão — sem precisar agendar serviço.'}</p>
         {carregando && <p className="muted"><span className="spinner" /> Carregando produtos…</p>}
         {!carregando && produtos.length === 0 && <p className="muted">Nenhum produto à venda no momento.</p>}
         {produtos.map((p) => (
@@ -155,21 +154,6 @@ export default function ProdutosEmpresa() {
                 <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome completo" />
                 <label htmlFor="telefone">Seu WhatsApp (DDD + número)</label>
                 <input id="telefone" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="(51) 99999-9999" inputMode="tel" />
-              </>
-            )}
-            {entrega.entrega_ativo && (
-              <>
-                <label>Como quer receber?</label>
-                <div className="formas-pagamento">
-                  <label className={`forma-opcao${entregaTipo === 'retirada' ? ' selecionada' : ''}`}><input type="radio" name="entrega" checked={entregaTipo === 'retirada'} onChange={() => setEntregaTipo('retirada')} /><span>Retirar na loja<small>Sem taxa</small></span></label>
-                  <label className={`forma-opcao${entregaTipo === 'entrega' ? ' selecionada' : ''}`}><input type="radio" name="entrega" checked={entregaTipo === 'entrega'} onChange={() => setEntregaTipo('entrega')} /><span>Entrega em casa<small>{entrega.frete_gratis_acima !== null && subtotal >= entrega.frete_gratis_acima ? 'Frete grátis neste pedido' : `Taxa de ${formatarPreco(entrega.taxa_entrega)}${entrega.frete_gratis_acima !== null ? ` · grátis acima de ${formatarPreco(entrega.frete_gratis_acima)}` : ''}`}</small></span></label>
-                </div>
-                {entregaTipo === 'entrega' && (
-                  <>
-                    <label htmlFor="endereco">Endereço de entrega</label>
-                    <input id="endereco" value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, bairro, cidade" />
-                  </>
-                )}
               </>
             )}
             <label>Como quer pagar? (total {formatarPreco(total)}{taxaEntrega > 0 ? `, com entrega de ${formatarPreco(taxaEntrega)}` : ''})</label>
@@ -194,7 +178,7 @@ export default function ProdutosEmpresa() {
         )}
         {erro && <p className="erro">{erro}</p>}
         <div className="acoes" style={{ marginTop: 16 }}>
-          <button className="btn" disabled={selecionados.length === 0 || enviando || (!cliente && (!nome.trim() || !telefone.trim())) || (entregaTipo === 'entrega' && endereco.trim().length < 8)} onClick={reservar}>{enviando ? <><span className="spinner" />Reservando…</> : ehLoja ? 'Fazer pedido' : 'Reservar produto'}</button>
+          <button className="btn" disabled={selecionados.length === 0 || enviando || (!cliente && (!nome.trim() || !telefone.trim()))} onClick={reservar}>{enviando ? <><span className="spinner" />Reservando…</> : ehLoja ? 'Fazer pedido' : 'Reservar produto'}</button>
           {!ehLoja && <Link className="btn btn-secundario" to={`/servicos/${slug}`}>Agendar horário</Link>}
         </div>
       </div>

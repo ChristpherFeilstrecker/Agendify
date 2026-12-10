@@ -170,12 +170,10 @@ export async function criarReservaProduto(
   });
   subtotal = Math.round(subtotal * 100) / 100;
 
-  // Entrega ou retirada (loja/comércio com entrega ativa).
-  const entregaTipo: 'retirada' | 'entrega' = dados.entregaTipo === 'entrega' ? 'entrega' : 'retirada';
-  if (entregaTipo === 'entrega') {
-    if (!configEntrega(empresa).entrega_ativo) throw badRequest('Esta loja não faz entrega; o pedido é para retirada.');
-    if (!dados.endereco || dados.endereco.trim().length < 8) throw badRequest('Informe o endereço de entrega.');
-  }
+  // Frete adiado (decisão 2026-12-10): por enquanto o pedido é só reserva,
+  // sem escolha de entrega/frete. A loja combina a entrega com o cliente
+  // depois; a questão do frete volta quando o site estiver pronto.
+  const entregaTipo: 'retirada' | 'entrega' = 'retirada' as 'retirada' | 'entrega';
   const taxaEntrega = taxaDeEntrega(empresa, subtotal, entregaTipo);
   const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
 
