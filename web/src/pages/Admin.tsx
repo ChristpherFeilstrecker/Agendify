@@ -226,6 +226,13 @@ export default function Admin() {
   const [formDestaque, setFormDestaque] = useState({ imagem_url: '', categoria: '', legenda: '', link: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [secaoSiteAberta, setSecaoSiteAberta] = useState<string | null>(null);
+  const [secaoServicosAberta, setSecaoServicosAberta] = useState<string | null>('planos');
+  const [secaoEquipeAberta, setSecaoEquipeAberta] = useState<string | null>('horarios');
+  const [secaoProdutosAberta, setSecaoProdutosAberta] = useState<string | null>('reservas');
+  const [secaoFinanceiroAberta, setSecaoFinanceiroAberta] = useState<string | null>('despesas');
+  const [secaoWhatsappAberta, setSecaoWhatsappAberta] = useState<string | null>('resposta');
+  const [secaoPagamentoAberta, setSecaoPagamentoAberta] = useState<string | null>(null);
+  const [secaoPerfilAberta, setSecaoPerfilAberta] = useState<string | null>(null);
   const [previewCapa, setPreviewCapa] = useState(false);
   const [previewSobre, setPreviewSobre] = useState(false);
   const [previewSecaoSite, setPreviewSecaoSite] = useState<string | null>(null);
@@ -1413,8 +1420,7 @@ export default function Admin() {
               </div>
 
               {profSelecionado && (
-                <div className="card">
-                  <h2>Horários de trabalho</h2>
+                <SecaoSite titulo="Horários de trabalho" aberta={secaoEquipeAberta === 'horarios'} aoAlternar={() => setSecaoEquipeAberta(secaoEquipeAberta === 'horarios' ? null : 'horarios')}>
                   <p className="muted">Horários de {profSelecionado.nome}.</p>
                   {horariosDoProf.length === 0 && <p className="muted">Nenhum horário cadastrado.</p>}
                   {horariosDoProf.map((h) => (
@@ -1436,14 +1442,13 @@ export default function Admin() {
                       <button className="btn" type="submit">Cadastrar horário</button>
                     </form>
                   )}
-                </div>
+                </SecaoSite>
               )}
 
               {master && profSelecionado && (() => {
                 const usuarioProf = usuariosProf.find((u) => u.profissional_id === profSelecionado.id);
                 return (
-                  <div className="card">
-                    <h2>Acesso ao sistema</h2>
+                  <SecaoSite titulo="Acesso ao sistema" aberta={secaoEquipeAberta === 'acesso'} aoAlternar={() => setSecaoEquipeAberta(secaoEquipeAberta === 'acesso' ? null : 'acesso')}>
                     {usuarioProf ? (
                       <>
                         <p>Usuário: <strong>{usuarioProf.nome_usuario}</strong> ({usuarioProf.email})</p>
@@ -1472,7 +1477,7 @@ export default function Admin() {
                         <button className="btn" onClick={() => { setFormUsuario({ nome_usuario: '', email: '', senha: '', pode_ver_outros_profissionais: false, pode_ver_financeiro: false, abas_permitidas: [...ABAS_PADRAO_PROFISSIONAL] }); setModalCriarLogin(true); }}>Criar login de acesso</button>
                       </>
                     )}
-                  </div>
+                  </SecaoSite>
                 );
               })()}
             </>
@@ -1662,7 +1667,7 @@ export default function Admin() {
           <div className="card">
             <h2>Mensalidades das clientes</h2>
             <p className="muted">Planos mensais (pilates, estética): o sistema gera a cobrança e avisa a cliente no WhatsApp 3 dias antes do vencimento. Você marca pago quando o Pix cair.</p>
-            <h3>Planos</h3>
+            <SecaoSite titulo="Planos" aberta={secaoServicosAberta === 'planos'} aoAlternar={() => setSecaoServicosAberta(secaoServicosAberta === 'planos' ? null : 'planos')}>
             {(mensalidades?.planos ?? []).map((p) => (
               <div className="linha" key={p.id}><span><strong>{p.nome}</strong> — R$ {Number(p.valor).toFixed(2).replace('.', ',')}/mês · vence dia {p.dia_vencimento}</span></div>
             ))}
@@ -1672,18 +1677,21 @@ export default function Admin() {
               <div><label>Dia do vencimento</label><input type="number" min={1} max={28} value={formMensalidade.dia_vencimento} onChange={(e) => setFormMensalidade({ ...formMensalidade, dia_vencimento: e.target.value })} /></div>
             </div>
             <button className="btn" style={{ marginTop: 12 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/mensalidades/planos`, { method: 'POST', body: JSON.stringify({ nome: formMensalidade.nome, valor: Number(formMensalidade.valor), dia_vencimento: Number(formMensalidade.dia_vencimento) }) }, token); setFormMensalidade({ nome: '', valor: '', dia_vencimento: '10' }); setMensalidades(await api(`/api/admin/${slug}/mensalidades`, {}, token)); }, 'Plano criado. Assine clientes pela Ficha, na Agenda.')}>Criar plano</button>
-            <h3 style={{ marginTop: 24 }}>Assinantes</h3>
+            </SecaoSite>
+            <SecaoSite titulo="Assinantes" aberta={secaoServicosAberta === 'assinantes'} aoAlternar={() => setSecaoServicosAberta(secaoServicosAberta === 'assinantes' ? null : 'assinantes')}>
             {(mensalidades?.assinaturas ?? []).length === 0 && <p className="muted">Nenhuma assinante ainda. Assine pela Ficha da cliente, na Agenda.</p>}
             {(mensalidades?.assinaturas ?? []).map((a) => (
               <div className="linha" key={a.id}><span><strong>{a.clientes?.nome ?? 'Cliente'}</strong> — {a.planos_mensalidade?.nome ?? ''} · próximo vencimento {new Date(`${a.proximo_vencimento}T12:00:00`).toLocaleDateString('pt-BR')}</span><span className="pill pill-ok">{a.status}</span></div>
             ))}
-            <h3 style={{ marginTop: 24 }}>Cobranças</h3>
+            </SecaoSite>
+            <SecaoSite titulo="Cobranças" aberta={secaoServicosAberta === 'cobrancas'} aoAlternar={() => setSecaoServicosAberta(secaoServicosAberta === 'cobrancas' ? null : 'cobrancas')}>
             {(mensalidades?.cobrancas ?? []).map((c) => (
               <div className="linha" key={c.id}>
                 <span>{c.assinaturas_mensalidade?.clientes?.nome ?? 'Cliente'} — {c.competencia} · R$ {Number(c.valor).toFixed(2).replace('.', ',')} · vence {new Date(`${c.vencimento}T12:00:00`).toLocaleDateString('pt-BR')}</span>
                 {c.status === 'pago' ? <span className="pill pill-ok">Pago</span> : <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/mensalidades/cobrancas/${c.id}/pago`, { method: 'PUT' }, token); setMensalidades(await api(`/api/admin/${slug}/mensalidades`, {}, token)); }, 'Mensalidade marcada como paga.')}>Marcar pago</button>}
               </div>
             ))}
+            </SecaoSite>
           </div>
           )}
           {subAbaServicos === 'vales' && (
@@ -1746,7 +1754,7 @@ export default function Admin() {
                 <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/pacotes/${p.id}`, { method: 'PUT', body: JSON.stringify({ ativo: !p.ativo }) }, token); setPacotes(await api(`/api/admin/${slug}/pacotes`, {}, token)); }, p.ativo ? 'Pacote desativado.' : 'Pacote ativado.')}>{p.ativo ? 'Desativar' : 'Ativar'}</button>
               </div>
             ))}
-            <h3 style={{ marginTop: 20 }}>Novo pacote</h3>
+            <SecaoSite titulo="Novo pacote" aberta={secaoServicosAberta === 'novo-pacote'} aoAlternar={() => setSecaoServicosAberta(secaoServicosAberta === 'novo-pacote' ? null : 'novo-pacote')}>
             <div className="grade-campos grade-2">
               <div><label>Nome</label><input value={formPacote.nome} onChange={(e) => setFormPacote({ ...formPacote, nome: e.target.value })} placeholder="Ex.: Pacote Massagem 10x" /></div>
               <div><label>Serviço</label>
@@ -1760,6 +1768,7 @@ export default function Admin() {
               <div><label>Validade em dias (opcional)</label><input type="number" min={1} value={formPacote.validade_dias} onChange={(e) => setFormPacote({ ...formPacote, validade_dias: e.target.value })} placeholder="Sem validade" /></div>
             </div>
             <button className="btn" style={{ marginTop: 12 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/pacotes`, { method: 'POST', body: JSON.stringify({ nome: formPacote.nome, servico_id: formPacote.servico_id, sessoes_total: Number(formPacote.sessoes_total), preco: Number(formPacote.preco), validade_dias: formPacote.validade_dias ? Number(formPacote.validade_dias) : null }) }, token); setFormPacote({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' }); setPacotes(await api(`/api/admin/${slug}/pacotes`, {}, token)); }, 'Pacote criado.')}>Criar pacote</button>
+            </SecaoSite>
           </div>
           )}
           {subAbaServicos === 'consulta' && (
@@ -1856,7 +1865,7 @@ export default function Admin() {
         <div className="card">
           <h2>Produtos</h2>
           <p className="muted">Venda de produtos pelo link de agendamento: a cliente reserva, escolhe como pagar e retira no salão. Marque quais produtos aparecem para venda na aba Serviços → Estoque.</p>
-          <h3>Formas de pagamento aceitas</h3>
+          <SecaoSite titulo="Formas de pagamento aceitas" aberta={secaoProdutosAberta === 'formas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'formas' ? null : 'formas')}>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.pix} onChange={(e) => setFormasVenda({ ...formasVenda, pix: e.target.checked })} /> Pix (a cliente recebe o código para pagar)</label>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.cartao} onChange={(e) => setFormasVenda({ ...formasVenda, cartao: e.target.checked })} /> Cartão na retirada</label>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.dinheiro} onChange={(e) => setFormasVenda({ ...formasVenda, dinheiro: e.target.checked })} /> Dinheiro na retirada</label>
@@ -1871,7 +1880,8 @@ export default function Admin() {
           <div className="acoes">
             <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Formas de pagamento salvas.')}>Salvar formas de pagamento</button>
           </div>
-          <h3>Produtos à venda no link</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Produtos à venda no link" aberta={secaoProdutosAberta === 'venda-link'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'venda-link' ? null : 'venda-link')}>
           {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre em Serviços, no campo Adicionar produto, ou na aba Estoque.</p>}
           {produtos.map((prod) => (
             <div className="linha" key={prod.id}>
@@ -1885,7 +1895,8 @@ export default function Admin() {
               </label>
             </div>
           ))}
-          <h3>Reservas de produtos</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Reservas de produtos" aberta={secaoProdutosAberta === 'reservas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'reservas' ? null : 'reservas')}>
           {!reservasProdutos && <p className="muted">Carregando…</p>}
           {reservasProdutos && reservasProdutos.reservas.length === 0 && <p className="muted">Nenhuma reserva ainda. Quando uma cliente reservar um produto pelo link, aparece aqui.</p>}
           {reservasProdutos?.reservas.map((r) => (
@@ -1907,9 +1918,10 @@ export default function Admin() {
               )}
             </div>
           ))}
+          </SecaoSite>
           {reservasProdutos && reservasProdutos.balcao.length > 0 && (
             <>
-              <h3>Vendas no balcão (só produto)</h3>
+              <SecaoSite titulo="Vendas no balcão (só produto)" aberta={secaoProdutosAberta === 'balcao'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'balcao' ? null : 'balcao')}>
               {reservasProdutos.balcao.map((c) => (
                 <div className="linha" key={c.id}>
                   <div>
@@ -1919,6 +1931,7 @@ export default function Admin() {
                   <span className="selo-status selo-ok">Pago</span>
                 </div>
               ))}
+              </SecaoSite>
             </>
           )}
         </div>
@@ -2030,7 +2043,7 @@ export default function Admin() {
               </table>
             </div>
           )}
-          <h3 style={{ marginTop: 24 }}>Horários de pico</h3>
+          <SecaoSite titulo="Horários de pico" aberta={secaoFinanceiroAberta === 'pico'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'pico' ? null : 'pico')}>
           <p className="muted">Os horários que mais enchem nos últimos 90 dias — use para montar promoções nos horários vazios.</p>
           <div className="acoes">
             <button className="btn btn-secundario" onClick={() => acao(async () => { const r = await api<{ ranking: Array<{ dia_semana: string; hora: string; total: number }> }>(`/api/admin/${slug}/financeiro/horarios-pico`, {}, token); setHorariosPico(r.ranking); }, 'Horários de pico carregados.')}>Ver horários de pico</button>
@@ -2038,6 +2051,7 @@ export default function Admin() {
           {horariosPico && horariosPico.map((h, i) => (
             <div className="linha" key={`${h.dia_semana}-${h.hora}`}><span>{i + 1}. {h.dia_semana} às {h.hora}</span><span>{h.total} agendamentos</span></div>
           ))}
+          </SecaoSite>
           <h3 style={{ marginTop: 24 }}>Caixa do dia (comandas)</h3>
           <div className="acoes">
             <button className="btn btn-secundario" onClick={() => acao(async () => { const hoje = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10); setCaixaDia(await api(`/api/admin/${slug}/financeiro/caixa?data=${hoje}`, {}, token)); }, 'Caixa carregado.')}>Ver caixa de hoje</button>
@@ -2053,7 +2067,7 @@ export default function Admin() {
               ))}
             </div>
           )}
-          <h3 style={{ marginTop: 24 }}>Produtos parcelados (crediário)</h3>
+          <SecaoSite titulo="Produtos parcelados (crediário)" aberta={secaoFinanceiroAberta === 'crediario'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'crediario' ? null : 'crediario')}>
           <p className="muted">Vendas no crediário: a entrada entra no financeiro no dia da compra; cada parcela entra quando é paga. Um dia antes do vencimento, a cliente recebe o Pix da parcela no WhatsApp.</p>
           {vendasCrediario === null && <p className="muted">Carregando…</p>}
           {vendasCrediario !== null && vendasCrediario.length === 0 && <p className="muted">Nenhuma venda no crediário ainda. Ative o crediário na aba Produtos.</p>}
@@ -2108,7 +2122,8 @@ export default function Admin() {
               </div>
             </div>
           )}
-          <h3 style={{ marginTop: 24 }}>Indicadores do mês</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Indicadores do mês" aberta={secaoFinanceiroAberta === 'indicadores'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'indicadores' ? null : 'indicadores')}>
           <p className="muted">O que mais vende, os dias de mais movimento, quem mais fatura e quem mais gasta — do mês escolhido acima.</p>
           <div className="acoes">
             <button className="btn btn-secundario" onClick={() => acao(async () => { setIndicadores(await api(`/api/admin/${slug}/financeiro/indicadores?mes=${mesFinanceiro}`, {}, token)); }, 'Indicadores carregados.')}>Ver indicadores</button>
@@ -2146,7 +2161,8 @@ export default function Admin() {
               </div>
             </div>
           )}
-          <h3 style={{ marginTop: 24 }}>Taxa da maquininha</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Taxa da maquininha" aberta={secaoFinanceiroAberta === 'taxa'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'taxa' ? null : 'taxa')}>
           <p className="muted">Informe a taxa que a maquininha cobra nas vendas no cartão (ex.: 3%). O Financeiro desconta essa taxa do lucro automaticamente. Deixe 0 se não quiser descontar.</p>
           <div className="acoes">
             <input type="number" min="0" max="30" step="0.1" placeholder="Ex.: 3" value={taxaCartao} onChange={(e) => setTaxaCartao(e.target.value)} style={{ maxWidth: 120 }} />
@@ -2154,7 +2170,8 @@ export default function Admin() {
             <button className="btn" onClick={() => acao(async () => { const valor = Number(taxaCartao.replace(',', '.')); if (Number.isNaN(valor) || valor < 0 || valor > 30) throw new Error('Informe uma taxa entre 0 e 30%.'); await api(`/api/admin/${slug}/taxa-cartao`, { method: 'PUT', body: JSON.stringify({ taxa_cartao_pct: valor }) }, token); await carregarDespesasEDemonstrativo(mesFinanceiro); }, 'Taxa salva. O lucro já considera a taxa da maquininha.')}>Salvar taxa</button>
             {demonstrativo && <span className="muted">Atual: {String(demonstrativo.taxa_cartao_pct ?? 0).replace('.', ',')}%</span>}
           </div>
-          <h3 style={{ marginTop: 24 }}>Despesas e contas a pagar</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Despesas e contas a pagar" aberta={secaoFinanceiroAberta === 'despesas'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'despesas' ? null : 'despesas')}>
           <p className="muted">Aluguel, luz, fornecedor… lance aqui e marque quando pagar. As despesas pagas entram no lucro e no demonstrativo do mês. Marque "repete todo mês" para o sistema criar a conta automaticamente nos próximos meses.</p>
           <div className="acoes">
             <label>Mês</label>
@@ -2202,7 +2219,8 @@ export default function Admin() {
               </div>
             );
           })}
-          <h3 style={{ marginTop: 24 }}>Demonstrativo do mês</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Demonstrativo do mês" aberta={secaoFinanceiroAberta === 'demonstrativo'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'demonstrativo' ? null : 'demonstrativo')}>
           <p className="muted">O resultado do mês escolhido acima: tudo que entrou, os custos dos atendimentos e as despesas pagas.</p>
           {demonstrativo && (
             <div className="card demonstrativo">
@@ -2258,7 +2276,8 @@ export default function Admin() {
               </div>
             </div>
           )}
-          <h3 style={{ marginTop: 24 }}>Sinais via Pix</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Sinais via Pix" aberta={secaoFinanceiroAberta === 'sinais'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'sinais' ? null : 'sinais')}>
           <p className="muted">Sinais pagos pelas clientes para confirmar agendamentos. O saldo é sacado automaticamente toda segunda para a sua chave Pix.</p>
           <div className="acoes">
             <button className="btn btn-secundario" onClick={() => acao(async () => { setSinais(await api<SinaisResumo>(`/api/admin/${slug}/financeiro/sinais`, {}, token)); }, 'Sinais carregados.')}>Ver sinais</button>
@@ -2282,6 +2301,7 @@ export default function Admin() {
               )}
             </div>
           )}
+          </SecaoSite>
         </div>
       )}
 
@@ -2293,14 +2313,15 @@ export default function Admin() {
             {whatsappInfo?.whatsapp_telefone ? <> (<strong>{whatsappInfo.whatsapp_telefone}</strong>)</> : ' (cadastre o número no Perfil da empresa)'}
             {whatsappInfo?.conexao ? <> · conexão: {whatsappInfo.conexao.status}</> : ' · número ainda não conectado na Meta'}.
           </p>
-          <h3>Como funcionam os custos</h3>
+          <SecaoSite titulo="Como funcionam os custos" aberta={secaoWhatsappAberta === 'custos'} aoAlternar={() => setSecaoWhatsappAberta(secaoWhatsappAberta === 'custos' ? null : 'custos')}>
           <ul>
             <li><strong>Confirmação após agendar:</strong> resposta dentro da janela de 24h aberta pelo cliente. Cada número tem <strong>1.000 mensagens de serviço grátis por mês</strong>; depois disso, R$ 0,04 por mensagem.</li>
             <li><strong>Lembretes</strong> (1 dia antes e na manhã do dia): são enviados fora da janela, como template de utilidade aprovado pela Meta, e custam <strong>R$ 0,04 por mensagem entregue</strong>.</li>
             <li>O contador abaixo mostra o uso do mês e a partir de quando começa a gastar.</li>
           </ul>
 
-          <h3>Resposta automática</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Resposta automática" aberta={secaoWhatsappAberta === 'resposta'} aoAlternar={() => setSecaoWhatsappAberta(secaoWhatsappAberta === 'resposta' ? null : 'resposta')}>
           <div className="linha">
             <span>Perguntar se quer agendar antes de enviar o link</span>
             <label>
@@ -2320,7 +2341,8 @@ export default function Admin() {
           </div>
           <p className="muted">Desligado: quem chama no WhatsApp recebe o link de agendamento direto. Ligado: a conversa pergunta "Você quer agendar um horário?" com botões, e o link só vai se a pessoa aceitar.</p>
 
-          <h3>Lembretes automáticos</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Lembretes automáticos" aberta={secaoWhatsappAberta === 'lembretes'} aoAlternar={() => setSecaoWhatsappAberta(secaoWhatsappAberta === 'lembretes' ? null : 'lembretes')}>
           {!whatsappInfo?.lembretes_permitidos && (
             <p className="erro">Seu plano ({whatsappInfo?.plano_nome ?? 'Básico'}) inclui só a confirmação após o agendamento. Os lembretes estão disponíveis nos planos Intermediário e Completo.</p>
           )}
@@ -2357,7 +2379,8 @@ export default function Admin() {
             </label>
           </div>
 
-          <h3>Mensagens que trazem a cliente de volta</h3>
+          </SecaoSite>
+          <SecaoSite titulo="Mensagens que trazem a cliente de volta" aberta={secaoWhatsappAberta === 'retorno'} aoAlternar={() => setSecaoWhatsappAberta(secaoWhatsappAberta === 'retorno' ? null : 'retorno')}>
           <div className="card" style={{ marginBottom: 16 }}>
             <h3>Atendente IA no seu WhatsApp</h3>
             {perfil?.atendente_ia_ativo ? (
@@ -2413,7 +2436,8 @@ export default function Admin() {
             </label>
           </div>
 
-          <h3>Contador do mês{uso ? ` (${uso.mes})` : ''}</h3>
+</SecaoSite>
+          <SecaoSite titulo="Contador do mês" aberta={secaoWhatsappAberta === 'contador'} aoAlternar={() => setSecaoWhatsappAberta(secaoWhatsappAberta === 'contador' ? null : 'contador')}>
           {uso ? (
             <>
               <p>Mensagens enviadas: <strong>{uso.total_enviadas}</strong> (confirmações: {uso.por_tipo.confirmacao ?? 0} · lembretes: {(uso.por_tipo.lembrete_1_dia ?? 0) + (uso.por_tipo.lembrete_manha ?? 0)})</p>
@@ -2432,6 +2456,7 @@ export default function Admin() {
           ) : (
             <p className="muted">Carregando contador…</p>
           )}
+          </SecaoSite>
         </div>
       )}
 
@@ -2528,7 +2553,7 @@ export default function Admin() {
             )}
             {(pagamento.meses?.length ?? 0) > 0 && (
               <>
-                <h3 style={{ marginTop: 24 }}>Histórico de mensalidades</h3>
+                <SecaoSite titulo="Histórico de mensalidades" aberta={secaoPagamentoAberta === 'historico'} aoAlternar={() => setSecaoPagamentoAberta(secaoPagamentoAberta === 'historico' ? null : 'historico')}>
                 {pagamento.meses!.map((m) => (
                   <div key={m.competencia} className="linha">
                     <div>
@@ -2541,6 +2566,7 @@ export default function Admin() {
                     <div>{formatarPreco(m.valor)}</div>
                   </div>
                 ))}
+                </SecaoSite>
               </>
             )}
             </>
@@ -2561,13 +2587,14 @@ export default function Admin() {
               <CampoCor rotulo="Cor primária" valor={perfil.cor_primaria ?? '#7C3AED'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_primaria: hex }); salvarBrandingCache(slug, { nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url ?? null, cor_primaria: hex, cor_secundaria: perfil.cor_secundaria ?? null }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_primaria: hex }) }, token); }, 'Cor primária salva.'); }} />
               <CampoCor rotulo="Cor secundária" valor={perfil.cor_secundaria ?? '#EC4899'} aoMudar={(hex) => { setPerfil({ ...perfil, cor_secundaria: hex }); salvarBrandingCache(slug, { nome_exibicao: perfil.nome_exibicao ?? '', imagem_url: perfil.imagem_url ?? null, cor_primaria: perfil.cor_primaria ?? null, cor_secundaria: hex }); void acao(async () => { await api(`/api/admin/${slug}/empresa`, { method: 'PUT', body: JSON.stringify({ cor_secundaria: hex }) }, token); }, 'Cor secundária salva.'); }} />
             </div>
-            <h3 style={{ marginTop: 24 }}>Pix com valor exato (recomendado)</h3>
+            <SecaoSite titulo="Pix com valor exato (recomendado)" aberta={secaoPerfilAberta === 'pix-exato'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'pix-exato' ? null : 'pix-exato')}>
             <p className="muted">Cadastre sua chave Pix e o sistema gera o QR Code já com o valor de cada agendamento, ou da soma de vários serviços. A cliente não digita valor nenhum. A confirmação do recebimento continua manual: marque "pago" na agenda quando o dinheiro cair.</p>
             <div className="grade-campos">
               <div><label>Chave Pix</label><input value={perfil.pix_chave ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_chave: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></div>
               <div><label>Cidade do recebedor</label><input value={perfil.pix_cidade ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_cidade: e.target.value })} placeholder="Ex.: Rolante" /></div>
             </div>
-            <h3 style={{ marginTop: 24 }}>Sinal via Pix (confirmação automática)</h3>
+            </SecaoSite>
+            <SecaoSite titulo="Sinal via Pix (confirmação automática)" aberta={secaoPerfilAberta === 'sinal'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'sinal' ? null : 'sinal')}>
             <p className="muted">Com o sinal ligado, a cliente paga um valor via Pix para confirmar o agendamento — o sistema confirma sozinho quando o Pix cai, sem você precisar marcar nada. Se ela não pagar no prazo, o horário libera. O sinal cai na sua chave Pix acima (saque automático toda segunda; taxa de R$ 0,50 por sinal). Disponível nos planos Intermediário e Completo.</p>
             <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input type="checkbox" checked={Boolean(perfil.sinal_ativo)} onChange={(e) => setPerfil({ ...perfil, sinal_ativo: e.target.checked })} /> Pedir sinal para confirmar agendamento
@@ -2595,23 +2622,27 @@ export default function Admin() {
                 </div>
               </div>
             )}
-            <h3 style={{ marginTop: 24 }}>Endereço do negócio</h3>
+            </SecaoSite>
+            <SecaoSite titulo="Endereço do negócio" aberta={secaoPerfilAberta === 'endereco'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'endereco' ? null : 'endereco')}>
             <p className="muted">Com o endereço cadastrado, a confirmação e os lembretes no WhatsApp levam o link "Como chegar" no mapa — a cliente nova não se perde.</p>
             <label>Endereço (rua, número, bairro, cidade)</label>
             <input value={perfil.endereco ?? ''} onChange={(e) => setPerfil({ ...perfil, endereco: e.target.value })} placeholder="Ex.: Av. Bento Gonçalves, 1817, Rio Branco, Rolante/RS" />
-            <h3 style={{ marginTop: 24 }}>Avaliação no Google</h3>
+            </SecaoSite>
+            <SecaoSite titulo="Avaliação no Google" aberta={secaoPerfilAberta === 'avaliacao'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'avaliacao' ? null : 'avaliacao')}>
             <p className="muted">Cole o link de avaliação do seu negócio no Google (o que abre direto nas estrelinhas). Com a mensagem automática ligada na aba WhatsApp, a cliente recebe o pedido de avaliação depois do atendimento.</p>
             <label>Link de avaliação do Google</label>
             <input value={perfil.google_avaliacao_url ?? ''} onChange={(e) => setPerfil({ ...perfil, google_avaliacao_url: e.target.value })} placeholder="https://g.page/r/.../review" />
-            <h3 style={{ marginTop: 24 }}>Pix geral (reserva, sem valor)</h3>
+            </SecaoSite>
+            <SecaoSite titulo="Pix geral (reserva, sem valor)" aberta={secaoPerfilAberta === 'pix-geral'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'pix-geral' ? null : 'pix-geral')}>
             <CampoImagem rotulo="QR Code Pix geral da empresa" valor={perfil.pix_qr_code_url ?? ''} aoMudar={(url) => setPerfil({ ...perfil, pix_qr_code_url: url })} aoEnviar={enviarImagem} ajuda="Só é usado se a chave Pix acima estiver vazia. Nesse QR geral, a cliente digita o valor no app do banco." />
             <label>Pix copia e cola</label><textarea value={perfil.pix_copia_cola ?? ''} onChange={(e) => setPerfil({ ...perfil, pix_copia_cola: e.target.value })} />
             <label>WhatsApp da empresa (confirmações e lembretes saem por este número)</label><input inputMode="tel" placeholder="(51) 99999-9999" value={perfil.whatsapp_telefone ?? ''} onChange={(e) => setPerfil({ ...perfil, whatsapp_telefone: e.target.value })} />
+            </SecaoSite>
             <p className="muted">Depois de enviar as imagens, clique em Salvar perfil.</p>
             <button className="btn" type="submit" disabled={!master}>{ocupado ? <><span className="spinner" />Salvando…</> : 'Salvar perfil'}</button>
           </form>
           </>)}
-          <h2 style={{ marginTop: master ? 32 : 0 }}>Minha conta</h2>
+          <SecaoSite titulo="Minha conta" aberta={secaoPerfilAberta === 'minha-conta'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'minha-conta' ? null : 'minha-conta')}>
           <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong>{sessao.usuario.email ? ` · E-mail: ${sessao.usuario.email}` : ''}</p>
           <form onSubmit={(e) => { e.preventDefault(); if (!novoEmailAcesso.trim()) { setErroEmail('Informe o novo e-mail.'); return; } if (!senhaAtualEmail) { setErroEmail('Informe sua senha atual para redefinir o e-mail.'); return; } setErroEmail(''); void acao(async () => { const r = await api<{ usuario: { nome_usuario: string; email: string } }>(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify({ senha_atual: senhaAtualEmail, email: novoEmailAcesso }) }, token); const novaSessao = { ...sessao, usuario: { ...sessao.usuario, nome_usuario: r.usuario.nome_usuario, email: r.usuario.email } }; setSessao(novaSessao); localStorage.setItem(chaveAdmin(slug), JSON.stringify(novaSessao)); setSenhaAtualEmail(''); }, 'E-mail de acesso atualizado.'); }}>
             <label>E-mail de acesso (para entrar e recuperar a senha)</label>
@@ -2622,6 +2653,7 @@ export default function Admin() {
             <button className="btn" type="submit">Salvar e-mail</button>
           </form>
           <button className="btn btn-secundario" type="button" onClick={() => setModalSenha(true)} style={{ marginTop: 8 }}>Redefinir senha</button>
+          </SecaoSite>
         </div>
       )}
       {modalTrocarSenha && profSelecionado && (() => {
