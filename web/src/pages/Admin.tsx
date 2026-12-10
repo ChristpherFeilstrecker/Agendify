@@ -2520,8 +2520,10 @@ export default function Admin() {
                     <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
                   </div>
                   <div className="capa-coluna capa-coluna-direita">
-                    <label>Frase da capa (abaixo do nome do salão)</label>
-                    <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
+                    <div className="capa-campos">
+                      <label>Frase da capa (abaixo do nome do salão)</label>
+                      <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
+                    </div>
                     <div className="preview-bloco">
                       <button type="button" className="btn btn-secundario" onClick={() => setPreviewCapa(true)}>Ver preview</button>
                       <p className="preview-legenda">Preview: veja como fica no site.</p>
@@ -2572,10 +2574,12 @@ export default function Admin() {
                     <CampoImagem rotulo="Foto da fachada (seção Sobre nós)" valor={formSite.foto_fachada_url} aoMudar={(v) => setFormSite({ ...formSite, foto_fachada_url: v })} aoEnviar={enviarImagem} />
                   </div>
                   <div className="capa-coluna capa-coluna-direita">
-                    <label>Sobre nós: título</label>
-                    <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
-                    <label>Sobre nós: texto</label>
-                    <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={5} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
+                    <div className="capa-campos">
+                      <label>Sobre nós: título</label>
+                      <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
+                      <label>Sobre nós: texto</label>
+                      <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={5} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
+                    </div>
                     <div className="preview-bloco">
                       <button type="button" className="btn btn-secundario" onClick={() => setPreviewSobre(true)}>Ver preview</button>
                       <p className="preview-legenda">Preview: veja como fica no site.</p>

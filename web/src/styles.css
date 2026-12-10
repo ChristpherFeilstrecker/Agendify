@@ -563,7 +563,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .capa-colunas { display: flex; gap: 28px; flex-wrap: wrap; align-items: stretch; justify-content: center; }
 .capa-colunas .capa-coluna:first-child { flex: 0 1 auto; }
 .capa-coluna-direita { flex: 1 1 300px; max-width: 440px; }
-.capa-coluna-direita { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.capa-coluna-direita { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.capa-campos { margin-top: auto; margin-bottom: auto; display: flex; flex-direction: column; align-items: center; width: 100%; }
 .capa-coluna-direita label { align-self: center; text-align: center; }
 .capa-coluna-direita input { width: 100%; max-width: 440px; align-self: center; text-align: center; }
 .capa-coluna-direita textarea { width: 100%; }
