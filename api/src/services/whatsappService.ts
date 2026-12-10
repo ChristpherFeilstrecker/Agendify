@@ -510,15 +510,15 @@ export const MAX_TENTATIVAS_WHATSAPP = 2;
 
 /**
  * Retry automático de confirmação/lembrete: falha transitória
- * tenta de novo com espera crescente (10min, 20min). Esgotadas
- * as tentativas, aguarda a janela (template) ou marca falhou.
+ * tenta de novo rápido (1min, depois 5min). Esgotadas as
+ * tentativas, aguarda a janela (template) ou marca falhou.
  */
 export function desfechoFalhaWhatsapp(tipo: string, tentativas: number, viaTemplate: boolean): { status: string; agendado_para?: string; tentativas: number } {
   const recuperavel = ['confirmacao', 'lembrete_1_dia', 'lembrete_manha'].includes(tipo);
   if (recuperavel && tentativas < MAX_TENTATIVAS_WHATSAPP) {
     return {
       status: 'pendente',
-      agendado_para: new Date(Date.now() + 10 * 60_000 * (tentativas + 1)).toISOString(),
+      agendado_para: new Date(Date.now() + (tentativas === 0 ? 1 : 5) * 60_000).toISOString(),
       tentativas: tentativas + 1,
     };
   }
