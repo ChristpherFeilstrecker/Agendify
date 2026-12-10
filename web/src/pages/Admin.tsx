@@ -2550,7 +2550,7 @@ export default function Admin() {
                   );
                   return (
                     <div className="modal-fundo" onClick={() => setPreviewCapa(false)}>
-                      <div className="modal" onClick={(e) => e.stopPropagation()}>
+                      <div className="modal modal-preview-capa" onClick={(e) => e.stopPropagation()}>
                         <h2>Preview da capa</h2>
                         <p className="muted">É assim que a foto aparece no site. Se cortar o rosto ou ficar estranha, feche e troque a imagem.</p>
                         <h3>No computador</h3>
