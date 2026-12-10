@@ -1070,6 +1070,35 @@ export default function Master() {
           )}
           </div>
           )}
+          {subAbaPagamentos === 'whatsapp' && (() => {
+            const studioBella = empresas.find((e) => e.slug === 'studio-bella');
+            const iaLigada = Boolean((studioBella as { atendente_ia_ativo?: boolean } | undefined)?.atendente_ia_ativo);
+            return (
+              <div className="card" style={{ marginTop: 16 }}>
+                <h2>Empresa de teste do chat IA — Studio Bella</h2>
+                <p className="muted">Demonstração do Atendente IA: com a IA ativa, quem mandar mensagem para o seu WhatsApp (51) 98947-7910 escolhe a Studio Bella e a IA responde e agenda pela conversa. Desative para parar de responder.</p>
+                <p className="muted">Painel da demonstração: pw.tec.br/admin/studio-bella · usuário <strong>admin</strong> · senha <strong>admin123</strong></p>
+                <div className="linha">
+                  <span>Status da IA na Studio Bella: <strong>{iaLigada ? 'ativa — respondendo no WhatsApp' : 'desativada'}</strong></span>
+                  <button
+                    className="btn"
+                    disabled={!studioBella}
+                    onClick={() =>
+                      studioBella &&
+                      acao(
+                        async () => {
+                          await api(`/api/master/empresas/${studioBella.id}/atendente-ia`, { method: 'PUT', body: JSON.stringify({ ativo: !iaLigada }) }, token);
+                        },
+                        iaLigada ? 'IA da Studio Bella desativada. Ela parou de responder.' : 'IA da Studio Bella ativada. Mande um oi para o seu WhatsApp e escolha Studio Bella para testar.',
+                      )
+                    }
+                  >
+                    {iaLigada ? 'Desativar IA' : 'Ativar IA'}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </>
       )}
 

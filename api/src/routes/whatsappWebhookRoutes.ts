@@ -208,9 +208,12 @@ router.post('/webhook', async (req, res) => {
             console.log('[whatsapp webhook] clique em botão:', resultado.resultado);
             continue;
           }
-          // Empresa de teste (demo) não conversa: sem link, sem IA.
-          // Só a janela (já registrada) e os cliques de confirmação.
-          if ((empresa as { demo?: boolean }).demo) continue;
+          // Empresa de teste (demo) não conversa: sem link.
+          // Só a janela (já registrada) e os cliques de confirmação —
+          // exceto demo com o Atendente IA ligado no Master (teste
+          // da IA): a IA conversa, mas o link padrão continua fora.
+          const ehDemo = Boolean((empresa as { demo?: boolean }).demo);
+          if (ehDemo && !(empresa as { atendente_ia_ativo?: boolean }).atendente_ia_ativo) continue;
           // Atendente IA (adicional): conversa com a cliente usando
           // os dados do salão; se responder, não manda o link padrão.
           if (message.type === 'text') {
@@ -222,6 +225,7 @@ router.post('/webhook', async (req, res) => {
             });
             if (respondeu) continue;
           }
+          if (ehDemo) continue;
           // Resposta automática com o link (1x por dia por cliente,
           // para não repetir o link no meio de uma conversa).
           // A vaga de 24h é "reivindicada" com um update condicional:

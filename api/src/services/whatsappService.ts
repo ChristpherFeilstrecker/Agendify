@@ -1025,6 +1025,7 @@ export interface EmpresaDoNumero {
   nome_exibicao: string;
   whatsapp_modo: string;
   demo?: boolean;
+  atendente_ia_ativo?: boolean;
 }
 
 export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<EmpresaDoNumero[]> {
@@ -1038,7 +1039,7 @@ export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<Emp
   if (ids.length === 0) return [];
   const { data: empresas, error: eError } = await db()
     .from('empresas')
-    .select('id, slug, nome_exibicao, whatsapp_modo, demo')
+    .select('id, slug, nome_exibicao, whatsapp_modo, demo, atendente_ia_ativo')
     .in('id', ids)
     .order('criado_em', { ascending: true });
   if (eError) throw eError;
@@ -1065,8 +1066,10 @@ export async function processarMensagemPerguntar(
   const empresas = await buscarEmpresasDoNumero(phoneNumberId);
   if (empresas.length === 0) return false;
   // Empresas de teste (demo) não conversam: só registram a janela e
-  // processam cliques de confirmação. Quem conversa é empresa real.
-  const empresasReais = empresas.filter((e) => !e.demo);
+  // processam cliques de confirmação. Quem conversa é empresa real —
+  // exceto demo com o Atendente IA ligado no Master (teste da IA):
+  // ela entra na conversa e a IA responde/agenda.
+  const empresasReais = empresas.filter((e) => !e.demo || e.atendente_ia_ativo);
   if (empresasReais.length === 0) {
     for (const e of empresas) await registrarMensagemCliente(e.id, telefone);
     if (payloadBotao && !payloadBotao.startsWith('demo_')) {
@@ -1143,6 +1146,17 @@ export async function processarMensagemPerguntar(
     await enviarInterativoMetaCloud(conexao, telefone, `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`, botoes);
   };
 
+  const responderComIa = async (empresa: EmpresaDoNumero, textoIa: string): Promise<boolean> => {
+    if (!empresa.atendente_ia_ativo) return false;
+    const { data: empresaFull } = await db().from('empresas').select('*').eq('id', empresa.id).maybeSingle();
+    if (!empresaFull) return false;
+    const { processarMensagemAtendenteIa } = await import('./atendenteIaService');
+    return processarMensagemAtendenteIa(empresaFull as Empresa, telefone, textoIa).catch((err) => {
+      console.error('[atendente-ia] erro no fluxo compartilhado', err);
+      return false;
+    });
+  };
+
   const enviarLink = async (empresa: EmpresaDoNumero) => {
     await salvar(empresa.id, 'link_enviado');
     const link = `${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`;
@@ -1156,7 +1170,10 @@ export async function processarMensagemPerguntar(
   if (payloadBotao) {
     if (payloadBotao.startsWith('demo_empresa:')) {
       const empresa = empresasReais.find((e) => e.id === payloadBotao.slice('demo_empresa:'.length));
-      if (empresa) await perguntarAgendar(empresa);
+      if (empresa) {
+        await salvar(empresa.id, 'aguardando_agendar');
+        if (!(await responderComIa(empresa, 'Oi'))) await perguntarAgendar(empresa);
+      }
       return true;
     }
     if (payloadBotao === 'demo_trocar') {
@@ -1164,6 +1181,7 @@ export async function processarMensagemPerguntar(
       return true;
     }
     if (payloadBotao === 'demo_agendar:sim') {
+      if (escolhida && (await responderComIa(escolhida, 'Quero agendar'))) return true;
       if (escolhida) await enviarLink(escolhida);
       else if (empresasReais.length === 1) await enviarLink(empresasReais[0]);
       else await perguntarEmpresa();
@@ -1185,10 +1203,13 @@ export async function processarMensagemPerguntar(
 
   const textoNorm = texto.trim().toLowerCase();
   if (!escolhida) {
-    if (empresasReais.length === 1) await perguntarAgendar(empresasReais[0]);
-    else await perguntarEmpresa();
+    if (empresasReais.length === 1) {
+      await salvar(empresasReais[0].id, 'aguardando_agendar');
+      if (!(await responderComIa(empresasReais[0], texto))) await perguntarAgendar(empresasReais[0]);
+    } else await perguntarEmpresa();
     return true;
   }
+  if (await responderComIa(escolhida, texto)) return true;
   if (/(^|\b)(sim|quero|agendar|marcar|hor[aá]rio|link)\b/.test(textoNorm)) {
     await enviarLink(escolhida);
     return true;
