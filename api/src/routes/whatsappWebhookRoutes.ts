@@ -31,7 +31,7 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
   if (!provedorId || !novoStatus) return;
   const { data: atual } = await db()
     .from('whatsapp_mensagens')
-    .select('id, status, entregue_em')
+    .select('id, status, entregue_em, tipo, categoria')
     .eq('provedor_mensagem_id', provedorId)
     .maybeSingle();
   if (!atual) return;
@@ -43,8 +43,19 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
     novoStatus === 'entregue' && timestamp > 0 ? new Date(timestamp * 1000).toISOString() : null;
   // Não rebaixa: entregue não volta para enviada; falhou não
   // apaga uma entrega já confirmada.
-  const statusFinal =
+  let statusFinal =
     atual.status === 'entregue' && novoStatus !== 'entregue' ? 'entregue' : novoStatus;
+  // Proteção da confirmação: falha de entrega de confirmação/
+  // lembrete enviado por template (janela fechada) aguarda a
+  // janela abrir em vez de morrer em silêncio.
+  if (
+    novoStatus === 'falhou' &&
+    atual.status !== 'entregue' &&
+    ['confirmacao', 'lembrete_1_dia', 'lembrete_manha'].includes(String(atual.tipo)) &&
+    String(atual.categoria) === 'utilidade'
+  ) {
+    statusFinal = 'aguardando_janela';
+  }
   const update: Record<string, unknown> = { status: statusFinal };
   if (entregueEm && !atual.entregue_em) update.entregue_em = entregueEm;
   if (metaCategoria) update.meta_categoria = metaCategoria;
@@ -59,7 +70,10 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
     update.erro = String(erros[0]?.title ?? erros[0]?.message ?? 'Falha de entrega informada pela Meta');
   }
   const { error } = await db().from('whatsapp_mensagens').update(update).eq('id', atual.id);
-  if (error) throw error;
+  if (error && statusFinal === 'aguardando_janela') {
+    // Sem o script 63: registra como falhou.
+    await db().from('whatsapp_mensagens').update({ ...update, status: 'falhou' }).eq('id', atual.id);
+  } else if (error) throw error;
 }
 router.get('/webhook', (req, res) => {
   const mode = String(req.query['hub.mode'] ?? '');
