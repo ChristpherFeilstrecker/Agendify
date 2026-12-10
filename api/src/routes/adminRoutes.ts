@@ -3053,6 +3053,29 @@ router.post(
   }),
 );
 
+router.post(
+  '/:slug/whatsapp/conectar',
+  requireMaster,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    if ((empresa as { demo?: boolean }).demo) throw badRequest('Empresa de demonstração não conecta WhatsApp próprio.');
+    const body = z
+      .object({
+        code: z.string().min(1),
+        phone_number_id: z.string().min(1),
+        waba_id: z.string().min(1),
+      })
+      .parse(req.body);
+    const { conectarEmpresaWhatsapp } = await import('../services/conectarWhatsappService');
+    const resultado = await conectarEmpresaWhatsapp(empresa.id, {
+      code: body.code,
+      phoneNumberId: body.phone_number_id,
+      wabaId: body.waba_id,
+    });
+    res.json({ ok: true, ...resultado });
+  }),
+);
+
 router.put(
   '/:slug/whatsapp',
   requireMaster,

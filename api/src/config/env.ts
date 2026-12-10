@@ -10,6 +10,8 @@ export const env = {
   // WhatsApp oficial (Meta Cloud API). O token fica só no servidor;
   // por empresa, o número sai de whatsapp_conexoes.meta_phone_number_id.
   whatsappMetaAccessToken: process.env.WHATSAPP_META_ACCESS_TOKEN ?? '',
+  metaAppId: process.env.META_APP_ID ?? '4228934334073184',
+  metaAppSecret: process.env.META_APP_SECRET ?? '',
   whatsappGraphVersion: process.env.WHATSAPP_GRAPH_VERSION ?? 'v21.0',
   whatsappWebhookVerifyToken: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN ?? '',
   publicWebUrl: process.env.PUBLIC_WEB_URL ?? 'http://localhost:5173',

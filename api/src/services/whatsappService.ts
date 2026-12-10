@@ -218,7 +218,7 @@ export async function enviarInterativoMetaCloud(
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        Authorization: `Bearer ${(conexao as { meta_access_token?: string | null }).meta_access_token || env.whatsappMetaAccessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -268,7 +268,7 @@ export async function enviarTextoServicoMetaCloud(
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        Authorization: `Bearer ${(conexao as { meta_access_token?: string | null }).meta_access_token || env.whatsappMetaAccessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -307,7 +307,7 @@ export async function enviarVideoMetaCloud(
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        Authorization: `Bearer ${(conexao as { meta_access_token?: string | null }).meta_access_token || env.whatsappMetaAccessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -471,7 +471,7 @@ export async function enviarTemplateMetaCloud(
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        Authorization: `Bearer ${(conexao as { meta_access_token?: string | null }).meta_access_token || env.whatsappMetaAccessToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({

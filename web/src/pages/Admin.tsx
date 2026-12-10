@@ -183,6 +183,67 @@ export default function Admin() {
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
+  const [conectandoWhatsapp, setConectandoWhatsapp] = useState(false);
+
+  async function conectarWhatsappMeta() {
+    setConectandoWhatsapp(true);
+    try {
+      const fb = await new Promise<{ login: (cb: (r: { authResponse?: { code?: string } }) => void, opts: Record<string, unknown>) => void }>((resolve, reject) => {
+        const w = window as unknown as { FB?: unknown; fbAsyncInit?: () => void };
+        if (w.FB) return resolve(w.FB as never);
+        w.fbAsyncInit = () => {
+          (w.FB as { init: (o: Record<string, unknown>) => void }).init({ appId: '4228934334073184', cookie: true, xfbml: false, version: 'v21.0' });
+          resolve(w.FB as never);
+        };
+        const script = document.createElement('script');
+        script.src = 'https://connect.facebook.net/pt_BR/sdk.js';
+        script.async = true;
+        script.onerror = () => reject(new Error('Não consegui carregar a janela da Meta. Confira sua internet e tente de novo.'));
+        document.body.appendChild(script);
+      });
+      const sessao = await new Promise<{ phone_number_id?: string; waba_id?: string }>((resolve) => {
+        const ouvir = (event: MessageEvent) => {
+          if (!String(event.origin).endsWith('facebook.com')) return;
+          try {
+            const dados = JSON.parse(String(event.data)) as { type?: string; data?: { phone_number_id?: string; waba_id?: string } };
+            if (dados.type === 'WA_EMBEDDED_SIGNUP') {
+              window.removeEventListener('message', ouvir);
+              resolve(dados.data ?? {});
+            }
+          } catch { /* ignora mensagens de outras origens */ }
+        };
+        window.addEventListener('message', ouvir);
+        setTimeout(() => resolve({}), 10 * 60_000);
+      });
+      const codigo = await new Promise<string>((resolve, reject) => {
+        fb.login(
+          (resp) => {
+            const code = resp.authResponse?.code;
+            if (code) resolve(code);
+            else reject(new Error('A conexão foi cancelada ou a Meta ainda não liberou esse recurso para a PlinWeb.'));
+          },
+          {
+            config_id: '1088707940891949',
+            response_type: 'code',
+            override_default_response_type: true,
+            extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' },
+          },
+        );
+      });
+      const info = await sessao;
+      if (!info.phone_number_id || !info.waba_id) throw new Error('A Meta não devolveu os dados do número. Tente conectar de novo.');
+      await api(`/api/admin/${slug}/whatsapp/conectar`, {
+        method: 'POST',
+        body: JSON.stringify({ code: codigo, phone_number_id: info.phone_number_id, waba_id: info.waba_id }),
+      }, token);
+      setAviso('WhatsApp conectado! As confirmações e lembretes já podem sair pelo seu número.');
+      await carregarExtras();
+    } catch (err) {
+      tratarErro(err);
+    } finally {
+      setConectandoWhatsapp(false);
+    }
+  }
   const [conversasIa, setConversasIa] = useState<Array<{ telefone: string; ultima_mensagem: string; atualizado_em: string; humano: boolean; pausado_ate: string | null }>>([]);
   const [usoIa, setUsoIa] = useState<{ mensagens: number; custo: number; incluso: number; excedente: number; excedente_mes_anterior: number } | null>(null);
   const [uso, setUso] = useState<UsoWhatsapp | null>(null);
@@ -2332,6 +2393,18 @@ export default function Admin() {
             {whatsappInfo?.whatsapp_telefone ? <> (<strong>{whatsappInfo.whatsapp_telefone}</strong>)</> : ' (cadastre o número no Perfil da empresa)'}
             {whatsappInfo?.conexao ? <> · conexão: {whatsappInfo.conexao.status}</> : ' · número ainda não conectado na Meta'}.
           </p>
+          {whatsappInfo?.conexao?.status !== 'conectado' ? (
+            <div className="card" style={{ margin: '12px 0' }}>
+              <h3>Conectar meu WhatsApp</h3>
+              <p>Conecte o número que suas clientes já conhecem. Ele <strong>continua funcionando no seu celular</strong> — o sistema passa a responder junto com você (confirmações, lembretes e, se quiser, o Atendente IA).</p>
+              <p className="muted">Você vai entrar com seu Facebook e confirmar um código que chega no seu WhatsApp Business. Leva menos de 2 minutos.</p>
+              <button className="btn" disabled={conectandoWhatsapp} onClick={() => void conectarWhatsappMeta()}>
+                {conectandoWhatsapp ? <><span className="spinner" /> Conectando…</> : 'Conectar meu WhatsApp'}
+              </button>
+            </div>
+          ) : (
+            <p className="ok">✓ WhatsApp conectado — as mensagens saem pelo seu número.</p>
+          )}
           <SecaoSite titulo="Como funcionam os custos" aberta={secaoWhatsappAberta === 'custos'} aoAlternar={() => setSecaoWhatsappAberta(secaoWhatsappAberta === 'custos' ? null : 'custos')}>
           <ul>
             <li><strong>Confirmação após agendar:</strong> resposta dentro da janela de 24h aberta pelo cliente. Cada número tem <strong>1.000 mensagens de serviço grátis por mês</strong>; depois disso, R$ 0,04 por mensagem.</li>
