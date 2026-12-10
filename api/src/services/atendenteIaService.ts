@@ -264,10 +264,10 @@ async function salvarConversaIa(empresaId: string, telefone: string, historico: 
   const supabase = db();
   const base = { historico, atualizado_em: new Date().toISOString() };
   const { data: existente } = await supabase.from('ia_conversas').select('id').eq('empresa_id', empresaId).eq('telefone_cliente', telefone).maybeSingle();
-  try {
-    if (existente) await supabase.from('ia_conversas').update({ ...base, fluxo }).eq('id', existente.id);
-    else await supabase.from('ia_conversas').insert({ empresa_id: empresaId, telefone_cliente: telefone, ...base, fluxo });
-  } catch {
+  const comFluxo = existente
+    ? await supabase.from('ia_conversas').update({ ...base, fluxo }).eq('id', existente.id)
+    : await supabase.from('ia_conversas').insert({ empresa_id: empresaId, telefone_cliente: telefone, ...base, fluxo });
+  if (comFluxo.error) {
     // Script 62 (coluna fluxo) ainda não rodado: salva sem o fluxo.
     if (existente) await supabase.from('ia_conversas').update(base).eq('id', existente.id);
     else await supabase.from('ia_conversas').insert({ empresa_id: empresaId, telefone_cliente: telefone, ...base });

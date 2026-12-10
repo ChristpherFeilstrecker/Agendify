@@ -293,6 +293,24 @@ router.put(
 );
 
 /* Atendente IA: liga/desliga o adicional por empresa. */
+router.get(
+  '/whatsapp/falhas-24h',
+  asyncHandler(async (_req, res) => {
+    const desde = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+    const { data } = await db()
+      .from('whatsapp_mensagens')
+      .select('status')
+      .in('status', ['falhou', 'aguardando_janela'])
+      .gte('criado_em', desde);
+    const linhas = data ?? [];
+    res.json({
+      total: linhas.length,
+      falhou: linhas.filter((l) => l.status === 'falhou').length,
+      aguardando_janela: linhas.filter((l) => l.status === 'aguardando_janela').length,
+    });
+  }),
+);
+
 router.put(
   '/empresas/:id/atendente-ia',
   asyncHandler(async (req, res) => {

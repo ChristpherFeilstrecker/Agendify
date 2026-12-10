@@ -63,6 +63,35 @@ export async function registrarMensagemCliente(empresaId: string, telefoneClient
   // Registrar a janela é importante, mas nunca pode derrubar o
   // processamento da mensagem (resposta automática, cliques em botões).
   if (error) console.error('[whatsapp] falha ao registrar conversa', error);
+  // Janela acabou de abrir: confirmações/lembretes que aguardavam
+  // janela saem agora como texto de serviço (grátis). Agendamento
+  // já passado não recebe confirmação atrasada: cancela.
+  try {
+    const destinos = [...new Set([telefone, telefoneCliente])];
+    const { data: aguardando } = await db()
+      .from('whatsapp_mensagens')
+      .select('id, agendamento_id')
+      .eq('empresa_id', empresaId)
+      .in('telefone_destino', destinos)
+      .eq('status', 'aguardando_janela');
+    let reenfileirou = false;
+    for (const m of aguardando ?? []) {
+      let futuro = true;
+      if (m.agendamento_id) {
+        const { data: ag } = await db().from('agendamentos').select('data_hora_inicio, status').eq('id', m.agendamento_id).maybeSingle();
+        futuro = Boolean(ag && ag.status !== 'cancelado' && new Date(String(ag.data_hora_inicio)) > new Date());
+      }
+      if (futuro) {
+        await db().from('whatsapp_mensagens').update({ status: 'pendente', agendado_para: new Date().toISOString() }).eq('id', m.id);
+        reenfileirou = true;
+      } else {
+        await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('id', m.id);
+      }
+    }
+    if (reenfileirou) await processarFilaEmpresa(empresaId);
+  } catch {
+    // Sem o script 63 (status aguardando_janela), segue sem retry.
+  }
 }
 
 /** A janela de 24h desse cliente está aberta agora? */
@@ -507,6 +536,8 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
   let enviadas = 0;
   let falhas = 0;
   for (const msg of pendentes ?? []) {
+    let naJanelaMsg = true;
+    let tipoMsg = '';
     try {
       const destino = String(msg.telefone_destino);
       const parametros = (msg.parametros ?? {}) as Record<string, string>;
@@ -523,6 +554,8 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
       // 'resposta' e 'link_agendamento' nascem de uma mensagem do
       // cliente (janela aberta): sempre texto de serviço.
       const naJanela = await janelaAberta(empresaId, destino);
+      naJanelaMsg = naJanela;
+      tipoMsg = tipo;
       const textoServico = montarTextoServico(tipo, parametros);
       let provedorId: string;
       let categoriaFinal: 'servico' | 'utilidade';
@@ -555,14 +588,64 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
         .eq('id', msg.id);
       enviadas++;
     } catch (err) {
-      await db()
-        .from('whatsapp_mensagens')
-        .update({ status: 'falhou', erro: err instanceof Error ? err.message : 'erro desconhecido' })
-        .eq('id', msg.id);
-      falhas++;
+      const erroTexto = err instanceof Error ? err.message : 'erro desconhecido';
+      // Fora da janela, confirmação/lembrete depende de template:
+      // se o template falhar, a mensagem aguarda a janela abrir
+      // (sai de graça quando a cliente mandar qualquer mensagem)
+      // em vez de morrer em silêncio. Sem o script 63, cai em falhou.
+      const aguardaJanela = !naJanelaMsg && ['confirmacao', 'lembrete_1_dia', 'lembrete_manha'].includes(tipoMsg);
+      if (aguardaJanela) {
+        const { error: erroStatus } = await db()
+          .from('whatsapp_mensagens')
+          .update({ status: 'aguardando_janela', erro: erroTexto })
+          .eq('id', msg.id);
+        if (erroStatus) {
+          await db().from('whatsapp_mensagens').update({ status: 'falhou', erro: erroTexto }).eq('id', msg.id);
+          falhas++;
+        }
+      } else {
+        await db().from('whatsapp_mensagens').update({ status: 'falhou', erro: erroTexto }).eq('id', msg.id);
+        falhas++;
+      }
     }
   }
   return { enviadas, falhas };
+}
+
+/**
+ * Reenvia a confirmação de um agendamento (botão Reenviar no admin):
+ * reenfileira a confirmação existente ou cria uma nova a partir dela.
+ */
+export async function reenviarConfirmacao(empresaId: string, agendamentoId: string): Promise<void> {
+  const { data: msgs } = await db()
+    .from('whatsapp_mensagens')
+    .select('*')
+    .eq('empresa_id', empresaId)
+    .eq('agendamento_id', agendamentoId)
+    .eq('tipo', 'confirmacao')
+    .order('criado_em', { ascending: false })
+    .limit(1);
+  const ultima = (msgs ?? [])[0] as Record<string, unknown> | undefined;
+  if (!ultima) throw unavailable('Este agendamento não tem confirmação de WhatsApp para reenviar.');
+  if (['falhou', 'aguardando_janela', 'pendente'].includes(String(ultima.status))) {
+    await db()
+      .from('whatsapp_mensagens')
+      .update({ status: 'pendente', agendado_para: new Date().toISOString(), erro: null })
+      .eq('id', ultima.id);
+  } else {
+    await db().from('whatsapp_mensagens').insert({
+      empresa_id: empresaId,
+      agendamento_id: agendamentoId,
+      telefone_destino: ultima.telefone_destino,
+      tipo: 'confirmacao',
+      template_nome: ultima.template_nome,
+      parametros: ultima.parametros,
+      categoria: 'utilidade',
+      status: 'pendente',
+      agendado_para: new Date().toISOString(),
+    });
+  }
+  await processarFilaEmpresa(empresaId);
 }
 
 /**

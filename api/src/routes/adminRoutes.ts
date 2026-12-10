@@ -1131,7 +1131,39 @@ router.get(
         /* script 37 ainda não rodado: agenda segue sem pacotes */
       }
     }
+    // Status da confirmação de WhatsApp por agendamento (selo + Reenviar na Agenda).
+    if (lista.length > 0) {
+      try {
+        const agIds = lista.map((r) => String(r.id));
+        const { data: msgsConf } = await db()
+          .from('whatsapp_mensagens')
+          .select('agendamento_id, status, criado_em')
+          .eq('empresa_id', empresa.id)
+          .eq('tipo', 'confirmacao')
+          .in('agendamento_id', agIds)
+          .order('criado_em', { ascending: false });
+        const porAgendamento = new Map<string, string>();
+        for (const m of msgsConf ?? []) {
+          const chave = String(m.agendamento_id);
+          if (!porAgendamento.has(chave)) porAgendamento.set(chave, String(m.status));
+        }
+        for (const r of lista) r.whatsapp_confirmacao = porAgendamento.get(String(r.id)) ?? null;
+      } catch { /* sem mensagens, agenda segue sem o selo */ }
+    }
     res.json(lista);
+  }),
+);
+
+router.post(
+  '/:slug/agenda/:id/reenviar-confirmacao',
+  requireAba('agenda'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const agendamentoId = String(req.params.id);
+    await exigirAgendamentoProprio(req as never, empresa.id, agendamentoId);
+    const { reenviarConfirmacao } = await import('../services/whatsappService');
+    await reenviarConfirmacao(empresa.id, agendamentoId);
+    res.json({ ok: true });
   }),
 );
 

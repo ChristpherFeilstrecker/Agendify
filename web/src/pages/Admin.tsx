@@ -35,6 +35,7 @@ interface AgendaItem {
   preco_cobrado: number;
   profissional_id: string;
   presenca_confirmada?: boolean;
+  whatsapp_confirmacao?: string | null;
   pago?: boolean;
   retorno_id?: string | null;
   sinal_status?: string | null;
@@ -1036,6 +1037,9 @@ export default function Admin() {
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
                 {a.presenca_confirmada && a.status === 'agendado' && <> <span className="selo-status selo-ok" title="Confirmou presença" style={{ padding: '1px 8px' }}>✓</span></>}
+                {a.status === 'agendado' && (a.whatsapp_confirmacao === 'falhou' || a.whatsapp_confirmacao === 'aguardando_janela') && (
+                  <> <span className="selo-status selo-erro" style={{ padding: '1px 8px' }}>WhatsApp: confirmação não enviada</span></>
+                )}
                 {a.retorno_id && <span className="muted"> · Retorno</span>}
                 {a.pago && <span className="ok"> · ✓ Pago</span>}
                 {a.sinal_status === 'aguardando' && <span className="selo-status" style={{ padding: '1px 8px' }}>Aguardando sinal</span>}
@@ -1052,6 +1056,9 @@ export default function Admin() {
                 )}
               </div>
               <div className="acoes">
+                {a.status === 'agendado' && (a.whatsapp_confirmacao === 'falhou' || a.whatsapp_confirmacao === 'aguardando_janela') && (
+                  <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/reenviar-confirmacao`, { method: 'POST' }, token); await carregarAgenda(); }, 'Confirmação reenviada.')}>Reenviar confirmação</button>
+                )}
                 {perfil?.plano !== 'basico' && a.status !== 'cancelado' && (
                   <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({ agendamento_id: a.id }) }, token)); }, 'Comanda aberta.')}>Comanda</button>
                 )}

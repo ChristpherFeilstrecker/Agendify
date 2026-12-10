@@ -210,6 +210,7 @@ export default function Master() {
   const [config, setConfig] = useState<ConfigPlataforma>({ nome_recebedor: '', email: '', whatsapp_telefone: '', pix_qr_code_url: '', pix_copia_cola: '' });
   const [observacoes, setObservacoes] = useState<Record<string, string>>({});
   const [mesRelatorio, setMesRelatorio] = useState(() => new Date().toISOString().slice(0, 7));
+  const [falhas24h, setFalhas24h] = useState<{ total: number; falhou: number; aguardando_janela: number } | null>(null);
   const [relatorio, setRelatorio] = useState<RelatorioWhatsapp | null>(null);
   const [novaEmpresa, setNovaEmpresa] = useState({
     nome_exibicao: '',
@@ -238,18 +239,20 @@ export default function Master() {
 
   const carregar = useCallback(async () => {
     if (!token) return;
-    const [emps, pags, pends, cfg, rel] = await Promise.all([
+    const [emps, pags, pends, cfg, rel, falhas] = await Promise.all([
       api<EmpresaMaster[]>('/api/master/empresas', {}, token),
       api<PagamentoMaster[]>(`/api/master/pagamentos${filtroStatus ? `?status=${filtroStatus}` : ''}`, {}, token),
       api<PagamentoMaster[]>('/api/master/pagamentos?status=aguardando_confirmacao', {}, token),
       api<ConfigPlataforma>('/api/master/config', {}, token),
       api<RelatorioWhatsapp>(`/api/master/relatorio-whatsapp?mes=${mesRelatorio}`, {}, token),
+      api<{ total: number; falhou: number; aguardando_janela: number }>('/api/master/whatsapp/falhas-24h', {}, token).catch(() => null),
     ]);
     setEmpresas(emps);
     setCarregandoEmpresas(false);
     setPagamentos(pags);
     setPendentes(pends);
     setRelatorio(rel);
+    setFalhas24h(falhas);
     setConfig({
       nome_recebedor: cfg.nome_recebedor ?? '',
       email: cfg.email ?? '',
@@ -1071,6 +1074,12 @@ export default function Master() {
             <p className="muted">Carregando relatório…</p>
           )}
           </div>
+          )}
+          {subAbaPagamentos === 'whatsapp' && falhas24h && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2>Confirmações com problema (últimas 24h)</h2>
+              <p><strong>{falhas24h.total}</strong> no total — {falhas24h.falhou} falharam e {falhas24h.aguardando_janela} aguardando a janela de 24h abrir (saem sozinhas quando a cliente mandar mensagem).</p>
+            </div>
           )}
           {subAbaPagamentos === 'whatsapp' && (() => {
             const studioBella = empresas.find((e) => e.slug === 'studio-bella');
