@@ -564,8 +564,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .capa-colunas .capa-coluna:first-child { flex: 0 1 auto; }
 .capa-coluna-direita { flex: 1 1 300px; max-width: 440px; }
 .capa-coluna-direita { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
-.capa-coluna-direita label { align-self: flex-start; }
-.capa-coluna-direita input, .capa-coluna-direita textarea { width: 100%; }
+.capa-coluna-direita label { align-self: center; text-align: center; }
+.capa-coluna-direita input { width: 100%; max-width: 440px; align-self: center; text-align: center; }
+.capa-coluna-direita textarea { width: 100%; }
 .capa-coluna-direita .acoes { justify-content: center; }
 .capa-coluna { flex: 1 1 250px; min-width: 0; }
 .preview-capa { position: relative; overflow: hidden; border-radius: 14px; background: #111; }
