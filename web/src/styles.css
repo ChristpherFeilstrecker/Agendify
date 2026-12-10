@@ -572,8 +572,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .preview-capa-botao { margin-top: 6px; padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 14px; }
 
 /* Preview da capa fiel ao site */
-.preview-desktop { container-type: inline-size; position: relative; aspect-ratio: 1920 / 424; border-radius: 8px; overflow: hidden; background: #fff; }
-.preview-desktop .preview-escala { position: absolute; top: 0; left: 0; width: 1920px; height: 424px; transform-origin: top left; transform: scale(calc(100cqw / 1920px)); }
+.preview-desktop { container-type: inline-size; position: relative; aspect-ratio: 1920 / 480; border-radius: 8px; overflow: hidden; background: #fff; }
+.preview-desktop .preview-escala { position: absolute; top: 0; left: 0; width: 1920px; height: 480px; transform-origin: top left; transform: scale(calc(100cqw / 1920px)); }
 .preview-celular { container-type: inline-size; position: relative; width: 250px; aspect-ratio: 390 / 474; border-radius: 32px; border: 10px solid #111; overflow: hidden; margin: 0 auto; background: #111; }
 .preview-celular .preview-escala { position: absolute; top: 0; left: 0; width: 390px; height: 474px; transform-origin: top left; transform: scale(calc(100cqw / 390px)); }
 .preview-escala .site-capa { height: calc(100% - 44px); box-sizing: border-box; }
