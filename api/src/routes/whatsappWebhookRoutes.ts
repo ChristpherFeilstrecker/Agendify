@@ -31,14 +31,14 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
   if (!provedorId || !novoStatus) return;
   let { data: atual } = await db()
     .from('whatsapp_mensagens')
-    .select('id, status, entregue_em, tipo, categoria, tentativas')
+    .select('id, status, entregue_em, tipo, categoria, tentativas, empresa_id, agendamento_id')
     .eq('provedor_mensagem_id', provedorId)
     .maybeSingle();
   if (!atual) {
     // Sem o script 64 (coluna tentativas): busca sem ela.
     ({ data: atual } = await db()
       .from('whatsapp_mensagens')
-      .select('id, status, entregue_em, tipo, categoria')
+      .select('id, status, entregue_em, tipo, categoria, empresa_id, agendamento_id')
       .eq('provedor_mensagem_id', provedorId)
       .maybeSingle());
   }
@@ -90,6 +90,15 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
     const { tentativas: _t, agendado_para: _a, ...resto } = update as Record<string, unknown>;
     await db().from('whatsapp_mensagens').update({ ...resto, status: 'falhou' }).eq('id', atual.id);
   } else if (error) throw error;
+  if (
+    (statusFinal === 'aguardando_janela' || statusFinal === 'falhou') &&
+    String(atual.tipo) === 'confirmacao' &&
+    atual.status !== 'aguardando_janela' &&
+    atual.status !== 'falhou'
+  ) {
+    const { avisarFalhaConfirmacao } = await import('../services/whatsappService');
+    await avisarFalhaConfirmacao(String(atual.empresa_id), atual.agendamento_id ? String(atual.agendamento_id) : null);
+  }
 }
 router.get('/webhook', (req, res) => {
   const mode = String(req.query['hub.mode'] ?? '');

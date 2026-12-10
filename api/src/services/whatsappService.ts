@@ -509,6 +509,43 @@ export async function enviarTemplateMetaCloud(
 export const MAX_TENTATIVAS_WHATSAPP = 2;
 
 /**
+ * Aviso no painel (janela que aparece em qualquer aba do admin)
+ * quando a confirmação de um agendamento não é entregue mesmo
+ * após os retries: cliente, telefone, serviço, profissional e
+ * horário, para a dona conferir o número e reenviar.
+ */
+export async function avisarFalhaConfirmacao(empresaId: string, agendamentoId: string | null): Promise<void> {
+  if (!agendamentoId) return;
+  try {
+    const { data: ag } = await db()
+      .from('agendamentos')
+      .select('data_hora_inicio, clientes(nome, telefone), servicos(nome), profissionais(nome)')
+      .eq('id', agendamentoId)
+      .eq('empresa_id', empresaId)
+      .maybeSingle();
+    if (!ag) return;
+    const cliente = (ag as { clientes?: { nome?: string; telefone?: string } }).clientes;
+    const servico = (ag as { servicos?: { nome?: string } }).servicos;
+    const profissional = (ag as { profissionais?: { nome?: string } }).profissionais;
+    const quando = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(String(ag.data_hora_inicio)));
+    await db().from('notificacoes').insert({
+      empresa_id: empresaId,
+      tipo: 'confirmacao_falhou',
+      titulo: 'Confirmação de WhatsApp não enviada',
+      mensagem: `A confirmação de ${cliente?.nome ?? 'cliente'} (${cliente?.telefone ?? ''}) para ${servico?.nome ?? 'o serviço'} com ${profissional?.nome ?? 'o profissional'} em ${quando} não foi entregue no WhatsApp. Confira o número na Agenda e toque em "Reenviar confirmação".`,
+    });
+  } catch {
+    // Aviso é importante, mas nunca pode derrubar o envio.
+  }
+}
+
+/**
  * Retry automático de confirmação/lembrete: falha transitória
  * tenta de novo rápido (1min, depois 5min). Esgotadas as
  * tentativas, aguarda a janela (template) ou marca falhou.
@@ -624,6 +661,9 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
         falhas++;
       } else if (desfecho.status === 'falhou') {
         falhas++;
+      }
+      if (desfecho.status === 'aguardando_janela' || desfecho.status === 'falhou') {
+        if (tipoMsg === 'confirmacao') await avisarFalhaConfirmacao(empresaId, msg.agendamento_id ? String(msg.agendamento_id) : null);
       }
     }
   }
