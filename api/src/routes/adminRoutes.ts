@@ -741,7 +741,7 @@ router.post(
     const body = produtoSchema.parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirProdutos(empresa);
-    if (!planoDe(empresa.plano).estoqueProdutos) { delete body.estoque_qtd; delete body.estoque_minimo; }
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).estoqueProdutos) { delete body.estoque_qtd; delete body.estoque_minimo; }
     const { data, error } = await db().from('produtos').insert({ ...body, empresa_id: empresa.id }).select('*').single();
     if (error) throw error;
     res.status(201).json(data);
@@ -755,7 +755,7 @@ router.put(
     const body = produtoSchema.partial().parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirProdutos(empresa);
-    if (!planoDe(empresa.plano).estoqueProdutos) { delete body.estoque_qtd; delete body.estoque_minimo; }
+    if (empresa.tipo !== 'loja' && !planoDe(empresa.plano).estoqueProdutos) { delete body.estoque_qtd; delete body.estoque_minimo; }
     const { data, error } = await db().from('produtos').update(body).eq('id', String(req.params.id)).eq('empresa_id', empresa.id).select('*').maybeSingle();
     if (error) throw error;
     if (!data) throw notFound('Produto não encontrado');
