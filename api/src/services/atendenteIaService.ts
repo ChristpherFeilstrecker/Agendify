@@ -1,5 +1,5 @@
 import { db, type Empresa } from './empresaService';
-import { planoDe } from '../config/planos';
+import { IA_TETO_SEGURANCA_MES, IA_USO_INCLUSO_MES, planoDe } from '../config/planos';
 import { calcularDisponibilidade, garantirSemColisao, confirmarCapacidadeTurma } from './disponibilidadeService';
 import { enfileirarMensagensAgendamento } from './whatsappService';
 import { adicionarMinutos, instanteDeDataHora } from '../utils/phoneDates';
@@ -13,12 +13,11 @@ import { env } from '../config/env';
 /**
  * Atendente IA: responde as clientes no WhatsApp do salão usando
  * os dados reais do salão (serviços, preços, horários, endereço)
- * e agenda pela conversa. Adicional de R$ 49,90/mês; o custo de
- * IA é da PlinWeb, com teto de R$ 30/mês por salão — no teto,
- * volta ao modo simples (link de agendamento + aviso ao salão).
+ * e agenda pela conversa. Adicional de R$ 49,90/mês com até
+ * R$ 20 de uso de IA inclusos; acima disso, só o excedente é
+ * cobrado na fatura seguinte (a IA não para). Teto de segurança
+ * de R$ 200/mês: nele, volta ao modo simples até o mês virar.
  */
-
-const TETO_CUSTO_MES = 30;
 
 interface RespostaIa {
   resposta: string;
@@ -37,6 +36,25 @@ function mesAtual(): string {
 async function custoMes(empresaId: string): Promise<number> {
   const { data } = await db().from('ia_uso').select('custo_estimado').eq('empresa_id', empresaId).eq('mes', mesAtual()).maybeSingle();
   return Number(data?.custo_estimado ?? 0);
+}
+
+export interface UsoIaMes {
+  mensagens: number;
+  custo: number;
+  incluso: number;
+  excedente: number;
+}
+
+/** Uso de IA de um mês (contador + custo estimado + excedente além do incluso). */
+export async function usoIaMes(empresaId: string, mes: string): Promise<UsoIaMes> {
+  const { data } = await db().from('ia_uso').select('mensagens, custo_estimado').eq('empresa_id', empresaId).eq('mes', mes).maybeSingle();
+  const custo = Number(data?.custo_estimado ?? 0);
+  return {
+    mensagens: Number(data?.mensagens ?? 0),
+    custo,
+    incluso: IA_USO_INCLUSO_MES,
+    excedente: Math.round(Math.max(0, custo - IA_USO_INCLUSO_MES) * 100) / 100,
+  };
 }
 
 async function registrarUso(empresaId: string, tokensEntrada: number, tokensSaida: number): Promise<void> {
@@ -238,7 +256,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
   if (!texto.trim()) return false;
   const supabase = db();
   try {
-    if ((await custoMes(empresa.id)) >= TETO_CUSTO_MES) {
+    if ((await custoMes(empresa.id)) >= IA_TETO_SEGURANCA_MES) {
       await enviarTexto(empresa, telefone, `Olá! Para agendar no ${empresa.nome_exibicao}, é só tocar aqui: ${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug} — ou me conte o que você precisa que a equipe te responde.`);
       await supabase.from('notificacoes').insert({
         empresa_id: empresa.id,

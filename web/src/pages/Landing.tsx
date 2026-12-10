@@ -56,7 +56,7 @@ const beneficios = [
   },
   {
     titulo: 'Atendente IA no WhatsApp do salão',
-    texto: 'Adicional de R$ 49,90/mês: uma atendente virtual responde suas clientes na hora com preços, horários e endereço — e agenda pela conversa, sem você parar o atendimento. Quando ela não sabe, chama você.',
+    texto: 'Adicional de R$ 49,90/mês: uma atendente virtual responde suas clientes na hora com preços, horários e endereço — e agenda pela conversa, sem você parar o atendimento. Inclui até R$ 20 de uso da IA por mês; acima disso, só o excedente entra na fatura seguinte. Quando ela não sabe, chama você.',
   },
   {
     titulo: 'Turmas de pilates, yoga e funcional',

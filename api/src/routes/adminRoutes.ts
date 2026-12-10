@@ -10,7 +10,7 @@ import { adicionarMinutos, instanteDeDataHora, normalizarWhatsapp, somenteDigito
 import { buscarConexao, custoWhatsappPeriodo, enviarTextoServicoMetaCloud, enfileirarMensagensAgendamento, processarFilaEmpresa, usoWhatsappMes } from '../services/whatsappService';
 import { garantirSemColisao } from '../services/disponibilidadeService';
 import { planoDe } from '../config/planos';
-import { buscarConfigPlataforma, competenciaDe, limiteAbsorcaoWhatsappTeste, listarMesesAssinatura } from '../services/pagamentoService';
+import { buscarConfigPlataforma, competenciaDe, limiteAbsorcaoWhatsappTeste, listarMesesAssinatura , somarMesesStr } from '../services/pagamentoService';
 import { situacaoAssinatura } from '../services/assinaturaService';
 import { consumirTokenRedefinicao, criarTokenRedefinicao, linkRedefinicao, validarTokenRedefinicao } from '../services/senhaService';
 import { enviarLinkRedefinicao } from '../services/emailService';
@@ -2927,6 +2927,20 @@ router.get(
     if (!/^\d{4}-\d{2}$/.test(mes)) throw badRequest('Informe mes=YYYY-MM');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     res.json(await usoWhatsappMes(empresa.id, mes));
+  }),
+);
+
+/* Contador de uso do Atendente IA (mês atual + excedente do mês anterior). */
+router.get(
+  '/:slug/ia-uso',
+  requireAba('whatsapp'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { usoIaMes } = await import('../services/atendenteIaService');
+    const mes = competenciaDe().slice(0, 7);
+    const mesAnterior = somarMesesStr(mes, -1);
+    const [atual, anterior] = await Promise.all([usoIaMes(empresa.id, mes), usoIaMes(empresa.id, mesAnterior)]);
+    res.json({ mes, ...atual, mes_anterior: mesAnterior, excedente_mes_anterior: anterior.excedente });
   }),
 );
 

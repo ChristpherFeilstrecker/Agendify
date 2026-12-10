@@ -188,6 +188,13 @@ async function valorSiteDaCompetencia(empresa: Empresa, competencia: string, emT
   return SITE_ADICIONAL_PRECO;
 }
 
+/** Excedente de uso da IA do mês anterior à competência (acima do incluso no adicional). */
+async function excedenteIaDaCompetencia(empresaId: string, competencia: string): Promise<number> {
+  const mesAnterior = somarMesesStr(competencia.slice(0, 7), -1);
+  const { usoIaMes } = await import('./atendenteIaService');
+  return (await usoIaMes(empresaId, mesAnterior)).excedente;
+}
+
 async function montarValores(
   empresa: Empresa,
   competencia: string,
@@ -211,7 +218,9 @@ async function montarValores(
   const valorSite = await valorSiteDaCompetencia(empresa, competencia, emTeste);
   // Atendente IA não tem cortesia: cobra desde o primeiro mês,
   // mesmo durante o teste do plano e do site.
-  const valorIa = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? ATENDENTE_IA_PRECO : 0;
+  const valorIa = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo
+    ? ATENDENTE_IA_PRECO + (await excedenteIaDaCompetencia(empresa.id, competencia))
+    : 0;
   const { valorDominioDaCompetencia } = await import('./dominioService');
   const valorDominio = valorDominioDaCompetencia(empresa as never, competencia);
   return {
@@ -347,7 +356,9 @@ export async function listarMesesAssinatura(empresa: Empresa): Promise<MesAssina
     const planoMes = emTeste ? 0 : valorPlano;
     const whatsappMes = emTeste && pendentes.total <= limiteAbsorcao ? 0 : pendentes.total;
     const siteMes = await valorSiteDaCompetencia(empresa, competencia, emTeste);
-    const iaMes = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo ? ATENDENTE_IA_PRECO : 0;
+    const iaMes = (empresa as Empresa & { atendente_ia_ativo?: boolean }).atendente_ia_ativo
+      ? ATENDENTE_IA_PRECO + (await excedenteIaDaCompetencia(empresa.id, competencia))
+      : 0;
     const { valorDominioDaCompetencia } = await import('./dominioService');
     const dominioMes = valorDominioDaCompetencia(empresa as never, competencia);
     meses.push({

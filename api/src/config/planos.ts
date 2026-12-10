@@ -74,6 +74,10 @@ export function planoDe(plano: string): Plano {
 /** Adicional de site da empresa (pw.tec.br/<empresa>/site), em qualquer plano. */
 export const SITE_ADICIONAL_PRECO = 9.9;
 export const ATENDENTE_IA_PRECO = 49.9;
+/** Uso de IA incluso no adicional (R$/mês); acima, só o excedente é cobrado na fatura seguinte. */
+export const IA_USO_INCLUSO_MES = 20;
+/** Teto de segurança: acima disso a IA volta ao modo simples até o mês virar. */
+export const IA_TETO_SEGURANCA_MES = 200;
 export const DOMINIO_PRECO_ANUAL = 40;
 
 export const WHATSAPP_CUSTOS = {

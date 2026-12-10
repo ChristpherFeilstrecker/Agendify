@@ -142,6 +142,7 @@ export default function Master() {
   const [dominios, setDominios] = useState<Array<{ empresa_id: string; slug: string; empresa: string; whatsapp: string | null; dominio: string; tipo: string | null; contratado_em: string; vencimento: string | null; dias_restantes: number | null; pago: boolean | null; pendente: boolean }>>([]);
   const [pixDominio, setPixDominio] = useState<{ dominio: string; empresa: string; valor: number; copia_cola: string; qr_code_url: string } | null>(null);
   const [diagLia, setDiagLia] = useState<Record<string, unknown> | null>(null);
+  const [usoIaMaster, setUsoIaMaster] = useState<Array<{ empresa_id: string; mensagens: number; custo_estimado: number; empresas?: { nome_exibicao: string } }> | null>(null);
   const [codigoLia, setCodigoLia] = useState('');
   const [resultadoLia, setResultadoLia] = useState<Record<string, unknown> | null>(null);
   const [videosTopicos, setVideosTopicos] = useState<Array<{ chave: string; topico: string; video_url: string }>>([]);
@@ -1367,6 +1368,22 @@ export default function Master() {
           <button className="btn btn-secundario" onClick={() => acao(async () => { setDiagLia(await api('/api/master/vendas/diag', {}, sessao!.token)); }, 'Diagnóstico atualizado.')}>Verificar agora</button>
           
           {diagLia && <pre style={{ whiteSpace: 'pre-wrap', fontSize: 13, marginTop: 12 }}>{JSON.stringify(diagLia, null, 2)}</pre>}
+        </div>
+
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h2>Uso do Atendente IA no mês</h2>
+          <p className="muted">Custo estimado por empresa. O adicional de R$ 49,90 inclui até R$ 20 de uso; acima disso, o excedente entra na fatura seguinte da empresa.</p>
+          <button className="btn btn-secundario" onClick={() => acao(async () => { setUsoIaMaster(await api('/api/master/ia-uso', {}, sessao!.token)); }, 'Uso da IA atualizado.')}>Verificar agora</button>
+          {usoIaMaster && (usoIaMaster.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>Nenhum uso de IA neste mês ainda.</p> : (
+            <div style={{ marginTop: 12 }}>
+              {usoIaMaster.map((u) => (
+                <div key={u.empresa_id} className="linha">
+                  <span>{u.empresas?.nome_exibicao ?? u.empresa_id} · {u.mensagens} atendimentos</span>
+                  <strong>{Number(u.custo_estimado).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{Number(u.custo_estimado) > 20 ? ` (excedente ${(Number(u.custo_estimado) - 20).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })})` : ''}</strong>
+                </div>
+              ))}
+            </div>
+          ))}
         </div>
 
         <div className="card">

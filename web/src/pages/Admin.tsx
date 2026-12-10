@@ -181,6 +181,7 @@ export default function Admin() {
   const [mensagens, setMensagens] = useState<MensagemSuporte[]>([]);
   const [novaMensagem, setNovaMensagem] = useState('');
   const [whatsappInfo, setWhatsappInfo] = useState<WhatsappInfo | null>(null);
+  const [usoIa, setUsoIa] = useState<{ mensagens: number; custo: number; incluso: number; excedente: number; excedente_mes_anterior: number } | null>(null);
   const [uso, setUso] = useState<UsoWhatsapp | null>(null);
   const [pagamento, setPagamento] = useState<PagamentoInfo | null>(null);
   const [comprovante, setComprovante] = useState<File | null>(null);
@@ -326,12 +327,14 @@ export default function Admin() {
     if (!token) return;
     setNotificacoes(await api<Notificacao[]>(`/api/admin/${slug}/notificacoes`, {}, token));
     if (temAba('whatsapp')) {
-      const [info, usoMes] = await Promise.all([
+      const [info, usoMes, iaMes] = await Promise.all([
         api<WhatsappInfo>(`/api/admin/${slug}/whatsapp`, {}, token),
         api<UsoWhatsapp>(`/api/admin/${slug}/whatsapp/uso`, {}, token),
+        api<{ mensagens: number; custo: number; incluso: number; excedente: number; excedente_mes_anterior: number }>(`/api/admin/${slug}/ia-uso`, {}, token).catch(() => null),
       ]);
       setWhatsappInfo(info);
       setUso(usoMes);
+      setUsoIa(iaMes);
     }
     if (sessao?.usuario.papel === 'master') {
       setPagamento(await api<PagamentoInfo>(`/api/admin/${slug}/pagamento`, {}, token));
@@ -2384,9 +2387,20 @@ export default function Admin() {
           <div className="card" style={{ marginBottom: 16 }}>
             <h3>Atendente IA no seu WhatsApp</h3>
             {perfil?.atendente_ia_ativo ? (
-              <p className="ok">Ativo: a atendente virtual responde suas clientes com preços, horários e agendamento pela conversa. Quando ela não sabe, avisa você aqui no painel.</p>
+              <>
+                <p className="ok">Ativo: a atendente virtual responde suas clientes com preços, horários e agendamento pela conversa. Quando ela não sabe, avisa você aqui no painel.</p>
+                {usoIa && (
+                  <p className="muted">
+                    Uso da IA neste mês: <strong>{usoIa.mensagens} atendimentos</strong> · custo estimado <strong>{formatarPreco(usoIa.custo)}</strong> de {formatarPreco(usoIa.incluso)} inclusos no adicional.
+                    {usoIa.excedente > 0
+                      ? <> Excedente até agora: <strong>{formatarPreco(usoIa.excedente)}</strong> (entra na fatura do mês que vem; a IA continua atendendo).</>
+                      : <> Dentro do incluso — sem custo extra.</>}
+                    {usoIa.excedente_mes_anterior > 0 && <> Na fatura deste mês entrou o excedente do mês passado: {formatarPreco(usoIa.excedente_mes_anterior)}.</>}
+                  </p>
+                )}
+              </>
             ) : (
-              <p className="muted">Desligado. Com o Atendente IA (adicional de R$ 49,90/mês), suas clientes são respondidas na hora no WhatsApp — preços, horários e até agendamento pela conversa — sem você parar o atendimento. Fale com a PlinWeb no Suporte para ativar.</p>
+              <p className="muted">Desligado. Com o Atendente IA (adicional de R$ 49,90/mês, com até R$ 20 de uso da IA inclusos — acima disso, só o excedente entra na fatura seguinte), suas clientes são respondidas na hora no WhatsApp — preços, horários e até agendamento pela conversa — sem você parar o atendimento. Fale com a PlinWeb no Suporte para ativar.</p>
             )}
           </div>
           <p className="muted">Mensagens automáticas de relacionamento (planos Intermediário e Completo). Cada uma custa R$ 0,04 quando entregue fora da janela de 24h, igual aos lembretes.</p>
@@ -2486,7 +2500,7 @@ export default function Admin() {
                     <tr><td>Site do salão (adicional)</td><td><strong>{formatarPreco(pagamento.valor_site ?? 0)}</strong></td></tr>
                   )}
                   {(pagamento.valor_ia ?? 0) > 0 && (
-                    <tr><td>Atendente IA (adicional)</td><td><strong>{formatarPreco(pagamento.valor_ia ?? 0)}</strong></td></tr>
+                    <tr><td>Atendente IA (adicional{(pagamento.valor_ia ?? 0) > 49.9 ? ` R$ 49,90 + excedente ${formatarPreco((pagamento.valor_ia ?? 0) - 49.9)}` : ''})</td><td><strong>{formatarPreco(pagamento.valor_ia ?? 0)}</strong></td></tr>
                   )}
                   {(pagamento.valor_dominio ?? 0) > 0 && (
                     <tr><td>Domínio próprio (1 ano)</td><td><strong>{formatarPreco(pagamento.valor_dominio ?? 0)}</strong></td></tr>
