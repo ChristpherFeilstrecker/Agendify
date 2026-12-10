@@ -82,7 +82,7 @@ export async function registrarMensagemCliente(empresaId: string, telefoneClient
         futuro = Boolean(ag && ag.status !== 'cancelado' && new Date(String(ag.data_hora_inicio)) > new Date());
       }
       if (futuro) {
-        await db().from('whatsapp_mensagens').update({ status: 'pendente', agendado_para: new Date().toISOString() }).eq('id', m.id);
+        await db().from('whatsapp_mensagens').update({ status: 'pendente', agendado_para: new Date().toISOString(), tentativas: 0 }).eq('id', m.id);
         reenfileirou = true;
       } else {
         await db().from('whatsapp_mensagens').update({ status: 'cancelada' }).eq('id', m.id);
@@ -506,6 +506,26 @@ export async function enviarTemplateMetaCloud(
   return corpo.messages?.[0]?.id ?? '';
 }
 
+export const MAX_TENTATIVAS_WHATSAPP = 2;
+
+/**
+ * Retry automático de confirmação/lembrete: falha transitória
+ * tenta de novo com espera crescente (10min, 20min). Esgotadas
+ * as tentativas, aguarda a janela (template) ou marca falhou.
+ */
+export function desfechoFalhaWhatsapp(tipo: string, tentativas: number, viaTemplate: boolean): { status: string; agendado_para?: string; tentativas: number } {
+  const recuperavel = ['confirmacao', 'lembrete_1_dia', 'lembrete_manha'].includes(tipo);
+  if (recuperavel && tentativas < MAX_TENTATIVAS_WHATSAPP) {
+    return {
+      status: 'pendente',
+      agendado_para: new Date(Date.now() + 10 * 60_000 * (tentativas + 1)).toISOString(),
+      tentativas: tentativas + 1,
+    };
+  }
+  if (recuperavel && viaTemplate) return { status: 'aguardando_janela', tentativas };
+  return { status: 'falhou', tentativas };
+}
+
 /**
  * Processa a fila vencida de uma empresa: envia as pendentes e
  * marca enviada/falhou. Chamado pelo admin (ou por um cron depois).
@@ -589,22 +609,20 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
       enviadas++;
     } catch (err) {
       const erroTexto = err instanceof Error ? err.message : 'erro desconhecido';
-      // Fora da janela, confirmação/lembrete depende de template:
-      // se o template falhar, a mensagem aguarda a janela abrir
-      // (sai de graça quando a cliente mandar qualquer mensagem)
-      // em vez de morrer em silêncio. Sem o script 63, cai em falhou.
-      const aguardaJanela = !naJanelaMsg && ['confirmacao', 'lembrete_1_dia', 'lembrete_manha'].includes(tipoMsg);
-      if (aguardaJanela) {
-        const { error: erroStatus } = await db()
-          .from('whatsapp_mensagens')
-          .update({ status: 'aguardando_janela', erro: erroTexto })
-          .eq('id', msg.id);
-        if (erroStatus) {
-          await db().from('whatsapp_mensagens').update({ status: 'falhou', erro: erroTexto }).eq('id', msg.id);
-          falhas++;
-        }
-      } else {
+      // Retry automático (10min, 20min); esgotadas as tentativas,
+      // confirmação/lembrete por template aguarda a janela abrir
+      // em vez de morrer em silêncio. Sem os scripts 63/64, cai
+      // em falhou (comportamento antigo).
+      const tentativas = Number((msg as { tentativas?: number }).tentativas ?? 0);
+      const desfecho = desfechoFalhaWhatsapp(tipoMsg, tentativas, !naJanelaMsg);
+      const { error: erroStatus } = await db()
+        .from('whatsapp_mensagens')
+        .update({ ...desfecho, erro: erroTexto })
+        .eq('id', msg.id);
+      if (erroStatus) {
         await db().from('whatsapp_mensagens').update({ status: 'falhou', erro: erroTexto }).eq('id', msg.id);
+        falhas++;
+      } else if (desfecho.status === 'falhou') {
         falhas++;
       }
     }
@@ -630,7 +648,7 @@ export async function reenviarConfirmacao(empresaId: string, agendamentoId: stri
   if (['falhou', 'aguardando_janela', 'pendente'].includes(String(ultima.status))) {
     await db()
       .from('whatsapp_mensagens')
-      .update({ status: 'pendente', agendado_para: new Date().toISOString(), erro: null })
+      .update({ status: 'pendente', agendado_para: new Date().toISOString(), erro: null, tentativas: 0 })
       .eq('id', ultima.id);
   } else {
     await db().from('whatsapp_mensagens').insert({

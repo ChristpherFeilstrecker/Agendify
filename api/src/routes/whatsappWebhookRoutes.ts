@@ -31,7 +31,7 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
   if (!provedorId || !novoStatus) return;
   const { data: atual } = await db()
     .from('whatsapp_mensagens')
-    .select('id, status, entregue_em, tipo, categoria')
+    .select('id, status, entregue_em, tipo, categoria, tentativas')
     .eq('provedor_mensagem_id', provedorId)
     .maybeSingle();
   if (!atual) return;
@@ -45,18 +45,25 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
   // apaga uma entrega já confirmada.
   let statusFinal =
     atual.status === 'entregue' && novoStatus !== 'entregue' ? 'entregue' : novoStatus;
-  // Proteção da confirmação: falha de entrega de confirmação/
-  // lembrete enviado por template (janela fechada) aguarda a
+  let agendadoRetry: string | undefined;
+  let tentativasRetry: number | undefined;
+  // Proteção da confirmação: falha de entrega tenta de novo
+  // sozinha (10min, 20min); esgotadas as tentativas, aguarda a
   // janela abrir em vez de morrer em silêncio.
-  if (
-    novoStatus === 'falhou' &&
-    atual.status !== 'entregue' &&
-    ['confirmacao', 'lembrete_1_dia', 'lembrete_manha'].includes(String(atual.tipo)) &&
-    String(atual.categoria) === 'utilidade'
-  ) {
-    statusFinal = 'aguardando_janela';
+  if (novoStatus === 'falhou' && atual.status !== 'entregue') {
+    const { desfechoFalhaWhatsapp } = await import('../services/whatsappService');
+    const desfecho = desfechoFalhaWhatsapp(
+      String(atual.tipo),
+      Number((atual as { tentativas?: number }).tentativas ?? 0),
+      String(atual.categoria) === 'utilidade',
+    );
+    statusFinal = desfecho.status;
+    agendadoRetry = desfecho.agendado_para;
+    tentativasRetry = desfecho.tentativas;
   }
   const update: Record<string, unknown> = { status: statusFinal };
+  if (agendadoRetry) update.agendado_para = agendadoRetry;
+  if (tentativasRetry !== undefined) update.tentativas = tentativasRetry;
   if (entregueEm && !atual.entregue_em) update.entregue_em = entregueEm;
   if (metaCategoria) update.meta_categoria = metaCategoria;
   if (metaBillable !== null) update.meta_billable = metaBillable;
@@ -70,9 +77,10 @@ async function processarStatus(status: Record<string, unknown>): Promise<void> {
     update.erro = String(erros[0]?.title ?? erros[0]?.message ?? 'Falha de entrega informada pela Meta');
   }
   const { error } = await db().from('whatsapp_mensagens').update(update).eq('id', atual.id);
-  if (error && statusFinal === 'aguardando_janela') {
-    // Sem o script 63: registra como falhou.
-    await db().from('whatsapp_mensagens').update({ ...update, status: 'falhou' }).eq('id', atual.id);
+  if (error && statusFinal !== 'falhou') {
+    // Sem os scripts 63/64: registra como falhou.
+    const { tentativas: _t, agendado_para: _a, ...resto } = update as Record<string, unknown>;
+    await db().from('whatsapp_mensagens').update({ ...resto, status: 'falhou' }).eq('id', atual.id);
   } else if (error) throw error;
 }
 router.get('/webhook', (req, res) => {
