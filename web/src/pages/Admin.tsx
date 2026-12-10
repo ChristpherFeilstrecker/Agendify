@@ -2566,11 +2566,17 @@ export default function Admin() {
                 })()}
 </SecaoSite>
               <SecaoSite titulo="Sobre nós" aberta={secaoSiteAberta === 'sobre-n-s'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'sobre-n-s' ? null : 'sobre-n-s')}>
-<label>Sobre nós: título</label>
-              <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
-              <label>Sobre nós: texto</label>
-              <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={4} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
-              <CampoImagem rotulo="Foto da fachada (seção Sobre nós)" valor={formSite.foto_fachada_url} aoMudar={(v) => setFormSite({ ...formSite, foto_fachada_url: v })} aoEnviar={enviarImagem} />
+<div className="capa-colunas">
+                  <div className="capa-coluna">
+                    <CampoImagem rotulo="Foto da fachada (seção Sobre nós)" valor={formSite.foto_fachada_url} aoMudar={(v) => setFormSite({ ...formSite, foto_fachada_url: v })} aoEnviar={enviarImagem} />
+                  </div>
+                  <div className="capa-coluna capa-coluna-direita">
+                    <label>Sobre nós: título</label>
+                    <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />
+                    <label>Sobre nós: texto</label>
+                    <textarea value={formSite.sobre} onChange={(e) => setFormSite({ ...formSite, sobre: e.target.value })} rows={5} placeholder="Conte um pouco sobre seu salão, sua especialidade, seu diferencial… (se vazio, entra o texto do modelo)" />
+                  </div>
+                </div>
                             </SecaoSite>
               <SecaoSite titulo="Promoções" opcional aberta={secaoSiteAberta === 'promocoes'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'promocoes' ? null : 'promocoes')}>
               <label className="check-linha">
