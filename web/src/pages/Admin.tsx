@@ -3006,18 +3006,25 @@ export default function Admin() {
 
                             </SecaoSite>
               <SecaoSite titulo="Fotos do trabalho" opcional aberta={secaoSiteAberta === 'fotos-do-trabalho'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'fotos-do-trabalho' ? null : 'fotos-do-trabalho')}>
-<p className="muted">Até 8 fotos do seu trabalho.</p>
-              {formSite.fotos.map((f, i) => (
-                <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                  <div style={{ flex: 1 }}>
-                    <CampoImagem rotulo={`Foto ${i + 1}`} valor={f} aoMudar={(v) => setFormSite({ ...formSite, fotos: formSite.fotos.map((x, j) => (j === i ? v : x)) })} aoEnviar={enviarImagem} />
-                  </div>
-                  <button className="btn btn-perigo" type="button" onClick={() => setFormSite({ ...formSite, fotos: formSite.fotos.filter((_, j) => j !== i) })}>Remover</button>
+<div className="capa-colunas">
+                <div className="capa-coluna">
+                  <p className="muted">Até 8 fotos do seu trabalho.</p>
+                  {formSite.fotos.map((f, i) => (
+                    <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+                      <div style={{ flex: 1 }}>
+                        <CampoImagem rotulo={`Foto ${i + 1}`} valor={f} aoMudar={(v) => setFormSite({ ...formSite, fotos: formSite.fotos.map((x, j) => (j === i ? v : x)) })} aoEnviar={enviarImagem} />
+                      </div>
+                      <button className="btn btn-perigo" type="button" onClick={() => setFormSite({ ...formSite, fotos: formSite.fotos.filter((_, j) => j !== i) })}>Remover</button>
+                    </div>
+                  ))}
+                  {formSite.fotos.length < 8 && (
+                    <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, fotos: [...formSite.fotos, ''] })}>Adicionar foto</button>
+                  )}
                 </div>
-              ))}
-              {formSite.fotos.length < 8 && (
-                <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, fotos: [...formSite.fotos, ''] })}>Adicionar foto</button>
-              )}
+                <div className="capa-coluna capa-coluna-direita">
+                  <div className="capa-campos">{botaoPreviewSecao('fotos')}</div>
+                </div>
+              </div>
                             </SecaoSite>
               <SecaoSite titulo="Depoimentos" opcional aberta={secaoSiteAberta === 'depoimentos'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'depoimentos' ? null : 'depoimentos')}>
 <p className="muted">Até 6 depoimentos.</p>
@@ -3037,6 +3044,7 @@ export default function Admin() {
               {formSite.depoimentos.length < 6 && (
                 <button className="btn btn-secundario" type="button" onClick={() => setFormSite({ ...formSite, depoimentos: [...formSite.depoimentos, { nome: '', texto: '' }] })}>Adicionar depoimento</button>
               )}
+              {botaoPreviewSecao('depoimentos')}
                             </SecaoSite>
               <SecaoSite titulo="Horário de atendimento" aberta={secaoSiteAberta === 'horario-de-atendimento'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'horario-de-atendimento' ? null : 'horario-de-atendimento')}>
 <p className="muted">Aparece no rodapé do site. Quem manda nos horários de agendamento é o horário de cada profissional (aba Equipe).</p>
@@ -3056,6 +3064,7 @@ export default function Admin() {
                 </div>
               ))}
               <p className="muted">Dias seguidos com o mesmo horário aparecem juntos no site, tipo "Segunda a sexta: 09:00–18:00".</p>
+              {botaoPreviewSecao('horario')}
                             </SecaoSite>
               <SecaoSite titulo="Redes sociais e endereço" aberta={secaoSiteAberta === 'redes-sociais-e-endereco'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'redes-sociais-e-endereco' ? null : 'redes-sociais-e-endereco')}>
 <p className="muted">Aparecem no rodapé do site, só as preenchidas.</p>
@@ -3068,6 +3077,7 @@ export default function Admin() {
               <div className="grade-campos grade-2">
                 <div><label>Endereço (rodapé do site)</label><input value={formSite.endereco} onChange={(e) => setFormSite({ ...formSite, endereco: e.target.value })} /></div>
               </div>
+              {botaoPreviewSecao('redes')}
                             </SecaoSite>
               {modalPreviewSecao()}
               <p className="muted">Os serviços, preços, profissionais e horários do site vêm automaticamente do que você já cadastrou aqui no admin. O modelo muda só o visual, o endereço do site continua o mesmo.</p>
