@@ -3000,9 +3000,9 @@ export default function Admin() {
                       await recarregarComponentesSite();
                     }, 'Destaque adicionado.')}>Adicionar destaque</button>
                   </div>
-                  {botaoPreviewSecao('destaques')}
+                    {botaoPreviewSecao('destaques')}
+                  </div>
                 </div>
-              </div>
 
                             </SecaoSite>
               <SecaoSite titulo="Fotos do trabalho" opcional aberta={secaoSiteAberta === 'fotos-do-trabalho'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'fotos-do-trabalho' ? null : 'fotos-do-trabalho')}>
@@ -3010,11 +3010,8 @@ export default function Admin() {
                 <div className="capa-coluna">
                   <p className="muted">Até 8 fotos do seu trabalho.</p>
                   {formSite.fotos.map((f, i) => (
-                    <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                      <div style={{ flex: 1 }}>
-                        <CampoImagem rotulo={`Foto ${i + 1}`} valor={f} aoMudar={(v) => setFormSite({ ...formSite, fotos: formSite.fotos.map((x, j) => (j === i ? v : x)) })} aoEnviar={enviarImagem} />
-                      </div>
-                      <button className="btn btn-perigo" type="button" onClick={() => setFormSite({ ...formSite, fotos: formSite.fotos.filter((_, j) => j !== i) })}>Remover</button>
+                    <div key={i}>
+                      <CampoImagem rotulo={`Foto ${i + 1}`} valor={f} aoMudar={(v) => setFormSite({ ...formSite, fotos: v ? formSite.fotos.map((x, j) => (j === i ? v : x)) : formSite.fotos.filter((_, j) => j !== i) })} aoEnviar={enviarImagem} />
                     </div>
                   ))}
                   {formSite.fotos.length < 8 && (
