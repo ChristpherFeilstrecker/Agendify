@@ -226,6 +226,7 @@ export default function Admin() {
   const [formDestaque, setFormDestaque] = useState({ imagem_url: '', categoria: '', legenda: '', link: '' });
   const [siteCarregado, setSiteCarregado] = useState(false);
   const [secaoSiteAberta, setSecaoSiteAberta] = useState<string | null>(null);
+  const [previewCapa, setPreviewCapa] = useState(false);
   const [profissionalParaAdicionar, setProfissionalParaAdicionar] = useState('');
   const [formHorario, setFormHorario] = useState({ profissional_id: '', dia_semana: '1', hora_inicio: '09:00', hora_fim: '18:00' });
   const [formProduto, setFormProduto] = useState({ nome: '', custo: '' });
@@ -2513,10 +2514,49 @@ export default function Admin() {
               </div>
                             </SecaoSite>
               <SecaoSite titulo="Capa" aberta={secaoSiteAberta === 'capa'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'capa' ? null : 'capa')}>
-<label>Frase da capa (abaixo do nome do salão)</label>
-              <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
-              <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
-                            </SecaoSite>
+                <div className="capa-colunas">
+                  <div className="capa-coluna">
+                    <CampoImagem rotulo="Foto de capa" valor={formSite.foto_capa_url} aoMudar={(v) => setFormSite({ ...formSite, foto_capa_url: v })} aoEnviar={enviarImagem} />
+                  </div>
+                  <div className="capa-coluna">
+                    <label>Frase da capa (abaixo do nome do salão)</label>
+                    <input value={formSite.titulo} onChange={(e) => setFormSite({ ...formSite, titulo: e.target.value })} placeholder="Agende seu horário online, em menos de um minuto." />
+                    <div className="acoes" style={{ marginTop: 10 }}>
+                      <button type="button" className="btn btn-secundario" onClick={() => setPreviewCapa(true)}>Ver preview</button>
+                    </div>
+                    <p className="muted">Veja como a foto fica no computador e no celular. Se não ficar boa, troque a imagem.</p>
+                  </div>
+                </div>
+                {previewCapa && (() => {
+                  const capasPadrao: Record<string, string> = { e: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg', a: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680710441-f003b774.jpg', c: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680712555-2f28a475.jpg', d: 'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796680713941-c11a8a53.jpg' };
+                  const img = formSite.foto_capa_url || capasPadrao[formSite.tema];
+                  const nome = empresaPublica?.nome_exibicao ?? perfil.nome_exibicao ?? slug;
+                  const frase = formSite.titulo || (formSite.tema === 'e' ? 'Modalidades para todas as idades. Agende sua aula experimental e venha treinar com a gente.' : 'Agende seu horário online, em menos de um minuto.');
+                  const corBotao = empresaPublica?.cor_primaria ?? perfil.cor_primaria ?? '#7C3AED';
+                  const conteudo = (
+                    <div className="preview-capa-conteudo">
+                      <strong>{nome}</strong>
+                      <span>{frase}</span>
+                      <span className="preview-capa-botao" style={{ background: corBotao }}>{formSite.tema === 'e' ? 'Agendar aula experimental' : 'Agendar agora'}</span>
+                    </div>
+                  );
+                  return (
+                    <div className="modal-fundo" onClick={() => setPreviewCapa(false)}>
+                      <div className="modal" onClick={(e) => e.stopPropagation()}>
+                        <h2>Preview da capa</h2>
+                        <p className="muted">É assim que a foto aparece no site. Se cortar o rosto ou ficar estranha, feche e troque a imagem.</p>
+                        <h3>No computador</h3>
+                        <div className="preview-capa preview-desktop"><img className="preview-capa-img" src={img} alt="" />{conteudo}</div>
+                        <h3 style={{ marginTop: 16 }}>No celular</h3>
+                        <div className="preview-capa preview-celular"><img className="preview-capa-img" src={img} alt="" />{conteudo}</div>
+                        <div className="acoes" style={{ marginTop: 16 }}>
+                          <button type="button" className="btn" onClick={() => setPreviewCapa(false)}>Fechar</button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+</SecaoSite>
               <SecaoSite titulo="Sobre nós" aberta={secaoSiteAberta === 'sobre-n-s'} aoAlternar={() => setSecaoSiteAberta(secaoSiteAberta === 'sobre-n-s' ? null : 'sobre-n-s')}>
 <label>Sobre nós: título</label>
               <input value={formSite.sobre_titulo} onChange={(e) => setFormSite({ ...formSite, sobre_titulo: e.target.value })} placeholder="Ex.: Nossa história (se vazio, entra o texto do modelo)" />

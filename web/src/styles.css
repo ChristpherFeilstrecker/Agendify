@@ -558,3 +558,15 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .secao-site-opcional + .secao-site-seta { margin-left: 0; }
 .secao-site.aberta .secao-site-seta { transform: rotate(180deg); }
 .secao-site-corpo { padding: 6px 16px 16px; border-top: 1px solid var(--borda); }
+
+/* Capa do site: duas colunas + preview */
+.capa-colunas { display: flex; gap: 18px; flex-wrap: wrap; }
+.capa-coluna { flex: 1 1 250px; min-width: 0; }
+.preview-capa { position: relative; overflow: hidden; border-radius: 14px; background: #111; }
+.preview-desktop { aspect-ratio: 16 / 7; }
+.preview-celular { width: 230px; aspect-ratio: 9 / 16; border-radius: 30px; border: 10px solid #111; margin: 0 auto; }
+.preview-capa-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.preview-capa-conteudo { position: absolute; inset: auto 0 0 0; padding: 18px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.68)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.preview-capa-conteudo strong { font-size: 22px; line-height: 1.15; }
+.preview-celular .preview-capa-conteudo strong { font-size: 18px; }
+.preview-capa-botao { margin-top: 6px; padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 14px; }
