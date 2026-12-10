@@ -142,6 +142,8 @@ export default function Master() {
   const [dominios, setDominios] = useState<Array<{ empresa_id: string; slug: string; empresa: string; whatsapp: string | null; dominio: string; tipo: string | null; contratado_em: string; vencimento: string | null; dias_restantes: number | null; pago: boolean | null; pendente: boolean }>>([]);
   const [pixDominio, setPixDominio] = useState<{ dominio: string; empresa: string; valor: number; copia_cola: string; qr_code_url: string } | null>(null);
   const [diagLia, setDiagLia] = useState<Record<string, unknown> | null>(null);
+  const [testeIaLia, setTesteIaLia] = useState('');
+  const [respostaIaLia, setRespostaIaLia] = useState('');
   const [usoIaMaster, setUsoIaMaster] = useState<Array<{ empresa_id: string; mensagens: number; custo_estimado: number; empresas?: { nome_exibicao: string } }> | null>(null);
   const [codigoLia, setCodigoLia] = useState('');
   const [resultadoLia, setResultadoLia] = useState<Record<string, unknown> | null>(null);
@@ -1397,6 +1399,15 @@ export default function Master() {
           <button className="btn btn-secundario" onClick={() => acao(async () => { setDiagLia(await api('/api/master/vendas/diag', {}, sessao!.token)); }, 'Diagnóstico atualizado.')}>Verificar agora</button>
           
           {diagLia && <pre style={{ whiteSpace: 'pre-wrap', fontSize: 13, marginTop: 12 }}>{JSON.stringify(diagLia, null, 2)}</pre>}
+          <div style={{ marginTop: 16 }}>
+            <h3>Testar a IA de reserva da Lia</h3>
+            <p className="muted">Escreve uma pergunta como se fosses um salão interessado. A IA só responde com os fatos da PlinWeb; se não souber com segurança, ela escala para ti em vez de inventar.</p>
+            <div className="linha">
+              <input value={testeIaLia} onChange={(e) => setTesteIaLia(e.target.value)} placeholder="Ex.: vocês têm controle de estoque? e nota fiscal?" style={{ flex: 1 }} />
+              <button className="btn" onClick={() => acao(async () => { const r = await api<{ resposta: string | null; escalaria: boolean }>('/api/master/vendas/testar-ia', { method: 'POST', body: JSON.stringify({ mensagem: testeIaLia }) }, sessao!.token); setRespostaIaLia(r.escalaria ? 'A IA escalaria para ti (não respondeu por segurança).' : (r.resposta ?? '')); }, 'Teste da IA concluído.')}>Testar</button>
+            </div>
+            {respostaIaLia && <p className="ok" style={{ marginTop: 8 }}>Lia (IA): {respostaIaLia}</p>}
+          </div>
         </div>
 
         <div className="card" style={{ marginBottom: 16 }}>

@@ -18,6 +18,8 @@
  * goals/multi-tenant-beauty-booking-website/files/chatbot-vendas-roteiro.md
  */
 
+import { ATENDENTE_IA_PRECO, DOMINIO_PRECO_ANUAL, IA_USO_INCLUSO_MES, PLANOS, SITE_ADICIONAL_PRECO } from '../config/planos';
+
 export const SALES_BOT_ENABLED = process.env.SALES_BOT_ENABLED === 'true';
 
 /** Nome provisório da persona; Christopher escolhe o definitivo. */
@@ -54,6 +56,8 @@ export interface ConversaVendas {
   dor: 'faltas' | 'tempo' | 'organizacao' | 'outra' | null;
   viuApresentacao: boolean;
   followUpsEnviados: number;
+  /** Quantas respostas da IA de reserva já foram usadas nesta conversa. */
+  iaUsos?: number;
   /** Quantas vezes seguidas o bot não entendeu (2 = oferece handoff). */
   naoEntendeuSeguidas: number;
   optOut: boolean;
@@ -526,21 +530,92 @@ function buscarObjecao(texto: string): EntradaObjecao | null {
 }
 
 /* ------------------------------------------------------------------ */
-/* Fallback por IA (TODO — não chama API externa neste protótipo)      */
+/* IA de reserva da Lia (Christopher, 2026-12-10)                      */
 /* ------------------------------------------------------------------ */
 
 /**
- * TODO (pós-Meta): quando o número estiver conectado, esta função pode
- * chamar um modelo de IA com o roteiro como contexto para responder
- * perguntas fora do FAQ — sempre com as regras: nunca inventar preço,
- * prazo ou função; na dúvida, escalar para Christopher.
- * Por enquanto retorna null e o motor usa a resposta de cortesia.
+ * IA de reserva: o roteiro manda; a IA só responde perguntas que o
+ * FAQ/objeções não cobrem, usando SOMENTE os fatos abaixo. Travas:
+ * nunca inventa preço/função/prazo, nunca promete horário ou visita
+ * do Christopher, nunca dá desconto; na dúvida retorna null e o
+ * motor escala/cortesia. Preço citado fora da tabela = descartado.
+ * Desliga com LIA_IA_ATIVA=false no ambiente.
  */
+const LIA_IA_ATIVA = process.env.LIA_IA_ATIVA !== 'false';
+const LIA_IA_MAX_USOS = 5;
+
+function precosPermitidos(): Set<string> {
+  const valores = [
+    ...Object.values(PLANOS).map((p) => p.precoMensal),
+    SITE_ADICIONAL_PRECO,
+    ATENDENTE_IA_PRECO,
+    DOMINIO_PRECO_ANUAL,
+    IA_USO_INCLUSO_MES,
+    0.04,
+    5,
+    0,
+  ];
+  return new Set(valores.map((v) => v.toFixed(2)));
+}
+
+function precosOk(texto: string): boolean {
+  const permitidos = precosPermitidos();
+  for (const m of texto.matchAll(/R\$\s*([0-9][0-9.,]*)/g)) {
+    const bruto = m[1].replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+    const numero = Number(bruto);
+    if (!Number.isFinite(numero) || !permitidos.has(numero.toFixed(2))) return false;
+  }
+  return true;
+}
+
 export async function responderComIA(
-  _conversa: ConversaVendas,
-  _mensagem: string,
+  conversa: ConversaVendas,
+  mensagem: string,
 ): Promise<string | null> {
-  return null;
+  const chave = process.env.IA_API_KEY;
+  if (!LIA_IA_ATIVA || !chave) return null;
+  if ((conversa.iaUsos ?? 0) >= LIA_IA_MAX_USOS) return null;
+  const planosTxt = Object.values(PLANOS)
+    .map((p) => `- ${p.nome}: R$ ${p.precoMensal.toFixed(2).replace('.', ',')}/mês`)
+    .join('\n');
+  const sistema = [
+    `Você é a ${PERSONA_NOME}, atendente de vendas da PlinWeb no WhatsApp. Responda em português brasileiro, simpática e breve (máx. 3 frases curtas), como numa conversa de WhatsApp.`,
+    'Use SOMENTE os fatos abaixo. Nunca invente preço, função, prazo ou condição. Nunca prometa visita, horário ou disponibilidade do Christopher (o técnico). Nunca ofereça desconto. Se a pergunta fugir dos fatos, for negociação de preço, reclamação ou assunto técnico complexo, responda exatamente: ESCALAR',
+    `Fatos da PlinWeb:\nPlanos:\n${planosTxt}\n- Site da empresa: adicional de R$ ${SITE_ADICIONAL_PRECO.toFixed(2).replace('.', ',')}/mês\n- Atendente IA (responde clientes no WhatsApp do salão): adicional de R$ ${ATENDENTE_IA_PRECO.toFixed(2).replace('.', ',')}/mês, inclui até R$ ${IA_USO_INCLUSO_MES.toFixed(2).replace('.', ',')} de uso da IA; acima, só o excedente na fatura seguinte\n- Domínio próprio: R$ ${DOMINIO_PRECO_ANUAL.toFixed(2).replace('.', ',')}/ano (a PlinWeb registra) ou o cliente usa o dele sem custo\n- Teste grátis: até 2 meses (2 meses no Intermediário ou Completo com site e atendente IA — a IA é paga desde o primeiro mês; 1 mês nas outras opções), sem cartão de crédito\n- WhatsApp: mensagens de serviço grátis dentro da janela de 24h; lembretes fora da janela custam R$ 0,04 por mensagem entregue; no teste, uso de WhatsApp até R$ 5,00/mês é absorvido pela PlinWeb\n- A PlinWeb é um sistema de agendamento online com WhatsApp para salões, barbearias, estética, academias e negócios com hora marcada: agenda, lembretes automáticos, financeiro, estoque, venda de produtos, pacotes, mensalidades e site da empresa\n- Cadastro: ${LINKS.cadastro}\n- Demonstração salões: ${LINKS.demo} · academias: ${LINKS.demoAcademia} · comércios: ${LINKS.demoComercio} (painel de teste: usuário admin, senha admin123)`,
+    `Contexto do lead: segmento=${conversa.segmento ?? 'desconhecido'}, profissionais=${conversa.profissionais ?? '?'}, hoje agenda via=${conversa.comoAgendaHoje ?? '?'}, etapa=${conversa.estado}.`,
+  ].join('\n\n');
+  try {
+    const resp = await fetch(process.env.IA_API_URL ?? 'https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.IA_MODELO ?? 'gpt-4o-mini',
+        temperature: 0.3,
+        max_tokens: 220,
+        messages: [
+          { role: 'system', content: sistema },
+          { role: 'user', content: mensagem.slice(0, 1000) },
+        ],
+      }),
+    });
+    if (!resp.ok) {
+      console.error('[lia-ia] OpenAI respondeu', resp.status);
+      return null;
+    }
+    const dados = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+    const texto = dados.choices?.[0]?.message?.content?.trim() ?? '';
+    console.log('[lia-ia] uso', JSON.stringify({ tokens_entrada: dados.usage?.prompt_tokens ?? 0, tokens_saida: dados.usage?.completion_tokens ?? 0, escalou: texto === 'ESCALAR' }));
+    if (!texto || texto === 'ESCALAR' || texto.length > 700) return null;
+    if (!precosOk(texto)) {
+      console.error('[lia-ia] resposta descartada: preço fora da tabela');
+      return null;
+    }
+    conversa.iaUsos = (conversa.iaUsos ?? 0) + 1;
+    return texto;
+  } catch (err) {
+    console.error('[lia-ia] falha', err);
+    return null;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -649,7 +724,7 @@ function avancarQualificacao(c: ConversaVendas, textoBruto: string, texto: strin
  * Processa uma mensagem recebida do lead e devolve as respostas do bot.
  * Função pura (exceto o TODO de IA): quem chama decide como enviar.
  */
-export function processarMensagem(conversa: ConversaVendas, mensagemBruta: string): RespostaBot {
+export async function processarMensagem(conversa: ConversaVendas, mensagemBruta: string): Promise<RespostaBot> {
   const c: ConversaVendas = { ...conversa };
   const texto = normalizar(mensagemBruta);
 
@@ -756,6 +831,33 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
     };
   }
 
+  // 6b) Pergunta fora do FAQ: a IA de reserva responde com os fatos
+  // da PlinWeb e a conversa retoma o roteiro. Sem resposta segura da
+  // IA, o fluxo segue como antes.
+  if (parecePergunta) {
+    const respostaIa = await responderComIA(c, mensagemBruta);
+    if (respostaIa) {
+      c.naoEntendeuSeguidas = 0;
+      if (c.estado === 'qualificacao') {
+        return {
+          respostas: [respostaIa, 'Mas me conta: ' + perguntaAtual(c)],
+          acoes: [],
+          conversa: c,
+          botoes: botoesDaEtapa(c),
+        };
+      }
+      if (c.estado === 'apresentacao' || c.estado === 'duvidas' || c.estado === 'fechamento') {
+        c.estado = 'duvidas';
+        return {
+          respostas: [respostaIa, 'Quer que eu te mande o link pra testar grátis, ou tens mais alguma dúvida?'],
+          acoes: [],
+          conversa: c,
+          botoes: BOTOES_FECHO,
+        };
+      }
+    }
+  }
+
   // 7) Na qualificação, a resposta da etapa vem primeiro; se ela também
   // for uma objeção ("uso caderno"), a resposta da objeção entra antes
   // da próxima pergunta, sem atropelar o fluxo.
@@ -808,7 +910,19 @@ export function processarMensagem(conversa: ConversaVendas, mensagemBruta: strin
     }
   }
 
-  // 9) Não entendeu: cortesia; na segunda seguida, oferece o Christopher.
+  // 9) Não entendeu: a IA de reserva tenta responder com os fatos;
+  // sem resposta segura, cortesia; na segunda seguida, Christopher.
+  const respostaIaFinal = await responderComIA(c, mensagemBruta);
+  if (respostaIaFinal) {
+    c.naoEntendeuSeguidas = 0;
+    c.estado = 'duvidas';
+    return {
+      respostas: [respostaIaFinal, 'Quer que eu te mande o link pra testar grátis, ou tens mais alguma dúvida?'],
+      acoes: [],
+      conversa: c,
+      botoes: BOTOES_FECHO,
+    };
+  }
   c.naoEntendeuSeguidas += 1;
   if (c.naoEntendeuSeguidas >= 2) {
     return handoff(c, 'dúvida fora do roteiro');
@@ -858,10 +972,10 @@ export function gerarFollowUp(conversa: ConversaVendas): { texto: string; conver
  * Ponto de entrada para o futuro webhook de vendas.
  * Com SALES_BOT_ENABLED desligado (padrão), não responde nada.
  */
-export function processarMensagemVendas(
+export async function processarMensagemVendas(
   conversa: ConversaVendas,
   mensagem: string,
-): RespostaBot | null {
+): Promise<RespostaBot | null> {
   if (!SALES_BOT_ENABLED) return null;
   return processarMensagem(conversa, mensagem);
 }

@@ -507,6 +507,32 @@ router.post(
   }),
 );
 
+/* Teste da IA de reserva da Lia: simula uma pergunta de lead. */
+router.post(
+  '/vendas/testar-ia',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ mensagem: z.string().trim().min(1).max(1000) }).parse(req.body);
+    const { responderComIA } = await import('../services/salesBot');
+    const conversa = {
+      estado: 'duvidas',
+      etapaQualificacao: 'concluida',
+      empresaLead: null,
+      segmento: 'salão de beleza',
+      comoAgendaHoje: 'whatsapp',
+      sistemaAtual: null,
+      profissionais: 2,
+      dor: 'faltas',
+      viuApresentacao: true,
+      followUpsEnviados: 0,
+      naoEntendeuSeguidas: 0,
+      optOut: false,
+      motivoHandoff: null,
+    } as never;
+    const resposta = await responderComIA(conversa, body.mensagem);
+    res.json({ resposta, escalaria: resposta === null });
+  }),
+);
+
 router.get(
   '/vendas/diag',
   asyncHandler(async (_req, res) => {
