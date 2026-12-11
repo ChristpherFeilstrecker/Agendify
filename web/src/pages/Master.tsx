@@ -445,361 +445,6 @@ export default function Master() {
   }
 
 
-  if (!sessao) {
-    return (
-      <div className="container login-pagina">
-        <div className="card login-card">
-          <div className="login-topo">
-            <span className="login-logo" aria-hidden="true">
-              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675333659-cd5dad36.png" alt="" />
-            </span>
-            <h1>Master — PlinWeb</h1>
-          </div>
-          <form onSubmit={login}>
-            <label>Usuário ou e-mail</label>
-            <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
-            <label>Senha</label>
-            <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
-            {empresaLinks && (
-        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
-          <div className="modal" onClick={(ev) => ev.stopPropagation()}>
-            <h2>Links de acesso</h2>
-            <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
-            <div className="links-empresa">
-              {([
-                ['agendamento', 'Agendamento (para as clientes)', `${window.location.origin}/${empresaLinks.slug}`],
-                ['admin', 'Admin (painel da empresa)', `${window.location.origin}/admin/${empresaLinks.slug}`],
-                ...(empresaLinks.site_adicional_ativo ? [['site', 'Site do salão', `${window.location.origin}/${empresaLinks.slug}/site`] as const] : []),
-              ] as const).map(([chave, rotulo, url]) => (
-                <div key={chave}>
-                  <strong>{rotulo}</strong>
-                  <div className="link-linha">
-                    <span><a href={url} target="_blank" rel="noreferrer">{url}</a></span>
-                    <button
-                      className="btn btn-secundario btn-copiar"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(url).then(() => {
-                          const id = `${empresaLinks.id}:${chave}`;
-                          setLinksCopiados(id);
-                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
-                        });
-                      }}
-                    >
-                      {linksCopiados === `${empresaLinks.id}:${chave}` ? 'Copiado!' : 'Copiar'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="acoes" style={{ marginTop: 14 }}>
-              <button
-                className="btn"
-                onClick={() => {
-                  const texto = [
-                    `Olá! Seu PlinWeb está pronto.`,
-                    ``,
-                    `Link de agendamento (para suas clientes):`,
-                    `${window.location.origin}/${empresaLinks.slug}`,
-                    ``,
-                    `Link do painel (admin):`,
-                    `${window.location.origin}/admin/${empresaLinks.slug}`,
-                  ].join('\n');
-                  void navigator.clipboard.writeText(texto).then(() => {
-                    const id = `${empresaLinks.id}:mensagem`;
-                    setLinksCopiados(id);
-                    setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
-                  });
-                }}
-              >
-                {linksCopiados === `${empresaLinks.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
-              </button>
-              <button className="btn btn-secundario" onClick={() => setEmpresaLinks(null)}>Fechar</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {erro && <p className="erro">{erro}</p>}
-            <button className="btn" type="submit" disabled={enviando}>{enviando ? <><span className="spinner" />Entrando…</> : 'Entrar'}</button>
-          </form>
-          {!mostrarEsqueci ? (
-            <p className="login-esqueci"><button className="link-texto" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setErro('');
-                setAvisoEsqueci('');
-                void api<{ mensagem: string }>('/api/master/esqueci-senha', { method: 'POST', body: JSON.stringify({ email: emailEsqueci }) })
-                  .then((r) => setAvisoEsqueci(r.mensagem))
-                  .catch((err: Error) => setErro(err.message));
-              }}
-            >
-              <label>Seu e-mail de acesso</label>
-              <input type="email" value={emailEsqueci} onChange={(e) => setEmailEsqueci(e.target.value)} required />
-              {avisoEsqueci && <p className="ok">{avisoEsqueci}</p>}
-              <button className="btn" type="submit">Enviar link de redefinição</button>
-            </form>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-
-  async function login(ev: React.FormEvent) {
-    ev.preventDefault();
-    setErro('');
-    setEnviando(true);
-    try {
-      const r = await api<SessaoMaster>('/api/master/login', { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha }) });
-      localStorage.setItem(chaveMaster(), JSON.stringify(r));
-      setSessao(r);
-    } catch (err) {
-      setErro((err as Error).message);
-    } finally {
-      setEnviando(false);
-    }
-  }
-
-  function sair() {
-    localStorage.removeItem(chaveMaster());
-    setSessao(null);
-  }
-
-  const [ocupado, setOcupado] = useState(false);
-
-  async function acao(fn: () => Promise<void>, okMsg: string) {
-    setErro('');
-    setAviso('');
-    setOcupado(true);
-    try {
-      await fn();
-      setAviso(okMsg);
-      await carregar();
-    } catch (err) {
-      tratarErro(err);
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  function linhaPagamento(p: PagamentoMaster) {
-    return (
-      <div className="linha" key={p.id}>
-        <div>
-          <strong>{p.empresas?.nome_exibicao ?? p.empresa_id}</strong> · {formatarPreco(p.valor)} · competência {p.competencia}
-          <div className="muted">
-            Plano: {formatarPreco(p.valor_plano ?? p.valor)} · WhatsApp mês anterior: {formatarPreco(p.valor_whatsapp ?? 0)} · Total: {formatarPreco(p.valor)}
-          </div>
-          <div className="muted">
-            {ROTULO_STATUS_PAGAMENTO[p.status] ?? p.status}
-            {p.pago_em ? ` · comprovante enviado em ${formatarDataHora(p.pago_em)}` : ''}
-            {p.status === 'aguardando_confirmacao' && p.pago_em
-              ? ` · conferir até ${formatarDataCurta(new Date(new Date(p.pago_em).getTime() + 6 * 24 * 60 * 60 * 1000).toISOString())} (depois disso o serviço dela pausa até você confirmar)`
-              : ''}
-            {p.observacao ? ` · ${p.observacao}` : ''}
-          </div>
-          {p.status === 'aguardando_confirmacao' && (
-            <div style={{ marginTop: 8 }}>
-              <input
-                placeholder="Motivo (só para recusar)"
-                value={observacoes[p.id] ?? ''}
-                onChange={(e) => setObservacoes({ ...observacoes, [p.id]: e.target.value })}
-              />
-            </div>
-          )}
-        </div>
-        <div className="acoes">
-          {p.comprovante_path && (
-            <button
-              className="btn btn-secundario"
-              onClick={() =>
-                acao(async () => {
-                  const r = await api<{ url: string }>(`/api/master/pagamentos/${p.id}/comprovante`, {}, token);
-                  window.open(r.url, '_blank', 'noopener');
-                }, 'Comprovante aberto em nova aba (link válido por 5 minutos).')
-              }
-            >
-              Ver comprovante
-            </button>
-          )}
-          {p.status !== 'confirmado' && (
-            <button
-              className="btn"
-              onClick={() =>
-                acao(async () => {
-                  await api(`/api/master/pagamentos/${p.id}/confirmar`, { method: 'POST' }, token);
-                }, 'Pagamento confirmado. A empresa verá o aviso no admin e o serviço fica liberado.')
-              }
-            >
-              Confirmar recebimento
-            </button>
-          )}
-          {p.status === 'aguardando_confirmacao' && (
-            <>
-              <button
-                className="btn btn-perigo"
-                onClick={() =>
-                  acao(async () => {
-                    await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '' }) }, token);
-                  }, 'Comprovante recusado. A empresa foi avisada e pode enviar um novo.')
-                }
-              >
-                Recusar e pedir novo comprovante
-              </button>
-              <button
-                className="btn btn-perigo"
-                onClick={() =>
-                  acao(async () => {
-                    await api(`/api/master/pagamentos/${p.id}/recusar`, { method: 'POST', body: JSON.stringify({ observacao: observacoes[p.id] ?? '', bloquear: true }) }, token);
-                  }, 'Comprovante recusado e serviço bloqueado na hora.')
-                }
-              >
-                Recusar e bloquear serviço
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  async function cadastrarEmpresa(ev: React.FormEvent) {
-    ev.preventDefault();
-    setErro('');
-    setAviso('');
-    setEmpresaCriada(null);
-    try {
-      const r = await api<{ empresa: { slug: string; nome_exibicao: string } }>(
-        '/api/master/empresas',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            nome_exibicao: novaEmpresa.nome_exibicao,
-            slug: novaEmpresa.slug || undefined,
-            plano: novaEmpresa.plano,
-            tipo: novaEmpresa.tipo,
-            extras: novaEmpresa.plano === 'basico' ? {} : { produtos: novaEmpresa.extra_produtos, turmas: novaEmpresa.extra_turmas },
-            whatsapp_telefone: novaEmpresa.whatsapp_telefone || null,
-            teste_meses: Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0)),
-            master: {
-              nome_usuario: novaEmpresa.master_usuario,
-              email: novaEmpresa.master_email,
-              senha: novaEmpresa.master_senha,
-            },
-          }),
-        },
-        token,
-      );
-      setEmpresaCriada(r.empresa);
-      setSubAbaEmpresas('consulta');
-      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', tipo: 'agendamento', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '', extra_produtos: false, extra_turmas: false });
-      await carregar();
-    } catch (err) {
-      tratarErro(err);
-    }
-  }
-
-  if (!sessao) {
-    return (
-      <div className="container login-pagina">
-        <div className="card login-card">
-          <div className="login-topo">
-            <span className="login-logo" aria-hidden="true">
-              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675333659-cd5dad36.png" alt="" />
-            </span>
-            <h1>Master — PlinWeb</h1>
-          </div>
-          <form onSubmit={login}>
-            <label>Usuário ou e-mail</label>
-            <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
-            <label>Senha</label>
-            <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
-            {empresaLinks && (
-        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
-          <div className="modal" onClick={(ev) => ev.stopPropagation()}>
-            <h2>Links de acesso</h2>
-            <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
-            <div className="links-empresa">
-              {([
-                ['agendamento', 'Agendamento (para as clientes)', `${window.location.origin}/${empresaLinks.slug}`],
-                ['admin', 'Admin (painel da empresa)', `${window.location.origin}/admin/${empresaLinks.slug}`],
-                ...(empresaLinks.site_adicional_ativo ? [['site', 'Site do salão', `${window.location.origin}/${empresaLinks.slug}/site`] as const] : []),
-              ] as const).map(([chave, rotulo, url]) => (
-                <div key={chave}>
-                  <strong>{rotulo}</strong>
-                  <div className="link-linha">
-                    <span><a href={url} target="_blank" rel="noreferrer">{url}</a></span>
-                    <button
-                      className="btn btn-secundario btn-copiar"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(url).then(() => {
-                          const id = `${empresaLinks.id}:${chave}`;
-                          setLinksCopiados(id);
-                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
-                        });
-                      }}
-                    >
-                      {linksCopiados === `${empresaLinks.id}:${chave}` ? 'Copiado!' : 'Copiar'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="acoes" style={{ marginTop: 14 }}>
-              <button
-                className="btn"
-                onClick={() => {
-                  const texto = [
-                    `Olá! Seu PlinWeb está pronto.`,
-                    ``,
-                    `Link de agendamento (para suas clientes):`,
-                    `${window.location.origin}/${empresaLinks.slug}`,
-                    ``,
-                    `Link do painel (admin):`,
-                    `${window.location.origin}/admin/${empresaLinks.slug}`,
-                  ].join('\n');
-                  void navigator.clipboard.writeText(texto).then(() => {
-                    const id = `${empresaLinks.id}:mensagem`;
-                    setLinksCopiados(id);
-                    setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
-                  });
-                }}
-              >
-                {linksCopiados === `${empresaLinks.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
-              </button>
-              <button className="btn btn-secundario" onClick={() => setEmpresaLinks(null)}>Fechar</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {erro && <p className="erro">{erro}</p>}
-            <button className="btn" type="submit" disabled={enviando}>{enviando ? <><span className="spinner" />Entrando…</> : 'Entrar'}</button>
-          </form>
-          {!mostrarEsqueci ? (
-            <p className="login-esqueci"><button className="link-texto" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setErro('');
-                setAvisoEsqueci('');
-                void api<{ mensagem: string }>('/api/master/esqueci-senha', { method: 'POST', body: JSON.stringify({ email: emailEsqueci }) })
-                  .then((r) => setAvisoEsqueci(r.mensagem))
-                  .catch((err: Error) => setErro(err.message));
-              }}
-            >
-              <label>Seu e-mail de acesso</label>
-              <input type="email" value={emailEsqueci} onChange={(e) => setEmailEsqueci(e.target.value)} required />
-              {avisoEsqueci && <p className="ok">{avisoEsqueci}</p>}
-              <button className="btn" type="submit">Enviar link de redefinição</button>
-            </form>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   async function carregarTutoriais() {
     try {
       if (!sessao) return;
@@ -820,6 +465,108 @@ export default function Master() {
     if (aba === 'representantes' && sessao) void api<typeof representantes>('/api/master/representantes', {}, sessao.token).then(setRepresentantes).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba]);
+
+  if (!sessao) {
+    return (
+      <div className="container login-pagina">
+        <div className="card login-card">
+          <div className="login-topo">
+            <span className="login-logo" aria-hidden="true">
+              <img src="https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/imagens/39acb681-dfaf-4021-9423-693b72e8fe4b/1796675333659-cd5dad36.png" alt="" />
+            </span>
+            <h1>Master — PlinWeb</h1>
+          </div>
+          <form onSubmit={login}>
+            <label>Usuário ou e-mail</label>
+            <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
+            <label>Senha</label>
+            <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
+            {empresaLinks && (
+        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
+          <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+            <h2>Links de acesso</h2>
+            <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
+            <div className="links-empresa">
+              {([
+                ['agendamento', 'Agendamento (para as clientes)', `${window.location.origin}/${empresaLinks.slug}`],
+                ['admin', 'Admin (painel da empresa)', `${window.location.origin}/admin/${empresaLinks.slug}`],
+                ...(empresaLinks.site_adicional_ativo ? [['site', 'Site do salão', `${window.location.origin}/${empresaLinks.slug}/site`] as const] : []),
+              ] as const).map(([chave, rotulo, url]) => (
+                <div key={chave}>
+                  <strong>{rotulo}</strong>
+                  <div className="link-linha">
+                    <span><a href={url} target="_blank" rel="noreferrer">{url}</a></span>
+                    <button
+                      className="btn btn-secundario btn-copiar"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(url).then(() => {
+                          const id = `${empresaLinks.id}:${chave}`;
+                          setLinksCopiados(id);
+                          setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                        });
+                      }}
+                    >
+                      {linksCopiados === `${empresaLinks.id}:${chave}` ? 'Copiado!' : 'Copiar'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="acoes" style={{ marginTop: 14 }}>
+              <button
+                className="btn"
+                onClick={() => {
+                  const texto = [
+                    `Olá! Seu PlinWeb está pronto.`,
+                    ``,
+                    `Link de agendamento (para suas clientes):`,
+                    `${window.location.origin}/${empresaLinks.slug}`,
+                    ``,
+                    `Link do painel (admin):`,
+                    `${window.location.origin}/admin/${empresaLinks.slug}`,
+                  ].join('\n');
+                  void navigator.clipboard.writeText(texto).then(() => {
+                    const id = `${empresaLinks.id}:mensagem`;
+                    setLinksCopiados(id);
+                    setTimeout(() => setLinksCopiados((atual) => (atual === id ? '' : atual)), 2500);
+                  });
+                }}
+              >
+                {linksCopiados === `${empresaLinks.id}:mensagem` ? 'Copiado!' : 'Copiar mensagem pronta'}
+              </button>
+              <button className="btn btn-secundario" onClick={() => setEmpresaLinks(null)}>Fechar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {erro && <p className="erro">{erro}</p>}
+            <button className="btn" type="submit" disabled={enviando}>{enviando ? <><span className="spinner" />Entrando…</> : 'Entrar'}</button>
+          </form>
+          {!mostrarEsqueci ? (
+            <p className="login-esqueci"><button className="link-texto" type="button" onClick={() => setMostrarEsqueci(true)}>Esqueci minha senha</button></p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setErro('');
+                setAvisoEsqueci('');
+                void api<{ mensagem: string }>('/api/master/esqueci-senha', { method: 'POST', body: JSON.stringify({ email: emailEsqueci }) })
+                  .then((r) => setAvisoEsqueci(r.mensagem))
+                  .catch((err: Error) => setErro(err.message));
+              }}
+            >
+              <label>Seu e-mail de acesso</label>
+              <input type="email" value={emailEsqueci} onChange={(e) => setEmailEsqueci(e.target.value)} required />
+              {avisoEsqueci && <p className="ok">{avisoEsqueci}</p>}
+              <button className="btn" type="submit">Enviar link de redefinição</button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+
 
   async function enviarVideoTutorial(chave: string, arquivo: File, topico = 'principal') {
     setOcupado(true);
