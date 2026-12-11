@@ -136,6 +136,7 @@ export default function Master() {
   const [enviando, setEnviando] = useState(false);
   const [aba, setAba] = useState<Aba>('empresas');
   const [excluirConfirmando, setExcluirConfirmando] = useState<string | null>(null);
+  const [editandoWhats, setEditandoWhats] = useState<{ id: string; valor: string } | null>(null);
   const [representantes, setRepresentantes] = useState<Array<{ id: string; nome: string; codigo: string; whatsapp: string | null; pix_chave: string | null; ativo: boolean; total_empresas: number; total_a_receber: number; total_pago: number }>>([]);
   const [novoRep, setNovoRep] = useState({ nome: '', codigo: '', whatsapp: '', pix_chave: '', senha: '' });
   const [repDetalhe, setRepDetalhe] = useState<null | { representante: { id: string; nome: string; codigo: string }; empresas: Array<{ id: string; nome_exibicao: string; situacao: string; base_mensal: number; comissao_mensal_prevista: number }>; financeiro: { total_a_receber: number; total_recebido: number; comissoes: Array<{ id: string; empresa_nome: string; competencia: string; tipo: string; valor: number; status: string }> } }>(null);
@@ -877,6 +878,36 @@ export default function Master() {
                         </button>
                       );
                     })}
+                    {editandoWhats?.id === e.id ? (
+                      <>
+                        <input
+                          value={editandoWhats.valor}
+                          onChange={(ev) => setEditandoWhats({ id: e.id, valor: ev.target.value })}
+                          placeholder="(51) 99999-9999"
+                          style={{ maxWidth: 170 }}
+                        />
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            const valor = editandoWhats.valor;
+                            setEditandoWhats(null);
+                            void acao(
+                              () => api(`/api/admin/${e.slug}/empresa`, { method: 'PUT', body: JSON.stringify({ whatsapp_telefone: valor }) }, token).then(() => undefined),
+                              `WhatsApp de ${e.nome_exibicao} atualizado.`,
+                            );
+                          }}
+                        >
+                          Salvar WhatsApp
+                        </button>
+                        <button className="btn btn-secundario" onClick={() => setEditandoWhats(null)}>
+                          Cancelar
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn btn-secundario" onClick={() => setEditandoWhats({ id: e.id, valor: (e as { whatsapp_telefone?: string | null }).whatsapp_telefone ?? '' })}>
+                        WhatsApp: {(e as { whatsapp_telefone?: string | null }).whatsapp_telefone ?? 'sem número'} — editar
+                      </button>
+                    )}
                     {excluirConfirmando === e.id ? (
                       <>
                         <span className="muted">Excluir {e.nome_exibicao} ({e.slug}) e todos os dados? Não tem volta.</span>
