@@ -58,6 +58,7 @@ export interface ConversaVendas {
   followUpsEnviados: number;
   /** Quantas respostas da IA de reserva já foram usadas nesta conversa. */
   iaUsos?: number;
+  iaSemAvanco?: number;
   /** Quantas vezes seguidas o bot não entendeu (2 = oferece handoff). */
   naoEntendeuSeguidas: number;
   optOut: boolean;

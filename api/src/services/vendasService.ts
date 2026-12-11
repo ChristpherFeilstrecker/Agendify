@@ -255,8 +255,28 @@ async function responderComIaFluxo(telefone: string, conversa: ConversaVendas, t
   const resposta = await responderComIA(conversa, texto, instrucoesIa);
   if (resposta) {
     conversa.iaUsos = (conversa.iaUsos ?? 0) + 1;
+    conversa.iaSemAvanco = (conversa.iaSemAvanco ?? 0) + 1;
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
-    await enviarTextoServicoMetaCloud(conexao, telefone, resposta).catch((err) => console.error('[fluxo] falha ao enviar resposta IA', err));
+    // Responde e devolve os botões do passo atual, pra conversa continuar andando.
+    const { carregarFluxo, passoDoFluxo } = await import('./fluxoService');
+    const [chaveAtual, passoAtualId] = (conversa.fluxoPasso ?? '').split(':');
+    const passoAtual = chaveAtual && passoAtualId ? passoDoFluxo(await carregarFluxo(chaveAtual), passoAtualId) : null;
+    const botoes = (passoAtual?.botoes ?? []).filter((b) => b.titulo.trim());
+    if (botoes.length > 0 && botoes.length <= 3) {
+      await enviarInterativoMetaCloud(conexao, telefone, resposta, botoes.map((b, i) => ({ id: `fluxo:${i}`, titulo: b.titulo.slice(0, 20) }))).catch((err) => console.error('[fluxo] falha ao enviar resposta IA com botões', err));
+    } else {
+      await enviarTextoServicoMetaCloud(conexao, telefone, resposta).catch((err) => console.error('[fluxo] falha ao enviar resposta IA', err));
+    }
+    // IA respondeu 3x sem a conversa avançar de passo: Dovakin tenta vender (Fila).
+    if ((conversa.iaSemAvanco ?? 0) >= 3) {
+      const { criarCasoFila } = await import('./filaService');
+      await criarCasoFila({ telefone, origem: 'lia_fluxo', pergunta: texto, contexto: { fluxo: conversa.fluxoPasso ?? '', motivo: 'IA respondeu sem avançar a venda — Dovakin tenta vender' } }).catch((err) => console.error('[fluxo] falha ao criar caso de venda na fila', err));
+      conversa.filaPendente = true;
+      conversa.iaSemAvanco = 0;
+      conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+      await salvarConversa(telefone, conversa, { marcarMensagem: true });
+      await enviarTextoServicoMetaCloud(conexao, telefone, 'Deixa eu verificar uma coisinha aqui e já te retorno, tá? 😊').catch((err) => console.error('[fluxo] falha ao avisar fila de venda', err));
+    }
     return;
   }
   // IA não resolveu: Fila do Dovakin revisa e responde.
@@ -282,6 +302,7 @@ async function enviarPassoFluxo(
   const passo = passoDoFluxo(fluxo, passoId) ?? fluxo.passos[0];
   if (!passo) return;
   conversa.fluxoPasso = `${fluxoChave}:${passo.id}`;
+  conversa.iaSemAvanco = 0;
   await salvarConversa(telefone, conversa, { marcarMensagem: true });
   const texto = aplicarVariaveis(passo.texto, variaveis);
   const botoes = passo.botoes.filter((b) => b.titulo.trim());
