@@ -202,7 +202,7 @@ export default function Master() {
     ],
   };
   const [editandoContato, setEditandoContato] = useState<string | null>(null);
-  const [fluxos, setFluxos] = useState<Array<{ chave: string; nome: string; instrucoes_ia?: string | null; passos: Array<{ id: string; nome: string; texto: string; tipo?: string; botoes: Array<{ titulo: string; destino: string }> }> }>>([]);
+  const [fluxos, setFluxos] = useState<Array<{ chave: string; nome: string; grupo?: string; instrucoes_ia?: string | null; passos: Array<{ id: string; nome: string; texto: string; tipo?: string; botoes: Array<{ titulo: string; destino: string }> }> }>>([]);
   const [fluxoSel, setFluxoSel] = useState(0);
   const [passoSel, setPassoSel] = useState(0);
   const [simPasso, setSimPasso] = useState<string | null>(null);
@@ -1497,7 +1497,7 @@ export default function Master() {
         const fluxo = fluxos[fluxoSel];
         if (!fluxo) return <section><div className="card"><p className="muted">Carregando conversas…</p></div></section>;
         const passo = fluxo.passos[passoSel] ?? fluxo.passos[0];
-        const destinos = [...fluxo.passos.map((p) => ({ valor: p.id, rotulo: `Passo: ${p.nome}` })), { valor: 'ia', rotulo: 'IA assume (sem botões)' }, { valor: 'humano', rotulo: 'Chamar o Christopher' }, { valor: 'vendas', rotulo: 'Roteiro de vendas (planos)' }, { valor: 'figurix', rotulo: 'Fluxo Figurix' }, { valor: 'fim', rotulo: 'Encerrar (silêncio)' }];
+        const destinos = [...fluxo.passos.map((p) => ({ valor: p.id, rotulo: `Passo: ${p.nome}` })), { valor: 'ia', rotulo: 'IA assume (sem botões)' }, { valor: 'humano', rotulo: 'Chamar o Christopher' }, { valor: 'vendas', rotulo: 'Roteiro de vendas (planos)' }, { valor: 'figurix', rotulo: 'Fluxo Figurix' }, { valor: 'agendar', rotulo: 'Agendar (escolher profissional/serviço)' }, { valor: 'duvida', rotulo: 'Tirar dúvida (IA)' }, { valor: 'equipe', rotulo: 'Falar com a equipe da empresa' }, { valor: 'qualificacao', rotulo: 'Qualificação (perguntas do roteiro)' }, { valor: 'fim', rotulo: 'Encerrar (silêncio)' }];
         const atualizarFluxo = (novo: typeof fluxo) => setFluxos(fluxos.map((f, i) => (i === fluxoSel ? novo : f)));
         const atualizarPasso = (novoPasso: typeof passo) => atualizarFluxo({ ...fluxo, passos: fluxo.passos.map((p, i) => (i === passoSel ? novoPasso : p)) });
         const nomeDestino = (d: string) => destinos.find((x) => x.valor === d)?.rotulo ?? d;
@@ -1516,11 +1516,20 @@ export default function Master() {
           <section>
             <div className="card">
               <h2>Conversas dos bots</h2>
-              <p className="muted">Aqui tu vês e ajustas o caminho das conversas da Lia: cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. Salvou, já vale.</p>
+              <p className="muted">Aqui tu vês e ajustas o caminho das conversas: cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.</p>
+              <h4>Bot Master — conversas da Lia</h4>
+              <p className="muted">Quando alguém chama a Lia e quando tu inicias a conversa e eles respondem.</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {fluxos.map((f, i) => (
+                {fluxos.map((f, i) => f.grupo !== 'empresas' ? (
                   <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
-                ))}
+                ) : null)}
+              </div>
+              <h4 style={{ marginTop: 14 }}>Bot Empresas — agendamento dos clientes</h4>
+              <p className="muted">Quando os clientes chamam o telefone da empresa querendo agendar.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {fluxos.map((f, i) => f.grupo === 'empresas' ? (
+                  <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
+                ) : null)}
               </div>
             </div>
             <div className="card">

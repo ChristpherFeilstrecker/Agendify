@@ -806,14 +806,21 @@ export async function processarMensagem(conversa: ConversaVendas, mensagemBruta:
 
   // 3) Início: só entra quem respondeu SIM (ou saudação equivalente).
   if (c.estado === 'inicio') {
+    const { carregarFluxo: carregarFluxoVendas, passoDoFluxo: passoVendas, aplicarVariaveis: aplicarVarsVendas } = await import('./fluxoService');
+    const fluxoVendas = await carregarFluxoVendas('vendas').catch(() => null);
     if (contemAlguma(texto, ['sim', 'quero', 'pode mandar', 'manda', 'oi', 'ola', 'bom dia', 'boa tarde', 'boa noite'])) {
       c.estado = 'qualificacao';
+      const abertura = fluxoVendas ? passoVendas(fluxoVendas, 'abertura') : null;
+      if (abertura?.texto.trim()) {
+        return { respostas: [aplicarVarsVendas(abertura.texto, { empresa: c.empresaLead ?? '' })], acoes: [], conversa: c, botoes: abertura.botoes.length ? abertura.botoes.map((b, i) => ({ id: `fluxo:${i}`, titulo: b.titulo.slice(0, 20) })) : botoesDaEtapa(c) };
+      }
       return { respostas: textoAbertura(c), acoes: [], conversa: c, botoes: botoesDaEtapa(c) };
     }
     // Sem SIM claro, o bot não insiste: encerra com educação.
     c.estado = 'encerrado';
+    const encerramento = fluxoVendas ? passoVendas(fluxoVendas, 'encerramento') : null;
     return {
-      respostas: ['Sem problema! Se um dia quiseres ver como funciona, é só me chamar por aqui. Obrigada 🙏'],
+      respostas: [encerramento?.texto.trim() || 'Sem problema! Se um dia quiseres ver como funciona, é só me chamar por aqui. Obrigada 🙏'],
       acoes: [],
       conversa: c,
     };
@@ -822,6 +829,11 @@ export async function processarMensagem(conversa: ConversaVendas, mensagemBruta:
   // 4) Intenção de cadastro → fechamento direto.
   if (contemAlguma(texto, TERMOS_CADASTRO.map(normalizar)) && c.estado !== 'qualificacao') {
     c.estado = 'fechamento';
+    const { carregarFluxo: carregarFluxoFech, passoDoFluxo: passoFech } = await import('./fluxoService');
+    const fechamento = await carregarFluxoFech('vendas').then((f) => passoFech(f, 'fechamento')).catch(() => null);
+    if (fechamento?.texto.trim()) {
+      return { respostas: [fechamento.texto], acoes: ['enviar_cadastro'], conversa: c };
+    }
     return {
       respostas: [
         `Perfeito! É só entrar em ${LINKS.cadastro}, preencher teus dados e criar teu acesso — leva uns 2 minutos e já libera o teste grátis (até 2 meses).`,

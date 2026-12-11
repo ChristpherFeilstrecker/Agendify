@@ -176,8 +176,10 @@ async function chamarIa(contexto: string, historico: Array<{ papel: string; text
   if (!chave) return null;
   const url = process.env.IA_API_URL ?? 'https://api.openai.com/v1/chat/completions';
   const modelo = process.env.IA_MODELO ?? 'gpt-4o-mini';
+  const { carregarFluxo: carregarFluxoIaEmp } = await import('./fluxoService');
+  const instrucoesEmp = await carregarFluxoIaEmp('empresas').then((f) => f.instrucoes_ia).catch(() => null);
   const sistema = `Você é a atendente virtual do salão abaixo, conversando pelo WhatsApp com uma cliente. Seja simpática, breve e clara, em português brasileiro. Use SOMENTE os dados do salão abaixo — nunca invente preço, serviço ou horário.
-
+${instrucoesEmp ? `\nInstruções do dono para o teu tom e foco (editor de conversas): ${instrucoesEmp.slice(0, 1200)}\n` : ''}
 ${contexto}
 
 Você pode: responder dúvidas (preços, horários, endereço, serviços) e ajudar a agendar. Use acao "escalar" SOMENTE se a cliente pedir explicitamente para falar com uma pessoa, reclamar de algo, ou pedir algo que você não pode resolver (ex.: reembolso, problema com atendimento anterior). Negociação de dia/horário NUNCA é motivo para escalar — continue ajudando a agendar.
@@ -367,14 +369,23 @@ function precoTxt(valor: number): string {
 
 async function enviarMenuIa(empresa: Empresa, telefone: string, historico: HistoricoIa): Promise<void> {
   const conhecida = await buscarClienteConhecido(empresa.id, telefone).catch(() => null);
-  const texto = conhecida
-    ? `Oi, ${conhecida.nome.split(' ')[0]}! Que bom te ver de novo aqui no ${empresa.nome_exibicao}. Quer agendar um horário?`
-    : `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Quer agendar um horário?`;
-  await enviarBotoesIa(empresa, telefone, texto, [
-    { id: 'ia_agendar', titulo: 'Agendar atendimento' },
-    { id: 'ia_duvida', titulo: 'Tirar uma dúvida' },
-    { id: 'ia_equipe', titulo: 'Falar com a equipe' },
-  ]);
+  const { carregarFluxo, passoDoFluxo, aplicarVariaveis } = await import('./fluxoService');
+  const fluxo = await carregarFluxo('empresas').catch(() => null);
+  const passoSaudacao = fluxo ? passoDoFluxo(fluxo, conhecida ? 'saudacao_conhecida' : 'saudacao_nova') : null;
+  const texto = passoSaudacao?.texto.trim()
+    ? aplicarVariaveis(passoSaudacao.texto, { nome: conhecida ? conhecida.nome.split(' ')[0] : '', empresa: empresa.nome_exibicao })
+    : conhecida
+      ? `Oi, ${conhecida.nome.split(' ')[0]}! Que bom te ver de novo aqui no ${empresa.nome_exibicao}. Quer agendar um horário?`
+      : `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Quer agendar um horário?`;
+  const botoesFluxo = passoSaudacao?.botoes.filter((b) => b.titulo.trim()) ?? [];
+  const idsPorDestino: Record<string, string> = { agendar: 'ia_agendar', duvida: 'ia_duvida', equipe: 'ia_equipe' };
+  await enviarBotoesIa(empresa, telefone, texto, botoesFluxo.length
+    ? botoesFluxo.slice(0, 3).map((b) => ({ id: idsPorDestino[b.destino] ?? 'ia_agendar', titulo: b.titulo.slice(0, 20) }))
+    : [
+        { id: 'ia_agendar', titulo: 'Agendar atendimento' },
+        { id: 'ia_duvida', titulo: 'Tirar uma dúvida' },
+        { id: 'ia_equipe', titulo: 'Falar com a equipe' },
+      ]);
   await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto }].slice(-12), { etapa: 'menu', atualizado_em: new Date().toISOString() });
 }
 
@@ -384,7 +395,8 @@ async function enviarProfissionaisIa(empresa: Empresa, telefone: string, histori
     await enviarServicosIa(empresa, telefone, historico, profissionais[0]?.id);
     return;
   }
-  const texto = 'Com quem você quer agendar?';
+  const { carregarFluxo: carregarFluxoProf, passoDoFluxo: passoProf } = await import('./fluxoService');
+  const texto = await carregarFluxoProf('empresas').then((f) => passoProf(f, 'pergunta_profissional')?.texto.trim() || 'Com quem você quer agendar?').catch(() => 'Com quem você quer agendar?');
   if (profissionais.length <= 3) {
     await enviarBotoesIa(empresa, telefone, texto, profissionais.map((p) => ({ id: `ia_prof:${p.id}`, titulo: tituloBotaoIa(p.nome) })));
   } else {
@@ -400,7 +412,8 @@ async function enviarServicosIa(empresa: Empresa, telefone: string, historico: H
     await salvarConversaIa(empresa.id, telefone, historico, { etapa: 'ia', profissional_id: profissionalId, atualizado_em: new Date().toISOString() });
     return;
   }
-  const texto = 'Qual serviço você quer?';
+  const { carregarFluxo: carregarFluxoServ, passoDoFluxo: passoServ } = await import('./fluxoService');
+  const texto = await carregarFluxoServ('empresas').then((f) => passoServ(f, 'pergunta_servico')?.texto.trim() || 'Qual serviço você quer?').catch(() => 'Qual serviço você quer?');
   if (servicos.length <= 3) {
     await enviarBotoesIa(empresa, telefone, texto, servicos.map((sv) => ({ id: `ia_serv:${sv.id}`, titulo: tituloBotaoIa(sv.nome) })));
   } else {

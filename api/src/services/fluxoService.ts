@@ -26,6 +26,7 @@ export interface PassoFluxo {
 export interface FluxoBot {
   chave: string;
   nome: string;
+  grupo: 'master' | 'empresas';
   passos: PassoFluxo[];
   instrucoes_ia: string | null;
 }
@@ -33,6 +34,7 @@ export interface FluxoBot {
 export const FLUXOS_PADRAO: FluxoBot[] = [
   {
     chave: 'saudacao',
+    grupo: 'master',
     nome: 'Lia — saudação (cliente chamou primeiro)',
     instrucoes_ia:
       'Você é a Lia, atendente virtual da PlinWeb. Responda dúvidas sobre o sistema de agendamento e sobre os produtos gospel (Álbum Bíblia Kids) com simpatia e clareza, usando só os fatos conhecidos. Se não souber, diga que vai verificar.',
@@ -85,6 +87,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
   },
   {
     chave: 'figurix',
+    grupo: 'master',
     nome: 'Lia — produtos gospel (Álbum Bíblia Kids)',
     instrucoes_ia:
       'Você é a Lia vendendo o Álbum Bíblia Kids da Figurix. Preços: 1 álbum R$ 19,90; 20 ou mais R$ 12,90 cada, com entrega grátis no Vale dos Sinos. Nunca invente outro preço. Para fechar pedido, colete nome da igreja, cidade e dia de entrega.',
@@ -145,6 +148,88 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
       },
     ],
   },
+  {
+    chave: 'vendas',
+    grupo: 'master',
+    nome: 'Lia — prospecção (tu iniciaste a conversa)',
+    instrucoes_ia:
+      'Você é a Lia apresentando a PlinWeb para um negócio que respondeu SIM ao convite. Seja breve e acolhedora, qualifique com poucas perguntas e apresente o sistema. Nunca prometa visita nem horário do Christopher.',
+    passos: [
+      {
+        id: 'abertura',
+        nome: 'Abertura (após o SIM)',
+        texto: 'Oi! Eu sou a Lia, da PlinWeb 😊 Que bom que tu topaste conhecer! Me conta rapidinho: hoje tu agendas teus clientes como — caderno, WhatsApp ou já usa algum sistema?',
+        botoes: [
+          { titulo: 'Caderno', destino: 'qualificacao' },
+          { titulo: 'WhatsApp', destino: 'qualificacao' },
+          { titulo: 'Já uso um sistema', destino: 'qualificacao' },
+        ],
+      },
+      {
+        id: 'apresentacao',
+        nome: 'Apresentação',
+        texto: 'Com a PlinWeb, teus clientes agendam sozinhos pelo link, recebem lembrete automático no WhatsApp e tu controlas agenda, financeiro e estoque num lugar só — a partir de R$ 19,90/mês, com até 2 meses de teste grátis e sem cartão. 💜',
+        botoes: [
+          { titulo: 'Quero testar', destino: 'fechamento' },
+          { titulo: 'Tirar dúvidas', destino: 'ia' },
+          { titulo: 'Falar com o Christopher', destino: 'humano' },
+        ],
+      },
+      {
+        id: 'fechamento',
+        nome: 'Fechamento (cadastro)',
+        texto: 'Perfeito! É só entrar em https://pw.tec.br/cadastro, preencher teus dados e criar teu acesso — leva uns 2 minutos e já libera o teste grátis (até 2 meses). Depois de cadastrar, os tutoriais em https://pw.tec.br/tutoriais mostram cada tela. E se travares em algo, me chama aqui! 🙏',
+        botoes: [],
+      },
+      {
+        id: 'encerramento',
+        nome: 'Encerramento educado (sem SIM)',
+        texto: 'Sem problema! Se um dia quiseres ver como funciona, é só me chamar por aqui. Obrigada 🙏',
+        botoes: [],
+      },
+    ],
+  },
+  {
+    chave: 'empresas',
+    grupo: 'empresas',
+    nome: 'Atendente das empresas — agendamento dos clientes',
+    instrucoes_ia:
+      'Você é a atendente virtual da empresa, conversando com uma cliente que quer agendar ou tirar dúvida. Seja simpática, breve e clara. Use somente os serviços, preços e horários reais da empresa. Se não souber, ofereça falar com a equipe.',
+    passos: [
+      {
+        id: 'saudacao_nova',
+        nome: 'Saudação (cliente nova)',
+        texto: 'Olá! Sou a atendente virtual do {empresa}. Quer agendar um horário?',
+        botoes: [
+          { titulo: 'Agendar atendimento', destino: 'agendar' },
+          { titulo: 'Tirar uma dúvida', destino: 'duvida' },
+          { titulo: 'Falar com a equipe', destino: 'equipe' },
+        ],
+      },
+      {
+        id: 'saudacao_conhecida',
+        nome: 'Saudação (cliente conhecida)',
+        texto: 'Oi, {nome}! Que bom te ver de novo aqui no {empresa}. Quer agendar um horário?',
+        botoes: [
+          { titulo: 'Agendar atendimento', destino: 'agendar' },
+          { titulo: 'Tirar uma dúvida', destino: 'duvida' },
+          { titulo: 'Falar com a equipe', destino: 'equipe' },
+        ],
+      },
+      {
+        id: 'pergunta_profissional',
+        nome: 'Pergunta o profissional',
+        texto: 'Com quem você quer agendar?',
+        botoes: [],
+      },
+      {
+        id: 'pergunta_servico',
+        nome: 'Pergunta o serviço',
+        texto: 'Qual serviço você quer?',
+        botoes: [],
+      },
+    ],
+  },
 ];
 
 const cache = new Map<string, { fluxo: FluxoBot; em: number }>();
@@ -159,6 +244,7 @@ export async function carregarFluxo(chave: string): Promise<FluxoBot> {
       const fluxo: FluxoBot = {
         chave: data.chave as string,
         nome: data.nome as string,
+        grupo: padrao.grupo,
         passos: (data.passos as PassoFluxo[]) ?? padrao.passos,
         instrucoes_ia: (data.instrucoes_ia as string | null) ?? padrao.instrucoes_ia,
       };
@@ -176,7 +262,7 @@ export async function listarFluxos(): Promise<FluxoBot[]> {
   return resultado;
 }
 
-export async function salvarFluxo(fluxo: FluxoBot): Promise<boolean> {
+export async function salvarFluxo(fluxo: Omit<FluxoBot, 'grupo'>): Promise<boolean> {
   const { error } = await db()
     .from('bot_fluxos')
     .upsert(
