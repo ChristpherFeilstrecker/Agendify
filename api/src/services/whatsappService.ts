@@ -1319,8 +1319,10 @@ export async function processarMensagemPerguntar(
     .single();
   const conv = conversaAtual ?? conversa;
   // Humano assumiu pelo app: só registra a janela e não responde nada.
-  const pausaDesde = conv?.ultima_pergunta_em ?? conv?.atualizado_em;
-  if (conv?.estado === 'humano' && pausaDesde && Date.now() - new Date(pausaDesde).getTime() < 12 * 60 * 60_000) {
+  // Pausa de 8h contada da última resposta do dono no app (echo grava
+  // ultima_pergunta_em). Conversa antiga sem esse registro: pausa vencida.
+  const pausaDesde = conv?.ultima_pergunta_em;
+  if (conv?.estado === 'humano' && pausaDesde && Date.now() - new Date(pausaDesde).getTime() < 8 * 60 * 60_000) {
     const dona = empresasReais.find((e) => e.id === conv.empresa_escolhida_id) ?? empresasReais[0];
     if (dona) await registrarMensagemCliente(dona.id, telefone);
     return true;

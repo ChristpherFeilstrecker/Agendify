@@ -416,7 +416,7 @@ function escolherDaLista<T extends { id: string; nome: string }>(lista: T[], tex
   return lista.find((item) => item.nome.toLowerCase() === limpo) ?? lista.find((item) => item.nome.toLowerCase().includes(limpo) && limpo.length >= 3) ?? null;
 }
 
-const PAUSA_HUMANO_HORAS = 12;
+const PAUSA_HUMANO_HORAS = 8;
 
 /**
  * A pessoa da equipe assumiu a conversa (respondeu pelo WhatsApp
