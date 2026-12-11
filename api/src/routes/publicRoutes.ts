@@ -718,11 +718,19 @@ router.get(
       const { data: planosDb, error: erroPlanos } = await db().from('planos_mensalidade').select('id, nome, valor').eq('empresa_id', empresa.id).eq('ativo', true).order('criado_em');
       if (!erroPlanos) planosMensalidade = (planosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, valor: Number(p.valor) }));
     } catch { /* mantém vazio */ }
+    // Produtos (empresas de comércio/loja): exibidos na seção Nossos produtos do site.
+    let produtosSite: unknown[] = [];
+    if (empresa.tipo === 'comercio' || empresa.tipo === 'loja') {
+      try {
+        const { data: produtosDb } = await db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true).order('criado_em');
+        produtosSite = (produtosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco), imagem_url: p.imagem_url }));
+      } catch { /* mantém vazio */ }
+    }
     res.json({
       empresa: {
         slug: empresa.slug, nome_exibicao: empresa.nome_exibicao, imagem_url: empresa.imagem_url,
         cor_primaria: empresa.cor_primaria, cor_secundaria: empresa.cor_secundaria, whatsapp_telefone: empresa.whatsapp_telefone,
-        email: donoEmpresa?.email ?? null,
+        email: donoEmpresa?.email ?? null, tipo: empresa.tipo,
       },
       conteudo: conteudo ?? null,
       profissionais: profissionais ?? [],
@@ -733,6 +741,7 @@ router.get(
       combos,
       destaques,
       planos_mensalidade: planosMensalidade,
+      produtos: produtosSite,
     });
   }),
 );

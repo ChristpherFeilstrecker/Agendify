@@ -11,6 +11,7 @@ interface SitePublico {
     cor_secundaria: string | null;
     whatsapp_telefone: string | null;
     email?: string | null;
+    tipo?: string | null;
   };
   conteudo: {
     titulo: string | null;
@@ -40,6 +41,7 @@ interface SitePublico {
   promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[];
   combos?: { id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[];
   planos_mensalidade?: { id: string; nome: string; valor: number }[];
+  produtos?: { id: string; nome: string; preco: number; imagem_url: string | null }[];
   destaques?: { id: string; imagem_url: string; categoria: string; legenda: string; link: string }[];
 }
 
@@ -137,6 +139,15 @@ export default function SiteEmpresa() {
     ? modeloPreview
     : conteudo?.tema === 'c' || conteudo?.tema === 'd' || conteudo?.tema === 'e' ? conteudo.tema : 'a';
   const academia = tema === 'e';
+  const loja = empresa.tipo === 'comercio' || empresa.tipo === 'loja';
+  const produtosSite = loja ? (site.produtos ?? []) : [];
+  const whatsDigitos = (empresa.whatsapp_telefone ?? '').replace(/\D/g, '');
+  const linkPedir = (texto: string) => `https://wa.me/${whatsDigitos}?text=${encodeURIComponent(texto)}`;
+  const ctaPrincipal = loja
+    ? (whatsDigitos
+      ? <a className="btn btn-grande" href={linkPedir(`Olá! Vi o site da ${empresa.nome_exibicao} e quero pedir um produto.`)} target="_blank" rel="noreferrer">Pedir pelo WhatsApp</a>
+      : <Link className="btn btn-grande" to={`/${slug}`}>Ver produtos</Link>)
+    : <Link className="btn btn-grande" to={`/${slug}`}>{academia ? 'Agendar aula experimental' : 'Agendar agora'}</Link>;
   const depoimentos = conteudo?.depoimentos ?? [];
   const promocoes = conteudo?.promocoes_ativo ? (site.promocoes ?? []) : [];
   const combos = conteudo?.combos_ativo ? (site.combos ?? []) : [];
@@ -245,9 +256,9 @@ export default function SiteEmpresa() {
         <div className="site-capa-conteudo">
           {empresa.imagem_url && <img className="site-logo" src={empresa.imagem_url} alt={empresa.nome_exibicao} />}
           <h1>{empresa.nome_exibicao}</h1>
-          <p>{conteudo?.titulo || (academia ? 'Modalidades para todas as idades. Agende sua aula experimental e venha treinar com a gente.' : 'Agende seu horário online, em menos de um minuto.')}</p>
+          <p>{conteudo?.titulo || (loja ? 'Conheça nossos produtos e peça pelo WhatsApp.' : academia ? 'Modalidades para todas as idades. Agende sua aula experimental e venha treinar com a gente.' : 'Agende seu horário online, em menos de um minuto.')}</p>
           {conteudo?.avaliacao && <p className="site-avaliacao">★ {conteudo.avaliacao} · avaliação {academia ? 'dos nossos alunos' : 'das nossas clientes'}</p>}
-          <Link className="btn btn-grande" to={`/${slug}`}>{academia ? 'Agendar aula experimental' : 'Agendar agora'}</Link>
+          {ctaPrincipal}
         </div>
       </header>
 
@@ -263,6 +274,24 @@ export default function SiteEmpresa() {
             </div>
           </div>
         </section>
+
+        {produtosSite.length > 0 && (
+          <section>
+            <h2>Nossos produtos</h2>
+            <div className="site-grade">
+              {produtosSite.map((p) => (
+                <article className="site-card" key={p.id}>
+                  {p.imagem_url && <img src={p.imagem_url} alt={p.nome} loading="lazy" style={{ width: '100%', borderRadius: 12, marginBottom: 10 }} />}
+                  <h3>{p.nome}</h3>
+                  <p className="site-preco">{formatarPreco(p.preco)}</p>
+                  {whatsDigitos
+                    ? <a className="btn" href={linkPedir(`Olá! Quero pedir: ${p.nome} (${formatarPreco(p.preco)}).`)} target="_blank" rel="noreferrer">Pedir pelo WhatsApp</a>
+                    : <Link className="btn" to={`/${slug}`}>Pedir</Link>}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         {promocoes.length > 0 && (
           <section>
@@ -425,7 +454,7 @@ export default function SiteEmpresa() {
 
         {fotosExibidas.length > 0 && (
         <section>
-          <h2>{academia ? 'O tatame' : 'Nosso trabalho'}</h2>
+          <h2>{academia ? 'O tatame' : loja ? 'Galeria de fotos' : 'Nosso trabalho'}</h2>
           <div className="site-fotos">
             {fotosExibidas.map((f, i) => <img key={i} src={f} alt={`Foto ${i + 1} de ${empresa.nome_exibicao}`} loading="lazy" />)}
           </div>
@@ -452,7 +481,7 @@ export default function SiteEmpresa() {
 
         <section className="site-contato">
           <div className="landing-ctas">
-            <Link className="btn btn-grande" to={`/${slug}`}>{academia ? 'Agendar aula experimental' : 'Agendar agora'}</Link>
+            {ctaPrincipal}
           </div>
         </section>
         {conteudo?.endereco && (
@@ -490,6 +519,7 @@ export default function SiteEmpresa() {
             {empresa.whatsapp_telefone && <p><span>Telefone</span><a className="site-endereco-rodape" href={`tel:+${empresa.whatsapp_telefone}`}>{formatarTelefone(empresa.whatsapp_telefone)}</a></p>}
             {(conteudo?.email_contato || empresa.email) && <p><span>E-mail</span><a className="site-endereco-rodape" href={`mailto:${conteudo?.email_contato || empresa.email}`}>{conteudo?.email_contato || empresa.email}</a></p>}
           </div>
+          {horariosAgrupados.some((h) => h.faixa !== 'Fechado') && (
           <div>
             <strong>Horários de funcionamento</strong>
             <div className="site-horarios">
@@ -498,6 +528,7 @@ export default function SiteEmpresa() {
               ))}
             </div>
           </div>
+          )}
         </div>
         <p className="site-credito">Desenvolvido por <a href="/">Plin Web</a></p>
       </footer>
