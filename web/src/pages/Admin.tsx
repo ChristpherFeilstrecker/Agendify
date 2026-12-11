@@ -1646,7 +1646,7 @@ export default function Admin() {
         const horariosDoProf = profSelecionado ? horarios.filter((h) => h.profissional_id === profSelecionado.id) : [];
         return (
         <>
-          <div className="subabas">
+          <div className="subabas subabas-conteudo">
             <button className={subAbaEquipe === 'profissionais' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('profissionais')}>Profissionais ({profissionais.length})</button>
             {master && <button className={subAbaEquipe === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('cadastro')}>Cadastrar profissional</button>}
             <button className={subAbaEquipe === 'folgas' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('folgas')}>Férias e folgas</button>
