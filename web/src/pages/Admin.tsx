@@ -176,6 +176,8 @@ export default function Admin() {
   const [pacotes, setPacotes] = useState<Array<{ id: string; nome: string; servico_id: string; sessoes_total: number; preco: number; validade_dias?: number | null; ativo: boolean; servicos?: { nome: string } | null; pacotes_clientes?: Array<{ count: number }> }>>([]);
   const [formPacote, setFormPacote] = useState({ nome: '', servico_id: '', sessoes_total: '10', preco: '', validade_dias: '' });
   const [pacotesCliente, setPacotesCliente] = useState<Array<{ id: string; sessoes_restantes: number; status: string; expira_em?: string | null; pacotes?: { nome: string; sessoes_total: number } | null }>>([]);
+  const [listaClientes, setListaClientes] = useState<Array<{ id: string; nome: string; telefone: string; observacoes?: string | null; data_nascimento?: string | null }>>([]);
+  const [buscaCliente, setBuscaCliente] = useState('');
   const [resumoClientes, setResumoClientes] = useState<{ aniversariantes: Array<{ id: string; nome: string; telefone: string; dia: number }>; sumidas: Array<{ id: string; nome: string; telefone: string; ultimo_atendimento?: string; ultimo_servico?: string }> } | null>(null);
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
@@ -427,6 +429,7 @@ export default function Admin() {
   useEffect(() => {
     if (aba === 'clientes' && token) {
       void api(`/api/admin/${slug}/clientes/resumo`, {}, token).then((r) => setResumoClientes(r as typeof resumoClientes)).catch(() => undefined);
+      void api(`/api/admin/${slug}/clientes`, {}, token).then((r) => setListaClientes(r as typeof listaClientes)).catch(() => undefined);
     }
     if (aba === 'produtos' && token) {
       api(`/api/admin/${slug}/produto-reservas`, {}, token)
@@ -1333,7 +1336,18 @@ export default function Admin() {
         <div className="card">
           <h2>Clientes</h2>
             <div>
-              <h2>Aniversariantes do mês</h2>
+              <input value={buscaCliente} onChange={(e) => setBuscaCliente(e.target.value)} placeholder="Buscar cliente pelo nome ou telefone" />
+              {listaClientes.filter((c) => !buscaCliente.trim() || c.nome.toLowerCase().includes(buscaCliente.trim().toLowerCase()) || c.telefone.includes(buscaCliente.replace(/\D/g, ''))).slice(0, 100).map((c) => (
+                <div className="linha" key={c.id}>
+                  <div><strong>{c.nome}</strong> ({c.telefone})</div>
+                  <div className="acoes">
+                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: c.observacoes ?? '', data_nascimento: c.data_nascimento ?? '' })}>Ficha</button>
+                  </div>
+                </div>
+              ))}
+              {listaClientes.length === 0 && <p className="muted">Nenhuma cliente cadastrada ainda. As clientes entram aqui quando agendam pelo link ou pelo Novo agendamento.</p>}
+              <h2 style={{ marginTop: 24 }}>Aniversariantes do mês</h2>
               {!resumoClientes && <p className="muted">Carregando…</p>}
               {resumoClientes && resumoClientes.aniversariantes.length === 0 && <p className="muted">Nenhuma aniversariante cadastrada neste mês. Cadastre o aniversário no botão Ficha de cada cliente.</p>}
               {resumoClientes?.aniversariantes.map((c) => (

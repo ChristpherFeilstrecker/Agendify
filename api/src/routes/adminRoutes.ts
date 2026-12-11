@@ -1464,6 +1464,16 @@ router.put(
 );
 
 router.get(
+  '/:slug/clientes',
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data, error } = await db().from('clientes').select('id, nome, telefone, observacoes, data_nascimento').eq('empresa_id', empresa.id).order('nome').limit(500);
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.get(
   '/:slug/clientes/resumo',
   requireAba('agenda'),
   asyncHandler(async (req, res) => {
