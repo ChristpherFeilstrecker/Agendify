@@ -368,8 +368,8 @@ function precoTxt(valor: number): string {
 async function enviarMenuIa(empresa: Empresa, telefone: string, historico: HistoricoIa): Promise<void> {
   const conhecida = await buscarClienteConhecido(empresa.id, telefone).catch(() => null);
   const texto = conhecida
-    ? `Olá, ${conhecida.nome.split(' ')[0]}! Sou a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`
-    : `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`;
+    ? `Oi, ${conhecida.nome.split(' ')[0]}! Que bom te ver de novo aqui no ${empresa.nome_exibicao}. Quer agendar um horário?`
+    : `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Quer agendar um horário?`;
   await enviarBotoesIa(empresa, telefone, texto, [
     { id: 'ia_agendar', titulo: 'Agendar atendimento' },
     { id: 'ia_duvida', titulo: 'Tirar uma dúvida' },
@@ -711,8 +711,9 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
     const textoNorm = textoCliente.trim().toLowerCase();
     const parecePergunta = textoCliente.includes('?') || /\b(preço|preco|quanto|horário|horario|endereço|endereco|onde|funciona|atende)\b/.test(textoNorm);
 
-    if (!fluxo) {
-      if (parecePergunta) return irParaIa(textoCliente, null);
+    const ehSaudacao = /^(oi|olá|ola|opa|e aí|eai|bom dia|boa tarde|boa noite)\b/i.test(textoNorm) && textoNorm.length <= 30;
+    if (!fluxo || (fluxo.etapa === 'ia' && !fluxo.pendente && ehSaudacao)) {
+      if (parecePergunta) return irParaIa(textoCliente, fluxo);
       await enviarMenuIa(empresa, telefone, historico);
       return true;
     }
