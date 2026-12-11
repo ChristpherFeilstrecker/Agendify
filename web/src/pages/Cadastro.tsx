@@ -220,7 +220,7 @@ export default function Cadastro() {
                   Produtos — estoque e venda de produtos
                 </label>
               ) : null}
-              <p className="muted">Sem marcar nada, fica só o serviço principal. Dá para ativar depois também.</p>
+              <p className="muted">Se você não selecionar um serviço adicional agora, pode entrar em contato com o suporte e adicionar depois.</p>
             </>
           )}
           {comAgenda && (
