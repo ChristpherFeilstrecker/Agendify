@@ -181,7 +181,7 @@ router.post('/webhook', async (req, res) => {
         // pergunta qual empresa e se quer agendar, sem mandar o link direto.
         const { buscarEmpresasDoNumero, processarMensagemPerguntar } = await import('../services/whatsappService');
         const empresasDoNumero = await buscarEmpresasDoNumero(phoneNumberId).catch(() => []);
-        if (empresasDoNumero.length > 1 || empresasDoNumero[0]?.whatsapp_modo === 'perguntar') {
+        if (empresasDoNumero.length > 1 || empresasDoNumero[0]?.whatsapp_modo === 'perguntar' || empresasDoNumero.some((e) => e.slug === 'figurix')) {
           for (const message of messages) {
             const telefoneBruto = String(message.from ?? '').replace(/\D/g, '');
             if (!telefoneBruto) continue;
@@ -212,6 +212,8 @@ router.post('/webhook', async (req, res) => {
           .from('whatsapp_conexoes')
           .select('empresa_id')
           .eq('meta_phone_number_id', phoneNumberId)
+          .neq('status', 'desconectado')
+          .limit(1)
           .maybeSingle();
         let empresaId = conexao?.empresa_id as string | undefined;
         if (!empresaId && phoneNumberId === process.env.PLATAFORMA_META_PHONE_NUMBER_ID) {
