@@ -181,6 +181,7 @@ router.put(
         pix_cidade: z.string().trim().max(30).nullable().optional(),
         limite_absorcao_whatsapp_teste: z.number().min(0).max(1000).optional(),
         demo_acesso_texto: z.string().trim().max(500).nullable().optional(),
+        lia_modo: z.enum(['desativado', 'figurix', 'agendamento']).optional(),
       })
       .parse(req.body);
     if (body.whatsapp_telefone) {

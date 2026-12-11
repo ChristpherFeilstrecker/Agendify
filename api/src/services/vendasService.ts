@@ -191,12 +191,110 @@ async function alertarChristopher(telefone: string, conversa: ConversaVendas): P
   }
 }
 
+/** Humano respondeu pelo app no número da Lia (echo): pausa 8h. */
+export async function pausarVendasHumano(telefoneBruto: string): Promise<void> {
+  const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
+  const { conversa } = await carregarConversa(telefone);
+  conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+  await salvarConversa(telefone, conversa);
+}
+
+/** Modo Figurix da Lia: roteiro de venda do Álbum Bíblia Kids. */
+async function processarFigurixVendas(telefone: string, texto: string, conversa: ConversaVendas): Promise<void> {
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  const t = texto.trim().toLowerCase();
+  const salvar = async () => salvarConversa(telefone, conversa, { marcarMensagem: true });
+  const menu = async () => {
+    conversa.figurixEtapa = 'menu';
+    await salvar();
+    await enviarInterativoMetaCloud(conexao, telefone,
+      'Oi! Aqui é o Figurix 📖 O Álbum Bíblia Kids tem 198 figurinhas das histórias da Bíblia (da Criação até Neemias), com checklist, feito à mão. Parte do lucro ajuda a levar álbuns para outras crianças: você compra, outra criança recebe. ❤️\n\nComo posso te ajudar?',
+      [
+        { id: 'figurix:precos', titulo: 'Preços e pacotes' },
+        { id: 'figurix:quero', titulo: 'Quero p/ minha igreja' },
+        { id: 'figurix:humano', titulo: 'Falar com o vendedor' },
+      ]).catch((err) => console.error('[figurix-vendas] falha no menu', err));
+  };
+  const precos = async () => {
+    conversa.figurixEtapa = 'menu';
+    await salvar();
+    await enviarInterativoMetaCloud(conexao, telefone,
+      'Os preços do Álbum Bíblia Kids:\n\n• 1 álbum: R$ 19,90\n• Igreja (20 álbuns ou mais): R$ 12,90 cada, com entrega pessoal gratuita no Vale dos Sinos (Taquara, Parobé, Novo Hamburgo e região)\n• Abaixo de 20, o frete é calculado pelo CEP, sem surpresa\n\nQuantas crianças são na tua turma?',
+      [
+        { id: 'figurix:quero', titulo: 'Quero p/ minha igreja' },
+        { id: 'figurix:humano', titulo: 'Falar com o vendedor' },
+      ]).catch((err) => console.error('[figurix-vendas] falha nos preços', err));
+  };
+  const pedirQuantidade = async () => {
+    conversa.figurixEtapa = 'qtd';
+    await salvar();
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Que bênção! 🙏 Me diz: quantas crianças são na turma e em qual cidade fica a igreja? Já passo para o vendedor separar os álbuns.').catch((err) => console.error('[figurix-vendas] falha na quantidade', err));
+  };
+  const escalar = async (detalhe: string) => {
+    conversa.figurixEtapa = 'humano';
+    conversa.figurixPausaDesde = new Date().toISOString();
+    await salvar();
+    conversa.motivoHandoff = `Figurix: ${detalhe}`;
+    await alertarChristopher(telefone, conversa).catch((err) => console.error('[figurix-vendas] falha ao alertar', err));
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já avisei o vendedor, que faz os álbuns. Ele continua contigo por aqui mesmo para combinar a entrega. 🙏').catch((err) => console.error('[figurix-vendas] falha ao escalar', err));
+  };
+  const pausarSilencioso = async () => {
+    conversa.figurixEtapa = 'humano';
+    conversa.figurixPausaDesde = new Date().toISOString();
+    await salvar();
+  };
+
+  // Botões chegam como título no número de vendas.
+  if (t === 'preços e pacotes') { await precos(); return; }
+  if (t === 'quero p/ minha igreja') { await pedirQuantidade(); return; }
+  if (t === 'falar com o vendedor') { await escalar('Pediu para falar com o vendedor.'); return; }
+  if (conversa.figurixEtapa === 'qtd') { await escalar(texto); return; }
+  if (conversa.figurixEtapa === 'humano') {
+    const desde = conversa.figurixPausaDesde ? new Date(conversa.figurixPausaDesde).getTime() : 0;
+    if (Date.now() - desde < 8 * 60 * 60_000) { await salvar(); return; }
+    // Pausa vencida: só volta com intenção clara de compra.
+    if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await precos(); return; }
+    if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await pedirQuantidade(); return; }
+    if (/(álbum|album|figurinha|figurix|igreja|ebd|bíblia|biblia)/.test(t)) { await menu(); return; }
+    await pausarSilencioso(); return;
+  }
+  if (conversa.figurixEtapa === 'menu') {
+    // Menu já enviado: texto livre sem intenção clara = quer o vendedor.
+    if (/(falar com|atendente|humano|pessoa de verdade)/.test(t)) { await pausarSilencioso(); return; }
+    if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await precos(); return; }
+    if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await pedirQuantidade(); return; }
+    await pausarSilencioso(); return;
+  }
+  // Primeiro contato no modo Figurix.
+  await menu();
+}
+
 /** Processa uma mensagem recebida no número de vendas. */
 export async function processarMensagemDeVendas(telefoneBruto: string, texto: string): Promise<void> {
   const conexao = conexaoVendas();
   if (!conexao) return;
   const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
   const { conversa } = await carregarConversa(telefone);
+  // Humano assumiu pelo app (echo): silêncio até a pausa vencer.
+  if (conversa.pausadoAte && new Date(conversa.pausadoAte).getTime() > Date.now()) {
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    return;
+  }
+  // Modo da Lia (Master): desativado | figurix | agendamento.
+  let liaModo = 'agendamento';
+  try {
+    const { data: cfgModo } = await db().from('plataforma_config').select('lia_modo').eq('id', 1).maybeSingle();
+    liaModo = (cfgModo as { lia_modo?: string | null } | null)?.lia_modo ?? 'agendamento';
+  } catch { /* coluna ainda não criada: segue agendamento */ }
+  if (liaModo === 'desativado') {
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    return;
+  }
+  if (liaModo === 'figurix') {
+    await processarFigurixVendas(telefone, texto, conversa);
+    return;
+  }
   try {
     const { data: cfg } = await db().from('plataforma_config').select('demo_acesso_texto').eq('id', 1).maybeSingle();
     conversa.demoAcesso = (cfg as { demo_acesso_texto?: string | null } | null)?.demo_acesso_texto ?? null;

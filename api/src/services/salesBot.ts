@@ -64,6 +64,12 @@ export interface ConversaVendas {
   motivoHandoff: string | null;
   /** Roteiro da Lia para este contato: v1 agendamento, v2 comércio, v3 academia, livrinho igreja. */
   roteiro?: string;
+  /** Humano respondeu pelo app (echo): Lia silencia até este instante. */
+  pausadoAte?: string | null;
+  /** Modo Figurix: etapa do roteiro do álbum nesta conversa. */
+  figurixEtapa?: 'menu' | 'qtd' | 'humano' | null;
+  /** Modo Figurix: instante em que a pausa humana começou. */
+  figurixPausaDesde?: string | null;
 }
 
 export interface BotaoResposta {

@@ -104,6 +104,7 @@ interface ConfigPlataforma {
   pix_cidade?: string | null;
   limite_absorcao_whatsapp_teste?: number | string | null;
   demo_acesso_texto?: string | null;
+  lia_modo?: 'desativado' | 'figurix' | 'agendamento' | null;
 }
 interface RelatorioWhatsapp {
   mes: string;
@@ -1186,6 +1187,35 @@ export default function Master() {
               </div>
             );
           })()}
+          {subAbaPagamentos === 'whatsapp' && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2>Modo da Lia (51) 99485-4143</h2>
+              <p className="muted">O que a Lia vende quando a conversa continua no número dela. Só um modo por vez: <strong>Figurix</strong> vende o Álbum Bíblia Kids; <strong>Agendamento</strong> vende os planos da PlinWeb; <strong>Desativado</strong> ela não responde nada. Vale tanto pra conversa que tu inicias quanto pra quem chama a Lia.</p>
+              <div className="linha" style={{ gap: 8, flexWrap: 'wrap' }}>
+                {([
+                  ['figurix', 'Figurix'],
+                  ['agendamento', 'Agendamento'],
+                  ['desativado', 'Desativado'],
+                ] as const).map(([modo, rotulo]) => (
+                  <button
+                    key={modo}
+                    className={(config.lia_modo ?? 'agendamento') === modo ? 'btn btn-primario' : 'btn'}
+                    onClick={() =>
+                      acao(
+                        async () => {
+                          await api('/api/master/config', { method: 'PUT', body: JSON.stringify({ lia_modo: modo }) }, token);
+                          setConfig({ ...config, lia_modo: modo });
+                        },
+                        `Modo da Lia: ${rotulo}.`,
+                      )
+                    }
+                  >
+                    {(config.lia_modo ?? 'agendamento') === modo ? `● ${rotulo}` : rotulo}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {subAbaPagamentos === 'whatsapp' && (
             <div className="card" style={{ marginTop: 16 }}>
               <h2>Quem atende no meu número (51) 98947-7910</h2>
