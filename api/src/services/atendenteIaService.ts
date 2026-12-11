@@ -502,8 +502,31 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       // A cliente insistiu no dia+hora ("tem que ser quarta às 10"):
       // oferece a outra semana — "próxima quarta" é a mais perto,
       // "outra quarta" é a da semana seguinte.
+      // "Mais cedo" / "mais tarde": continua no mesmo dia, outro horário.
+      if (fluxoAtual?.pendente?.opcoes?.length && fluxoAtual.servico_id && fluxoAtual.profissional_id && /mais cedo|antes das|mais tarde|depois das/i.test(textoCliente)) {
+        const pend = fluxoAtual.pendente;
+        const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+        const fmt = (data: string) => {
+          const [ano, mes, dia] = data.split('-').map(Number);
+          return `${nomesDias[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
+        };
+        const slots = await calcularDisponibilidade({ empresaId: empresa.id, profissionalId: fluxoAtual.profissional_id, servicoId: fluxoAtual.servico_id, data: pend.data }).catch(() => []);
+        const horas = slots.map((h) => dataHoraLocal(new Date(h.inicio)).hora);
+        const horaAlvo = pend.hora || '10:00';
+        const maisCedo = /mais cedo|antes das/i.test(textoCliente);
+        const candidatas = maisCedo ? horas.filter((h) => h < horaAlvo) : horas.filter((h) => h > horaAlvo);
+        const escolhida = candidatas.length > 0 ? (maisCedo ? candidatas[candidatas.length - 1] : candidatas[0]) : null;
+        const textoNovo = escolhida
+          ? `Na próxima ${fmt(pend.data)}, ${maisCedo ? 'mais cedo' : 'mais tarde'} tenho ${escolhida}. Pode ser?`
+          : `Na próxima ${fmt(pend.data)} não tenho horário ${maisCedo ? 'mais cedo' : 'mais tarde'} livre. Quer que eu veja outro dia?`;
+        await enviarTexto(empresa, telefone, textoNovo);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoNovo }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, pendente: { ...pend, opcoes: escolhida ? [{ data: pend.data, hora: escolhida }] : [] }, atualizado_em: new Date().toISOString() });
+        return true;
+      }
       const diaInsistido = dataDoDiaDaSemana(textoCliente);
-      if (fluxoAtual?.pendente?.opcoes?.length && fluxoAtual.servico_id && fluxoAtual.profissional_id && ((diaInsistido && diaInsistido === fluxoAtual.pendente.data) || /tem que ser|só pode|precisa ser|somente/i.test(textoCliente))) {
+      const horaInsistida = textoCliente.match(/\b(\d{1,2})[:h](\d{2})?\b/);
+      const horaInsistidaFmt = horaInsistida ? `${String(Number(horaInsistida[1])).padStart(2, '0')}:${horaInsistida[2] ?? '00'}` : null;
+      if (fluxoAtual?.pendente?.opcoes?.length && fluxoAtual.servico_id && fluxoAtual.profissional_id && ((diaInsistido && diaInsistido === fluxoAtual.pendente.data && horaInsistidaFmt === fluxoAtual.pendente.hora) || /tem que ser|só pode|precisa ser|somente/i.test(textoCliente))) {
         const pend = fluxoAtual.pendente;
         const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
         const fmt = (data: string) => {
