@@ -129,6 +129,7 @@ export default function Admin() {
   const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
   const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados'>('agenda');
   const [visaoAgenda, setVisaoAgenda] = useState<'grade' | 'lista'>('grade');
+  const [agendamentoDetalhe, setAgendamentoDetalhe] = useState<AgendaItem | null>(null);
   const [agendamentoDestaque, setAgendamentoDestaque] = useState<string | null>(null);
   const [horaDesejada, setHoraDesejada] = useState('');
   const [formListaEspera, setFormListaEspera] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO() });
@@ -1219,7 +1220,7 @@ export default function Admin() {
               <div className="acoes" style={{ marginBottom: 8 }}>
                 <button className={`btn ${visaoAgenda === 'grade' ? '' : 'btn-secundario'}`} onClick={() => setVisaoAgenda('grade')}>Grade</button>
                 <button className={`btn ${visaoAgenda === 'lista' ? '' : 'btn-secundario'}`} onClick={() => setVisaoAgenda('lista')}>Lista</button>
-                <span className="muted">Clique num horário livre para agendar; clique num agendamento para ver as ações abaixo.</span>
+                <span className="muted">Toque num horário livre para agendar; toque num agendamento para ver as ações.</span>
               </div>
               {visaoAgenda === 'grade' && (() => {
                 const profsGrade = profissionais.filter((p) => !filtroProfissionalAgenda || p.id === filtroProfissionalAgenda);
@@ -1270,11 +1271,11 @@ export default function Admin() {
                                 key={a.id}
                                 className={`grade-bloco${a.status === 'concluido' ? ' grade-bloco-concluido' : ''}${a.status === 'faltou' ? ' grade-bloco-faltou' : ''}`}
                                 style={{ top: ((inicioMin - horaMin * 60) / 60) * ALTURA, height: Math.max(22, (dur / 60) * ALTURA - 3), background: corServico(a.servico_id) }}
-                                onClick={(ev) => { ev.stopPropagation(); setAgendamentoDestaque(a.id); document.getElementById(`ag-${a.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
+                                onClick={(ev) => { ev.stopPropagation(); setAgendamentoDetalhe(a); }}
                                 title={`${a.clientes?.nome ?? ''} · ${a.servicos?.nome ?? ''}`}
                               >
-                                <strong>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}</strong> {a.clientes?.nome}
-                                <span>{a.servicos?.nome}{a.presenca_confirmada ? ' ✓' : ''}</span>
+                                <strong>{a.clientes?.nome}{a.presenca_confirmada ? ' ✓' : ''}</strong>
+                                <span>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')} · {a.servicos?.nome}</span>
                               </button>
                             );
                           })}
@@ -1287,7 +1288,9 @@ export default function Admin() {
             </div>
           )}
           {subAbaAgenda === 'agenda' && !carregandoAgenda && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
-          {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).map((a) => (
+          {subAbaAgenda === 'agenda' && (
+          <div className={`lista-agenda${visaoAgenda === 'grade' ? ' oculta-mobile' : ''}`}>
+          {agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).map((a) => (
             <div className={`linha${agendamentoDestaque === a.id ? ' linha-destaque' : ''}`} key={a.id} id={`ag-${a.id}`}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
@@ -1382,6 +1385,55 @@ export default function Admin() {
               )}
             </div>
           ))}
+          </div>
+          )}
+          {agendamentoDetalhe && (
+            <div className="modal-fundo" onClick={() => setAgendamentoDetalhe(null)}>
+              <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <div className="modal-cabecalho">
+                  <h2>{agendamentoDetalhe.clientes?.nome ?? 'Cliente'}</h2>
+                  <button className="modal-fechar" aria-label="Fechar" onClick={() => setAgendamentoDetalhe(null)}>✕</button>
+                </div>
+                <p><strong>{agendamentoDetalhe.servicos?.nome}</strong> · {formatarPreco(agendamentoDetalhe.preco_cobrado)}</p>
+                <p className="muted">{formatarDataHora(agendamentoDetalhe.data_hora_inicio)} · {agendamentoDetalhe.profissionais?.nome} · {agendamentoDetalhe.status}</p>
+                <p className="muted">WhatsApp: {agendamentoDetalhe.clientes?.telefone}</p>
+                {agendamentoDetalhe.presenca_confirmada && agendamentoDetalhe.status === 'agendado' && <p><span className="selo-status selo-ok" style={{ padding: '1px 8px' }}>✓ Presença confirmada</span></p>}
+                {agendamentoDetalhe.status === 'agendado' && (agendamentoDetalhe.whatsapp_confirmacao === 'falhou' || agendamentoDetalhe.whatsapp_confirmacao === 'aguardando_janela') && <p><span className="selo-status selo-erro" style={{ padding: '1px 8px' }}>WhatsApp: confirmação não enviada</span></p>}
+                {agendamentoDetalhe.pago && <p className="ok">✓ Pago</p>}
+                {agendamentoDetalhe.sinal_status === 'pago' && <p className="ok">Sinal pago ({formatarPreco(Number(agendamentoDetalhe.sinal_valor ?? 0))})</p>}
+                {agendamentoDetalhe.clientes?.observacoes && <p className="muted">📝 {agendamentoDetalhe.clientes.observacoes}</p>}
+                <div className="acoes" style={{ flexWrap: 'wrap' }}>
+                  {agendamentoDetalhe.status === 'agendado' && (
+                    <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'concluido' }) }, token); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Agendamento concluído. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}.` : 'Agendamento concluído.'); setAgendamentoDetalhe(null); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Concluir</button>
+                  )}
+                  {perfil?.plano !== 'basico' && agendamentoDetalhe.status !== 'cancelado' && (
+                    <button className="btn btn-secundario" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({ agendamento_id: agendamentoDetalhe.id }) }, token)); }, 'Comanda aberta.'); }}>Comanda</button>
+                  )}
+                  {agendamentoDetalhe.status === 'agendado' && !agendamentoDetalhe.presenca_confirmada && (
+                    <button className="btn btn-secundario" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/presenca`, { method: 'PUT', body: JSON.stringify({ confirmada: true }) }, token); await carregarAgenda(); }, 'Presença confirmada.'); }}>Confirmar presença</button>
+                  )}
+                  {agendamentoDetalhe.status === 'agendado' && agendamentoDetalhe.presenca_confirmada && (
+                    <button className="btn btn-secundario" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/presenca`, { method: 'PUT', body: JSON.stringify({ confirmada: false }) }, token); await carregarAgenda(); }, 'Confirmação desfeita.'); }}>Desfazer confirmação</button>
+                  )}
+                  {agendamentoDetalhe.status === 'agendado' && (agendamentoDetalhe.whatsapp_confirmacao === 'falhou' || agendamentoDetalhe.whatsapp_confirmacao === 'aguardando_janela') && (
+                    <button className="btn" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/reenviar-confirmacao`, { method: 'POST' }, token); await carregarAgenda(); }, 'Confirmação reenviada.'); }}>Reenviar confirmação</button>
+                  )}
+                  {(master || agendamentoDetalhe.profissional_id === sessao.usuario.profissional_id) && agendamentoDetalhe.status !== 'cancelado' && (
+                    <button className="btn btn-secundario" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/pago`, { method: 'PUT', body: JSON.stringify({ pago: !agendamentoDetalhe.pago }) }, token); await carregarAgenda(); }, agendamentoDetalhe.pago ? 'Pagamento desmarcado.' : 'Marcado como pago.'); }}>{agendamentoDetalhe.pago ? 'Desfazer pago' : 'Marcar pago'}</button>
+                  )}
+                  {agendamentoDetalhe.cliente_id && (
+                    <button className="btn btn-secundario" onClick={() => { const det = agendamentoDetalhe; setAgendamentoDetalhe(null); setFichaCliente({ id: det.cliente_id as string, nome: det.clientes?.nome ?? 'Cliente', observacoes: det.clientes?.observacoes ?? '', data_nascimento: det.clientes?.data_nascimento ?? '' }); void api(`/api/admin/${slug}/clientes/${det.cliente_id}/pacotes`, {}, token).then((pp) => setPacotesCliente(pp as typeof pacotesCliente)).catch(() => setPacotesCliente([])); void api(`/api/admin/${slug}/pacotes`, {}, token).then((pp) => setPacotes(pp as typeof pacotes)).catch(() => undefined); }}>Ficha</button>
+                  )}
+                  {agendamentoDetalhe.clientes?.telefone && (
+                    <a className="btn btn-secundario" href={`https://wa.me/55${agendamentoDetalhe.clientes.telefone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                  )}
+                  {agendamentoDetalhe.status === 'agendado' && (
+                    <button className="btn btn-perigo" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); await carregarAgenda(); }, 'Agendamento cancelado.'); }}>Cancelar</button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {subAbaAgenda === 'cancelados' && agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length === 0 && <p className="muted">Nenhum cancelamento neste dia.</p>}
           {subAbaAgenda === 'cancelados' && agenda.filter((a) => a.status === 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda)).length > 0 && (
             <>

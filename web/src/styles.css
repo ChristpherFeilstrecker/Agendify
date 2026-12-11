@@ -622,7 +622,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 
 /* ===== Layout desktop: menu lateral + largura total + grade da agenda ===== */
 .admin-lateral { display: none; }
-.grade-agenda-wrap { display: none; }
 .linha-destaque { outline: 2px solid var(--cor-primaria); outline-offset: 2px; border-radius: 8px; }
 @media (min-width: 1024px) {
   .admin-container { max-width: none; margin-left: 216px; padding-left: 24px; padding-right: 24px; }
@@ -632,19 +631,22 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .admin-lateral button { display: flex; align-items: center; gap: 10px; background: none; border: none; cursor: pointer; font-size: 14px; color: var(--muted); padding: 9px 10px; border-radius: 10px; text-align: left; }
   .admin-lateral button:hover { background: #f5f3ff; }
   .admin-lateral button.ativa { color: var(--cor-primaria); font-weight: 700; background: #f5f3ff; }
-  .grade-agenda-wrap { display: block; }
-  .grade-agenda { display: flex; gap: 0; border: 1px solid var(--borda); border-radius: 12px; overflow-x: auto; background: #fff; margin-bottom: 14px; }
-  .grade-horas { position: relative; flex: 0 0 52px; margin-top: 37px; }
-  .grade-hora-rotulo { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
-  .grade-coluna { flex: 1 0 170px; border-left: 1px solid var(--borda); }
-  .grade-coluna-cabecalho { height: 36px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; border-bottom: 1px solid var(--borda); background: #fafafa; padding: 0 6px; text-align: center; }
-  .grade-coluna-corpo { position: relative; cursor: pointer; background-image: linear-gradient(to bottom, #eef0f3 1px, transparent 1px); }
-  .grade-agora { position: absolute; left: 0; right: 0; height: 2px; background: #dc2626; z-index: 3; pointer-events: none; }
-  .grade-bloco { position: absolute; left: 3px; right: 3px; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 3px 7px; font-size: 12px; text-align: left; overflow: hidden; cursor: pointer; z-index: 2; display: flex; flex-direction: column; line-height: 1.25; }
-  .grade-bloco span { color: #374151; font-size: 11px; }
-  .grade-bloco-concluido { opacity: .55; }
-  .grade-bloco-faltou { opacity: .45; text-decoration: line-through; }
 }
+.grade-agenda-wrap { display: block; }
+.grade-agenda { display: flex; gap: 0; border: 1px solid var(--borda); border-radius: 12px; overflow-x: auto; background: #fff; margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
+.grade-horas { position: sticky; left: 0; z-index: 4; background: #fff; flex: 0 0 46px; margin-top: 37px; }
+.grade-hora-rotulo { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+.grade-coluna { flex: 0 0 min(46vw, 230px); min-width: 150px; border-left: 1px solid var(--borda); }
+@media (min-width: 1024px) { .grade-coluna { flex: 1 0 170px; } .grade-horas { flex-basis: 52px; } }
+.grade-coluna-cabecalho { height: 36px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; border-bottom: 1px solid var(--borda); background: #fafafa; padding: 0 6px; text-align: center; }
+.grade-coluna-corpo { position: relative; cursor: pointer; background-image: linear-gradient(to bottom, #eef0f3 1px, transparent 1px); }
+.grade-agora { position: absolute; left: 0; right: 0; height: 2px; background: #dc2626; z-index: 3; pointer-events: none; }
+.grade-bloco { position: absolute; left: 3px; right: 3px; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 4px 8px; font-size: 13px; text-align: left; overflow: hidden; cursor: pointer; z-index: 2; display: flex; flex-direction: column; line-height: 1.3; }
+.grade-bloco strong { text-transform: uppercase; font-size: 12px; letter-spacing: .2px; }
+.grade-bloco span { color: #374151; font-size: 11px; }
+.grade-bloco-concluido { opacity: .55; }
+.grade-bloco-faltou { opacity: .45; text-decoration: line-through; }
+@media (max-width: 1023px) { .lista-agenda.oculta-mobile { display: none; } }
 
 .master-topo-centro { flex: 1; text-align: center; color: #fff; font-size: 14px; padding: 0 12px; }
 @media (max-width: 640px) { .master-topo-centro { font-size: 12px; } }
