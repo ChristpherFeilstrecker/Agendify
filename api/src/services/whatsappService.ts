@@ -1552,10 +1552,26 @@ export async function processarMensagemPerguntar(
   if (figurix && (conv?.estado ?? '').startsWith('figurix') && (await processarFigurix(texto, ''))) return true;
   if (figurix && ehAssuntoAlbum(texto) && (await processarFigurix(texto, ''))) return true;
   if (!escolhida) {
+    // Trava da mensagem inicial: ela só sai no primeiro contato ou com
+    // intenção clara (livro/agendar). Conversa que já existe — inclusive
+    // pausa de 8h vencida — sem clique em botão e sem intenção: silêncio
+    // e pausa de novo, nunca reenvia a pergunta/menu.
+    if (conv?.estado === 'humano') {
+      if (/(agendar|marcar|hor[aá]rio|corte|manicure|pedicure|unha|cabelo|barba|servi[çc]o)/.test(textoNorm)) {
+        const salao = empresasReais.find((e) => !figurix || e.id !== figurix.id);
+        if (salao) {
+          await salvar(salao.id, 'aguardando_agendar');
+          if (!(await responderComIa(salao, texto))) await perguntarAgendar(salao);
+          return true;
+        }
+      }
+      await salvar(null, 'humano');
+      return true;
+    }
     // A pergunta "agendar ou álbum?" já foi feita e a pessoa respondeu
     // texto livre sem escolher: ela quer falar com o Christopher —
     // encerra e pausa 8h, sem repetir a pergunta.
-    if (conv?.estado === 'aguardando_empresa') {
+    if (conv?.estado === 'aguardando_empresa' && conversa) {
       if (/(agendar|marcar|hor[aá]rio|corte|manicure|pedicure|unha|cabelo|barba|servi[çc]o)/.test(textoNorm)) {
         const salao = empresasReais.find((e) => !figurix || e.id !== figurix.id);
         if (salao) {
