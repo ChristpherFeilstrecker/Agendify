@@ -293,6 +293,24 @@ router.delete(
 );
 
 router.put(
+  '/empresas/:id/whatsapp',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ whatsapp_telefone: z.string().trim().max(20) }).parse(req.body ?? {});
+    const digitos = body.whatsapp_telefone.replace(/\D/g, '');
+    const normalizado = digitos ? (digitos.startsWith('55') ? digitos : `55${digitos}`) : null;
+    const { data, error } = await db()
+      .from('empresas')
+      .update({ whatsapp_telefone: normalizado })
+      .eq('id', String(req.params.id))
+      .select('id, slug, whatsapp_telefone')
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) { res.status(404).json({ erro: 'Empresa não encontrada.' }); return; }
+    res.json({ ok: true, whatsapp_telefone: (data as { whatsapp_telefone: string | null }).whatsapp_telefone });
+  }),
+);
+
+router.put(
   '/empresas/:id/extras',
   asyncHandler(async (req, res) => {
     const body = z.object({ produtos: z.boolean().optional(), mensalidades: z.boolean().optional(), turmas: z.boolean().optional() }).parse(req.body ?? {});

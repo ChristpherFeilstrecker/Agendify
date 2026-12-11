@@ -894,7 +894,7 @@ export default function Master() {
                             const valor = editandoWhats.valor;
                             setEditandoWhats(null);
                             void acao(
-                              () => api(`/api/admin/${e.slug}/empresa`, { method: 'PUT', body: JSON.stringify({ whatsapp_telefone: valor }) }, token).then(() => undefined),
+                              () => api(`/api/master/empresas/${e.id}/whatsapp`, { method: 'PUT', body: JSON.stringify({ whatsapp_telefone: valor }) }, token).then(() => undefined),
                               `WhatsApp de ${e.nome_exibicao} atualizado.`,
                             );
                           }}
