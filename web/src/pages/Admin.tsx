@@ -1108,7 +1108,15 @@ export default function Admin() {
                         { rotulo: 'Turmas cadastradas', ativa: subAbaTurmas === 'turmas', aoClicar: () => setSubAbaTurmas('turmas') },
                         { rotulo: 'Cadastrar turma', ativa: subAbaTurmas === 'cadastrar', aoClicar: () => setSubAbaTurmas('cadastrar') },
                       ]
-                    : [];
+                    : a === 'produtos'
+                      ? [
+                          { rotulo: 'Cadastrar produto', ativa: secaoProdutosAberta === 'cadastro', aoClicar: () => setSecaoProdutosAberta('cadastro') },
+                          { rotulo: 'Estoque e preços', ativa: secaoProdutosAberta === 'estoque', aoClicar: () => setSecaoProdutosAberta('estoque') },
+                          { rotulo: 'Produtos à venda no link', ativa: secaoProdutosAberta === 'venda-link', aoClicar: () => setSecaoProdutosAberta('venda-link') },
+                          { rotulo: 'Reservas de produtos', ativa: secaoProdutosAberta === 'reservas', aoClicar: () => setSecaoProdutosAberta('reservas') },
+                          { rotulo: 'Vendas no balcão', ativa: secaoProdutosAberta === 'balcao', aoClicar: () => setSecaoProdutosAberta('balcao') },
+                        ]
+                      : [];
           return (
             <div key={a}>
               <button className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
@@ -2181,7 +2189,7 @@ export default function Admin() {
       })()}
 
       {aba === 'produtos' && (
-        <div className="card">
+        <div className="card produtos-subabas">
           <h2>Produtos</h2>
           <p className="muted">Cadastre os produtos, controle o estoque e marque quais aparecem para venda no link de agendamento. As formas de pagamento ficam na aba Financeiro.</p>
           <SecaoSite titulo="Cadastrar produto" aberta={secaoProdutosAberta === 'cadastro'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'cadastro' ? null : 'cadastro')}>
