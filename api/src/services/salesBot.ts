@@ -72,6 +72,10 @@ export interface ConversaVendas {
   figurixPausaDesde?: string | null;
   /** Caso aguardando revisão na fila do Dovakin. */
   filaPendente?: boolean;
+  /** Passo atual no editor de conversas: "fluxo:passo" (ex.: "figurix:qtd"). */
+  fluxoPasso?: string | null;
+  /** Última quantidade informada no fluxo Figurix. */
+  fluxoQtd?: number | null;
   /** Conversa aberta pelo dono (echo antes de qualquer resposta): vale o Modo da Lia. */
   iniciadaPorDono?: boolean;
   /** Cliente chamou primeiro: Lia perguntou agendamento ou produtos gospel. */
@@ -594,6 +598,7 @@ function precosOk(texto: string): boolean {
 export async function responderComIA(
   conversa: ConversaVendas,
   mensagem: string,
+  instrucoesExtras?: string | null,
 ): Promise<string | null> {
   const chave = process.env.IA_API_KEY;
   if (!LIA_IA_ATIVA || !chave) return null;
@@ -607,6 +612,7 @@ export async function responderComIA(
     `Fatos da PlinWeb:\nPlanos:\n${planosTxt}\n- Site da empresa: adicional de R$ ${SITE_ADICIONAL_PRECO.toFixed(2).replace('.', ',')}/mês\n- Atendente IA (responde clientes no WhatsApp do salão): adicional de R$ ${ATENDENTE_IA_PRECO.toFixed(2).replace('.', ',')}/mês, inclui até R$ ${IA_USO_INCLUSO_MES.toFixed(2).replace('.', ',')} de uso da IA; acima, só o excedente na fatura seguinte\n- Domínio próprio: R$ ${DOMINIO_PRECO_ANUAL.toFixed(2).replace('.', ',')}/ano (a PlinWeb registra) ou o cliente usa o dele sem custo\n- Teste grátis: até 2 meses (2 meses no Intermediário ou Completo com site e atendente IA — a IA é paga desde o primeiro mês; 1 mês nas outras opções), sem cartão de crédito\n- WhatsApp: mensagens de serviço grátis dentro da janela de 24h; lembretes fora da janela custam R$ 0,04 por mensagem entregue; no teste, uso de WhatsApp até R$ 5,00/mês é absorvido pela PlinWeb\n- A PlinWeb é um sistema de agendamento online com WhatsApp para salões, barbearias, estética, academias e negócios com hora marcada: agenda, lembretes automáticos, financeiro, estoque, venda de produtos, pacotes, mensalidades e site da empresa\n- Cadastro: ${LINKS.cadastro}\n- Demonstração salões: ${LINKS.demo} · academias: ${LINKS.demoAcademia} · comércios: ${LINKS.demoComercio} (painel de teste: usuário admin, senha admin123)`,
     'Fatos do Figurix (produtos gospel): Álbum Bíblia Kids com 198 figurinhas das histórias da Bíblia (da Criação até Neemias), checklist, feito à mão; parte do lucro leva álbuns para outras crianças (você compra, outra criança recebe). Preços: 1 álbum R$ 19,90; igreja com 20 ou mais álbuns R$ 12,90 cada (20 álbuns = R$ 258,00), com entrega pessoal gratuita no Vale dos Sinos (Taquara, Parobé, Novo Hamburgo e região); abaixo de 20 o frete é calculado pelo CEP. Para fechar pedido ou separar álbuns, responda ESCALAR.',
     `Contexto do lead: segmento=${conversa.segmento ?? 'desconhecido'}, profissionais=${conversa.profissionais ?? '?'}, hoje agenda via=${conversa.comoAgendaHoje ?? '?'}, etapa=${conversa.estado}.`,
+    ...(instrucoesExtras ? [`Instruções do dono para o teu tom e foco (definidas no editor de conversas): ${instrucoesExtras.slice(0, 1500)}`] : []),
   ].join('\n\n');
   try {
     const resp = await fetch(process.env.IA_API_URL ?? 'https://api.openai.com/v1/chat/completions', {

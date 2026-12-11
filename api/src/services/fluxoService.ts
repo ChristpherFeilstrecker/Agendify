@@ -1,0 +1,201 @@
+import { db } from './empresaService';
+
+/**
+ * Fluxos de conversa editáveis (editor no Master → Conversas).
+ * Cada fluxo é uma sequência de passos: texto + botões que levam a outros
+ * passos. Destinos especiais: "ia" (a IA assume, sem botões), "humano"
+ * (escala para o Christopher) e "fim". Se a tabela estiver vazia ou o
+ * script 74 não tiver rodado, valem os passos padrão abaixo (iguais ao
+ * comportamento atual).
+ */
+
+export interface BotaoFluxo {
+  titulo: string;
+  destino: string;
+}
+
+export interface PassoFluxo {
+  id: string;
+  nome: string;
+  texto: string;
+  botoes: BotaoFluxo[];
+  /** 'pergunta_qtd': o sistema espera um número (quantidade) e segue para qtd_ok/qtd_humano. */
+  tipo?: 'normal' | 'pergunta_qtd';
+}
+
+export interface FluxoBot {
+  chave: string;
+  nome: string;
+  passos: PassoFluxo[];
+  instrucoes_ia: string | null;
+}
+
+export const FLUXOS_PADRAO: FluxoBot[] = [
+  {
+    chave: 'saudacao',
+    nome: 'Lia — saudação (cliente chamou primeiro)',
+    instrucoes_ia:
+      'Você é a Lia, atendente virtual da PlinWeb. Responda dúvidas sobre o sistema de agendamento e sobre os produtos gospel (Álbum Bíblia Kids) com simpatia e clareza, usando só os fatos conhecidos. Se não souber, diga que vai verificar.',
+    passos: [
+      {
+        id: 'inicio',
+        nome: 'Saudação',
+        texto: 'Olá! 😊 Eu sou a Lia, da PlinWeb. Você gostaria de contratar o nosso sistema de agendamento ou adquirir um dos nossos produtos gospel?',
+        botoes: [
+          { titulo: 'Sistema de agendamento', destino: 'agendamento' },
+          { titulo: 'Produtos gospel', destino: 'gospel' },
+          { titulo: 'Outros', destino: 'outros' },
+        ],
+      },
+      {
+        id: 'agendamento',
+        nome: 'Quer o sistema',
+        texto: 'Que bom! 💜 Vou te mostrar como a PlinWeb funciona para o teu negócio.',
+        botoes: [{ titulo: 'Continuar', destino: 'vendas' }],
+      },
+      {
+        id: 'gospel',
+        nome: 'Quer produtos gospel',
+        texto: 'Que legal! 🙏 Temos o Álbum Bíblia Kids, com 198 figurinhas para as crianças aprenderem a Bíblia brincando.',
+        botoes: [{ titulo: 'Ver o álbum', destino: 'figurix' }],
+      },
+      {
+        id: 'outros',
+        nome: 'Outros assuntos',
+        texto: 'Claro! O que tu precisas?',
+        botoes: [
+          { titulo: 'Falar com o atendente', destino: 'atendente' },
+          { titulo: 'Ser representante', destino: 'representante' },
+          { titulo: 'Tirar dúvidas', destino: 'ia' },
+        ],
+      },
+      {
+        id: 'atendente',
+        nome: 'Falar com o atendente',
+        texto: 'Pode me dizer o que tu precisas? 😊 Eu tento te ajudar por aqui mesmo — e se não conseguir, passo pro nosso técnico.',
+        botoes: [{ titulo: 'Continuar', destino: 'ia' }],
+      },
+      {
+        id: 'representante',
+        nome: 'Ser representante',
+        texto: 'Que bom te ver por aqui! 💜 Como representante da PlinWeb, tu ganhas comissão em cada cliente que trouxeres: os primeiros meses inteiros e depois uma porcentagem todo mês, enquanto o cliente ficar.\n\nTe cadastra aqui (leva 1 minutinho):\nhttps://pw.tec.br/representantes\n\nLá tu recebes teu painel de vendas, os tutoriais em vídeo e a demonstração pra mostrar aos clientes. Qualquer dúvida, me chama por aqui! 🙏',
+        botoes: [],
+      },
+    ],
+  },
+  {
+    chave: 'figurix',
+    nome: 'Lia — produtos gospel (Álbum Bíblia Kids)',
+    instrucoes_ia:
+      'Você é a Lia vendendo o Álbum Bíblia Kids da Figurix. Preços: 1 álbum R$ 19,90; 20 ou mais R$ 12,90 cada, com entrega grátis no Vale dos Sinos. Nunca invente outro preço. Para fechar pedido, colete nome da igreja, cidade e dia de entrega.',
+    passos: [
+      {
+        id: 'inicio',
+        nome: 'Abertura',
+        texto: 'Oi! 😊 Eu sou a Lia, da Figurix. Nosso Álbum Bíblia Kids tem 198 figurinhas (Gênesis a Neemias) pras crianças aprenderem a Bíblia brincando — e parte do lucro ajuda crianças e projetos sociais. 🙏\n\nQuer ver preços e pacotes?',
+        botoes: [
+          { titulo: 'Preços e pacotes', destino: 'precos' },
+          { titulo: 'Quero p/ minha igreja', destino: 'qtd' },
+          { titulo: 'Falar com o vendedor', destino: 'humano' },
+        ],
+      },
+      {
+        id: 'precos',
+        nome: 'Preços',
+        texto: 'Funciona assim:\n\n📖 1 álbum: R$ 19,90\n📦 20 ou mais: R$ 12,90 cada, com entrega grátis no Vale dos Sinos (a gente entrega pessoalmente)\n\nQuantas crianças tu queres alcançar? Me diz a quantidade que eu calculo pra ti. 😊',
+        botoes: [{ titulo: 'Falar com o vendedor', destino: 'humano' }],
+      },
+      {
+        id: 'qtd',
+        nome: 'Pergunta a quantidade',
+        texto: 'Perfeito! 🙏 Quantos álbuns tu estás pensando? (pode ser um número aproximado)',
+        botoes: [],
+        tipo: 'pergunta_qtd',
+      },
+      {
+        id: 'qtd_ok',
+        nome: 'Quantidade calculada (20+)',
+        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 12,90 cada), com entrega grátis no Vale dos Sinos. 🎉\n\nQuer que eu separe pra ti? Me passa o nome da igreja, a cidade e o dia que fica bom pra entrega.',
+        botoes: [
+          { titulo: 'Pode separar', destino: 'separar' },
+          { titulo: 'Quero pensar', destino: 'pensar' },
+          { titulo: 'Falar com o vendedor', destino: 'humano' },
+        ],
+      },
+      {
+        id: 'qtd_menor',
+        nome: 'Quantidade abaixo de 20',
+        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 19,90 cada), com frete calculado à parte.\n\nDica: com 20 álbuns o preço cai pra R$ 12,90 cada e a entrega no Vale dos Sinos fica grátis. 😊 Quer completar 20 ou prefere falar com o vendedor?',
+        botoes: [
+          { titulo: 'Completar 20', destino: 'qtd_ok' },
+          { titulo: 'Falar com o vendedor', destino: 'humano' },
+        ],
+      },
+      {
+        id: 'separar',
+        nome: 'Separar pedido',
+        texto: 'Combinado! 🙏 Me passa o nome da igreja, a cidade e o dia que fica bom pra entrega, que eu já aviso o vendedor pra separar teus álbuns.',
+        botoes: [{ titulo: 'Enviar dados', destino: 'humano' }],
+      },
+      {
+        id: 'pensar',
+        nome: 'Quer pensar',
+        texto: 'Sem problema! 😊 Posso deixar os álbuns separados pra ti por 2 dias, sem compromisso, enquanto tu decides com calma. É só me chamar por aqui quando quiser. 🙏',
+        botoes: [{ titulo: 'Falar com o vendedor', destino: 'humano' }],
+      },
+    ],
+  },
+];
+
+const cache = new Map<string, { fluxo: FluxoBot; em: number }>();
+
+export async function carregarFluxo(chave: string): Promise<FluxoBot> {
+  const guardado = cache.get(chave);
+  if (guardado && Date.now() - guardado.em < 60_000) return guardado.fluxo;
+  const padrao = FLUXOS_PADRAO.find((f) => f.chave === chave) ?? FLUXOS_PADRAO[0];
+  try {
+    const { data } = await db().from('bot_fluxos').select('*').eq('chave', chave).maybeSingle();
+    if (data) {
+      const fluxo: FluxoBot = {
+        chave: data.chave as string,
+        nome: data.nome as string,
+        passos: (data.passos as PassoFluxo[]) ?? padrao.passos,
+        instrucoes_ia: (data.instrucoes_ia as string | null) ?? padrao.instrucoes_ia,
+      };
+      cache.set(chave, { fluxo, em: Date.now() });
+      return fluxo;
+    }
+  } catch { /* tabela ainda não existe: usa o padrão */ }
+  cache.set(chave, { fluxo: padrao, em: Date.now() });
+  return padrao;
+}
+
+export async function listarFluxos(): Promise<FluxoBot[]> {
+  const resultado: FluxoBot[] = [];
+  for (const padrao of FLUXOS_PADRAO) resultado.push(await carregarFluxo(padrao.chave));
+  return resultado;
+}
+
+export async function salvarFluxo(fluxo: FluxoBot): Promise<boolean> {
+  const { error } = await db()
+    .from('bot_fluxos')
+    .upsert(
+      { chave: fluxo.chave, nome: fluxo.nome, passos: fluxo.passos, instrucoes_ia: fluxo.instrucoes_ia, atualizado_em: new Date().toISOString() },
+      { onConflict: 'chave' },
+    );
+  if (error) {
+    console.error('[fluxos] falha ao salvar (script 74 rodado?)', error.message);
+    return false;
+  }
+  cache.delete(fluxo.chave);
+  return true;
+}
+
+export function passoDoFluxo(fluxo: FluxoBot, passoId: string): PassoFluxo | null {
+  return fluxo.passos.find((p) => p.id === passoId) ?? null;
+}
+
+/** Substitui {qtd}, {total} e {nome} nos textos dos passos. */
+export function aplicarVariaveis(texto: string, variaveis: Record<string, string>): string {
+  return texto.replace(/\{(\w+)\}/g, (_m, chave: string) => variaveis[chave] ?? `{${chave}}`);
+}

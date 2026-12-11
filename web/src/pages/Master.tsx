@@ -124,7 +124,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'contatos' | 'representantes' | 'config';
+type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'contatos' | 'representantes' | 'config' | 'conversas';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -202,6 +202,12 @@ export default function Master() {
     ],
   };
   const [editandoContato, setEditandoContato] = useState<string | null>(null);
+  const [fluxos, setFluxos] = useState<Array<{ chave: string; nome: string; instrucoes_ia?: string | null; passos: Array<{ id: string; nome: string; texto: string; tipo?: string; botoes: Array<{ titulo: string; destino: string }> }> }>>([]);
+  const [fluxoSel, setFluxoSel] = useState(0);
+  const [passoSel, setPassoSel] = useState(0);
+  const [simPasso, setSimPasso] = useState<string | null>(null);
+  const [simHistorico, setSimHistorico] = useState<Array<{ de: 'lia' | 'cliente' | 'sistema'; texto: string }>>([]);
+  const [simQtd, setSimQtd] = useState('');
   const [casosFila, setCasosFila] = useState<Array<{ id: string; telefone: string; nome?: string | null; origem: string; pergunta: string; criado_em: string }>>([]);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
@@ -472,6 +478,7 @@ export default function Master() {
   useEffect(() => {
     if (aba === 'tutoriais') void carregarTutoriais();
     if (aba === 'dominios' && sessao) void api<{ dominios: typeof dominios }>('/api/master/dominios', {}, sessao.token).then((r) => setDominios(r.dominios)).catch(() => undefined);
+    if (aba === 'conversas' && sessao) void api<typeof fluxos>('/api/master/fluxos', {}, sessao.token).then((f) => { setFluxos(f); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosFila>('/api/master/fila', {}, sessao.token).then(setCasosFila).catch(() => undefined);
     if (aba === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
@@ -618,6 +625,7 @@ export default function Master() {
     { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
     { id: 'representantes' as Aba, rotulo: 'Representantes', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>) },
     { id: 'contatos' as Aba, rotulo: 'Contatos da Lia', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>) },
+    { id: 'conversas' as Aba, rotulo: 'Conversas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 12h.01M12 12h.01M16 12h.01" /><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'suporte' as Aba, rotulo: 'Suporte', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
   ];
@@ -1484,6 +1492,113 @@ export default function Master() {
           )}
         </section>
       )}
+
+      {aba === 'conversas' && (() => {
+        const fluxo = fluxos[fluxoSel];
+        if (!fluxo) return <section><div className="card"><p className="muted">Carregando conversas…</p></div></section>;
+        const passo = fluxo.passos[passoSel] ?? fluxo.passos[0];
+        const destinos = [...fluxo.passos.map((p) => ({ valor: p.id, rotulo: `Passo: ${p.nome}` })), { valor: 'ia', rotulo: 'IA assume (sem botões)' }, { valor: 'humano', rotulo: 'Chamar o Christopher' }, { valor: 'vendas', rotulo: 'Roteiro de vendas (planos)' }, { valor: 'figurix', rotulo: 'Fluxo Figurix' }, { valor: 'fim', rotulo: 'Encerrar (silêncio)' }];
+        const atualizarFluxo = (novo: typeof fluxo) => setFluxos(fluxos.map((f, i) => (i === fluxoSel ? novo : f)));
+        const atualizarPasso = (novoPasso: typeof passo) => atualizarFluxo({ ...fluxo, passos: fluxo.passos.map((p, i) => (i === passoSel ? novoPasso : p)) });
+        const nomeDestino = (d: string) => destinos.find((x) => x.valor === d)?.rotulo ?? d;
+        const simAtual = simPasso ? fluxo.passos.find((p) => p.id === simPasso) : null;
+        const simSeguir = (destino: string, rotuloCliente: string) => {
+          const historico = [...simHistorico, { de: 'cliente' as const, texto: rotuloCliente }];
+          if (destino === 'ia') { setSimHistorico([...historico, { de: 'sistema', texto: 'A partir daqui a IA assume a conversa (sem botões), seguindo as instruções da IA deste fluxo.' }]); setSimPasso(null); return; }
+          if (destino === 'humano') { setSimHistorico([...historico, { de: 'sistema', texto: 'O Christopher é avisado e continua a conversa. A Lia silencia por 8h.' }]); setSimPasso(null); return; }
+          if (destino === 'vendas') { setSimHistorico([...historico, { de: 'sistema', texto: 'Segue para o roteiro de vendas dos planos (qualificação e apresentação).' }]); setSimPasso(null); return; }
+          if (destino === 'figurix') { setSimHistorico([...historico, { de: 'sistema', texto: 'Segue para o fluxo Figurix (produtos gospel).' }]); setSimPasso(null); return; }
+          if (destino === 'fim') { setSimHistorico([...historico, { de: 'sistema', texto: 'Conversa encerrada em silêncio.' }]); setSimPasso(null); return; }
+          const alvo = fluxo.passos.find((p) => p.id === destino);
+          if (alvo) { setSimHistorico([...historico, { de: 'lia', texto: alvo.texto }]); setSimPasso(alvo.id); }
+        };
+        return (
+          <section>
+            <div className="card">
+              <h2>Conversas dos bots</h2>
+              <p className="muted">Aqui tu vês e ajustas o caminho das conversas da Lia: cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. Salvou, já vale.</p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {fluxos.map((f, i) => (
+                  <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
+                ))}
+              </div>
+            </div>
+            <div className="card">
+              <h3>Sequência da conversa</h3>
+              <p className="muted">Toca num passo pra editar. As setas mostram pra onde cada botão leva.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {fluxo.passos.map((p, i) => (
+                  <button key={p.id} className={i === passoSel ? 'btn' : 'btn btn-secundario'} style={{ textAlign: 'left', justifyContent: 'flex-start' }} onClick={() => setPassoSel(i)}>
+                    <span>{i + 1}. {p.nome}{p.tipo === 'pergunta_qtd' ? ' (pergunta quantidade)' : ''}{p.botoes.length > 0 ? ` → ${p.botoes.map((b) => `${b.titulo} → ${nomeDestino(b.destino)}`).join(' · ')}` : ' (sem botões)'}</span>
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                <button className="btn btn-secundario" onClick={() => { const id = `passo-${Date.now().toString(36)}`; atualizarFluxo({ ...fluxo, passos: [...fluxo.passos, { id, nome: 'Novo passo', texto: '', botoes: [] }] }); setPassoSel(fluxo.passos.length); }}>+ Adicionar passo</button>
+                <button className="btn btn-secundario" onClick={() => { if (fluxo.passos.length <= 1) return; atualizarFluxo({ ...fluxo, passos: fluxo.passos.filter((_, i) => i !== passoSel) }); setPassoSel(0); }}>Remover passo selecionado</button>
+              </div>
+            </div>
+            {passo && (
+              <div className="card">
+                <h3>Editar passo: {passo.nome}</h3>
+                <label>Nome do passo<input value={passo.nome} onChange={(e) => atualizarPasso({ ...passo, nome: e.target.value })} /></label>
+                <label>Mensagem da Lia<textarea rows={5} style={{ width: '100%' }} value={passo.texto} onChange={(e) => atualizarPasso({ ...passo, texto: e.target.value })} /></label>
+                <label>Tipo do passo
+                  <select value={passo.tipo ?? 'normal'} onChange={(e) => atualizarPasso({ ...passo, tipo: e.target.value })}>
+                    <option value="normal">Normal (botões ou texto)</option>
+                    <option value="pergunta_qtd">Pergunta quantidade (espera um número)</option>
+                  </select>
+                </label>
+                <h4>Botões deste passo</h4>
+                {passo.botoes.map((b, bi) => (
+                  <div key={bi} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+                    <input value={b.titulo} maxLength={24} placeholder="Texto do botão" onChange={(e) => atualizarPasso({ ...passo, botoes: passo.botoes.map((x, xi) => (xi === bi ? { ...x, titulo: e.target.value } : x)) })} />
+                    <span>→</span>
+                    <select value={b.destino} onChange={(e) => atualizarPasso({ ...passo, botoes: passo.botoes.map((x, xi) => (xi === bi ? { ...x, destino: e.target.value } : x)) })}>
+                      {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.rotulo}</option>)}
+                    </select>
+                    <button className="btn btn-secundario" onClick={() => atualizarPasso({ ...passo, botoes: passo.botoes.filter((_, xi) => xi !== bi) })}>Remover</button>
+                  </div>
+                ))}
+                {passo.botoes.length < 6 && <button className="btn btn-secundario" onClick={() => atualizarPasso({ ...passo, botoes: [...passo.botoes, { titulo: 'Novo botão', destino: 'fim' }] })}>+ Adicionar botão</button>}
+                <p className="muted">No WhatsApp, até 3 botões aparecem como botões; mais que isso viram lista. Nos textos, {"{qtd}"} e {"{total}"} são trocados pela quantidade e pelo valor calculado.</p>
+              </div>
+            )}
+            <div className="card">
+              <h3>Quando a IA assume</h3>
+              <p className="muted">Sem botões: a IA responde em texto livre. Define aqui o tom e o foco dela neste fluxo (preços e fatos continuam travados pelo sistema — ela nunca inventa valor).</p>
+              <textarea rows={4} style={{ width: '100%' }} value={fluxo.instrucoes_ia ?? ''} onChange={(e) => atualizarFluxo({ ...fluxo, instrucoes_ia: e.target.value })} />
+            </div>
+            <div className="card">
+              <button className="btn" onClick={() => void acao(async () => { await api(`/api/master/fluxos/${fluxo.chave}`, { method: 'PUT', body: JSON.stringify({ nome: fluxo.nome, instrucoes_ia: fluxo.instrucoes_ia ?? null, passos: fluxo.passos }) }, sessao!.token); }, 'Conversa salva — a Lia já usa a versão nova.')}>Salvar conversa</button>
+            </div>
+            <div className="card">
+              <h3>Testar a conversa</h3>
+              <p className="muted">Simula o caminho clicando nos botões, do jeito que o cliente vê.</p>
+              <button className="btn btn-secundario" onClick={() => { const primeiro = fluxo.passos[0]; if (primeiro) { setSimHistorico([{ de: 'lia', texto: primeiro.texto }]); setSimPasso(primeiro.id); } }}>Começar do início</button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                {simHistorico.map((m, i) => (
+                  <div key={i} style={{ alignSelf: m.de === 'cliente' ? 'flex-end' : 'flex-start', maxWidth: '85%', background: m.de === 'sistema' ? 'transparent' : undefined, border: m.de === 'sistema' ? '1px dashed currentColor' : undefined, borderRadius: 10, padding: '6px 10px' }}>
+                    <span className="muted">{m.de === 'lia' ? 'Lia: ' : m.de === 'cliente' ? 'Cliente: ' : ''}</span>{m.texto}
+                  </div>
+                ))}
+              </div>
+              {simAtual && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                  {simAtual.tipo === 'pergunta_qtd' ? (
+                    <>
+                      <input value={simQtd} onChange={(e) => setSimQtd(e.target.value)} placeholder="Quantidade (ex.: 25)" style={{ maxWidth: 180 }} />
+                      <button className="btn" onClick={() => { const qtd = parseInt(simQtd.replace(/\D/g, ''), 10); if (!qtd) return; const alvo = fluxo.passos.find((p) => p.id === (qtd >= 20 ? 'qtd_ok' : 'qtd_menor')); const total = (qtd >= 20 ? qtd * 12.9 : qtd * 19.9).toFixed(2).replace('.', ','); if (alvo) { setSimHistorico([...simHistorico, { de: 'cliente', texto: String(qtd) }, { de: 'lia', texto: alvo.texto.replace('{qtd}', String(qtd)).replace('{total}', total) }]); setSimPasso(alvo.id); } }}>Enviar quantidade</button>
+                    </>
+                  ) : simAtual.botoes.map((b, bi) => (
+                    <button key={bi} className="btn btn-secundario" onClick={() => simSeguir(b.destino, b.titulo)}>{b.titulo}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })()}
 
       {aba === 'suporte' && (
         <section>

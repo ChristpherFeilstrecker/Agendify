@@ -1039,6 +1039,42 @@ const uploadVideo = multer({
   },
 });
 
+/* ---------- Editor de conversas dos bots ---------- */
+router.get(
+  '/fluxos',
+  asyncHandler(async (_req, res) => {
+    const { listarFluxos } = await import('../services/fluxoService');
+    res.json(await listarFluxos());
+  }),
+);
+
+router.put(
+  '/fluxos/:chave',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome: z.string().trim().min(2).max(120),
+        instrucoes_ia: z.string().trim().max(3000).nullable().optional(),
+        passos: z
+          .array(
+            z.object({
+              id: z.string().trim().min(1).max(40),
+              nome: z.string().trim().min(1).max(80),
+              texto: z.string().max(3000),
+              tipo: z.enum(['normal', 'pergunta_qtd']).optional(),
+              botoes: z.array(z.object({ titulo: z.string().trim().min(1).max(24), destino: z.string().trim().min(1).max(40) })).max(6),
+            }),
+          )
+          .max(40),
+      })
+      .parse(req.body);
+    const { salvarFluxo } = await import('../services/fluxoService');
+    const ok = await salvarFluxo({ chave: String(req.params.chave), nome: body.nome, passos: body.passos, instrucoes_ia: body.instrucoes_ia ?? null });
+    if (!ok) { res.status(400).json({ erro: 'Não foi possível salvar. O script 74 (bot_fluxos) já foi rodado no Supabase?' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
 /* ---------- Fila do Dovakin (casos da Lia aguardando revisão) ---------- */
 router.get(
   '/fila',

@@ -205,75 +205,149 @@ export async function pausarVendasHumano(telefoneBruto: string): Promise<void> {
   await salvarConversa(telefone, conversa);
 }
 
-/** Modo Figurix da Lia: roteiro de venda do Álbum Bíblia Kids. */
+/** Motor de fluxos editáveis (Master → Conversas): envia passos, segue botões. */
+async function enviarPassoFluxo(
+  telefone: string,
+  conversa: ConversaVendas,
+  fluxoChave: string,
+  passoId: string,
+  variaveis: Record<string, string> = {},
+): Promise<void> {
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  const { carregarFluxo, passoDoFluxo, aplicarVariaveis } = await import('./fluxoService');
+  const fluxo = await carregarFluxo(fluxoChave);
+  const passo = passoDoFluxo(fluxo, passoId) ?? fluxo.passos[0];
+  if (!passo) return;
+  conversa.fluxoPasso = `${fluxoChave}:${passo.id}`;
+  await salvarConversa(telefone, conversa, { marcarMensagem: true });
+  const texto = aplicarVariaveis(passo.texto, variaveis);
+  const botoes = passo.botoes.filter((b) => b.titulo.trim());
+  if (botoes.length === 0) {
+    await enviarTextoServicoMetaCloud(conexao, telefone, texto).catch((err) => console.error('[fluxo] falha ao enviar passo', err));
+  } else if (botoes.length <= 3) {
+    await enviarInterativoMetaCloud(conexao, telefone, texto, botoes.map((b, i) => ({ id: `fluxo:${i}`, titulo: b.titulo.slice(0, 20) }))).catch((err) => console.error('[fluxo] falha ao enviar botões', err));
+  } else {
+    await enviarListaMetaCloud(conexao, telefone, texto, 'Escolher', botoes.map((b, i) => ({ id: `fluxo:${i}`, titulo: b.titulo.slice(0, 24) }))).catch((err) => console.error('[fluxo] falha ao enviar lista', err));
+  }
+}
+
+/** Segue o destino de um botão: passo, "ia", "humano", "vendas", "figurix" ou "fim". */
+async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fluxoChave: string, destino: string): Promise<void> {
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  if (destino === 'ia') {
+    conversa.atendimentoIa = true;
+    conversa.aguardandoEscolha = false;
+    conversa.aguardandoOutros = false;
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Pode perguntar! 😊 Me diz tua dúvida que eu tento te responder por aqui.').catch((err) => console.error('[fluxo] falha ao abrir IA', err));
+    return;
+  }
+  if (destino === 'humano') {
+    conversa.motivoHandoff = conversa.motivoHandoff ?? 'Cliente pediu atendimento humano no fluxo.';
+    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+    conversa.figurixEtapa = 'humano';
+    conversa.figurixPausaDesde = new Date().toISOString();
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já avisei o vendedor. Ele continua contigo por aqui mesmo. 🙏').catch((err) => console.error('[fluxo] falha ao escalar', err));
+    await alertarChristopher(telefone, conversa).catch((err) => console.error('[fluxo] falha ao alertar', err));
+    return;
+  }
+  if (destino === 'vendas') {
+    conversa.origemEscolhida = 'agendamento';
+    conversa.aguardandoEscolha = false;
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await processarMensagemDeVendas(telefone, 'quero conhecer o sistema de agendamento');
+    return;
+  }
+  if (destino === 'figurix') {
+    conversa.origemEscolhida = 'figurix';
+    conversa.aguardandoEscolha = false;
+    await enviarPassoFluxo(telefone, conversa, 'figurix', 'inicio');
+    return;
+  }
+  if (destino === 'fim') {
+    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    return;
+  }
+  await enviarPassoFluxo(telefone, conversa, fluxoChave, destino, variaveisFluxo(conversa));
+}
+
+function variaveisFluxo(conversa: ConversaVendas): Record<string, string> {
+  const qtd = conversa.fluxoQtd ?? 0;
+  const total = qtd >= 20 ? qtd * 12.9 : qtd * 19.9;
+  return {
+    qtd: String(qtd),
+    total: total.toFixed(2).replace('.', ','),
+    nome: conversa.empresaLead ?? '',
+  };
+}
+
+/** Modo Figurix da Lia: roteiro de venda do Álbum Bíblia Kids (fluxo editável). */
 async function processarFigurixVendas(telefone: string, texto: string, conversa: ConversaVendas): Promise<void> {
   const conexao = conexaoVendas();
   if (!conexao) return;
   const t = texto.trim().toLowerCase();
   const salvar = async () => salvarConversa(telefone, conversa, { marcarMensagem: true });
-  const menu = async () => {
-    conversa.figurixEtapa = 'menu';
-    await salvar();
-    await enviarInterativoMetaCloud(conexao, telefone,
-      'Oi! Aqui é o Figurix 📖 O Álbum Bíblia Kids tem 198 figurinhas das histórias da Bíblia (da Criação até Neemias), com checklist, feito à mão. Parte do lucro ajuda a levar álbuns para outras crianças: você compra, outra criança recebe. ❤️\n\nComo posso te ajudar?',
-      [
-        { id: 'figurix:precos', titulo: 'Preços e pacotes' },
-        { id: 'figurix:quero', titulo: 'Quero p/ minha igreja' },
-        { id: 'figurix:humano', titulo: 'Falar com o vendedor' },
-      ]).catch((err) => console.error('[figurix-vendas] falha no menu', err));
-  };
-  const precos = async () => {
-    conversa.figurixEtapa = 'menu';
-    await salvar();
-    await enviarInterativoMetaCloud(conexao, telefone,
-      'Os preços do Álbum Bíblia Kids:\n\n• 1 álbum: R$ 19,90\n• Igreja (20 álbuns ou mais): R$ 12,90 cada, com entrega pessoal gratuita no Vale dos Sinos (Taquara, Parobé, Novo Hamburgo e região)\n• Abaixo de 20, o frete é calculado pelo CEP, sem surpresa\n\nQuantas crianças são na tua turma?',
-      [
-        { id: 'figurix:quero', titulo: 'Quero p/ minha igreja' },
-        { id: 'figurix:humano', titulo: 'Falar com o vendedor' },
-      ]).catch((err) => console.error('[figurix-vendas] falha nos preços', err));
-  };
-  const pedirQuantidade = async () => {
-    conversa.figurixEtapa = 'qtd';
-    await salvar();
-    await enviarTextoServicoMetaCloud(conexao, telefone, 'Que bênção! 🙏 Me diz: quantas crianças são na turma e em qual cidade fica a igreja? Já passo para o vendedor separar os álbuns.').catch((err) => console.error('[figurix-vendas] falha na quantidade', err));
-  };
-  const escalar = async (detalhe: string) => {
-    conversa.figurixEtapa = 'humano';
-    conversa.figurixPausaDesde = new Date().toISOString();
-    await salvar();
-    conversa.motivoHandoff = `Figurix: ${detalhe}`;
-    await alertarChristopher(telefone, conversa).catch((err) => console.error('[figurix-vendas] falha ao alertar', err));
-    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já avisei o vendedor, que faz os álbuns. Ele continua contigo por aqui mesmo para combinar a entrega. 🙏').catch((err) => console.error('[figurix-vendas] falha ao escalar', err));
-  };
+  const { carregarFluxo, passoDoFluxo } = await import('./fluxoService');
+  const fluxo = await carregarFluxo('figurix');
+  const passoAtualId = conversa.fluxoPasso?.startsWith('figurix:') ? conversa.fluxoPasso.slice('figurix:'.length) : null;
+  const passoAtual = passoAtualId ? passoDoFluxo(fluxo, passoAtualId) : null;
+
   const pausarSilencioso = async () => {
     conversa.figurixEtapa = 'humano';
     conversa.figurixPausaDesde = new Date().toISOString();
+    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
     await salvar();
   };
 
-  // Botões chegam como título no número de vendas.
-  if (t === 'preços e pacotes') { await precos(); return; }
-  if (t === 'quero p/ minha igreja') { await pedirQuantidade(); return; }
-  if (t === 'falar com o vendedor') { await escalar('Pediu para falar com o vendedor.'); return; }
-  if (conversa.figurixEtapa === 'qtd') { await escalar(texto); return; }
-  if (conversa.figurixEtapa === 'humano') {
-    const desde = conversa.figurixPausaDesde ? new Date(conversa.figurixPausaDesde).getTime() : 0;
+  // Pausa humana ativa: silêncio (a pausa geral já barra antes, aqui é reforço).
+  if (conversa.figurixEtapa === 'humano' && conversa.figurixPausaDesde) {
+    const desde = new Date(conversa.figurixPausaDesde).getTime();
     if (Date.now() - desde < 8 * 60 * 60_000) { await salvar(); return; }
-    // Pausa vencida: só volta com intenção clara de compra.
-    if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await precos(); return; }
-    if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await pedirQuantidade(); return; }
-    if (/(álbum|album|figurinha|figurix|igreja|ebd|bíblia|biblia)/.test(t)) { await menu(); return; }
-    await pausarSilencioso(); return;
+    conversa.figurixEtapa = null;
+    conversa.fluxoPasso = null;
   }
-  if (conversa.figurixEtapa === 'menu') {
-    // Menu já enviado: texto livre sem intenção clara = quer o vendedor.
-    if (/(falar com|atendente|humano|pessoa de verdade)/.test(t)) { await pausarSilencioso(); return; }
-    if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await precos(); return; }
-    if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await pedirQuantidade(); return; }
-    await pausarSilencioso(); return;
+
+  // Botão do passo atual?
+  if (passoAtual) {
+    const botao = passoAtual.botoes.find((b) => b.titulo.trim().toLowerCase() === t);
+    if (botao) {
+      if (botao.destino === 'humano') conversa.motivoHandoff = `Figurix: ${texto.slice(0, 200)}`;
+      await seguirDestinoFluxo(telefone, conversa, 'figurix', botao.destino);
+      return;
+    }
+    // Passo de quantidade: espera um número.
+    if (passoAtual.tipo === 'pergunta_qtd') {
+      const numero = texto.replace(/\D/g, '');
+      const qtd = numero ? parseInt(numero, 10) : NaN;
+      if (!Number.isNaN(qtd) && qtd > 0 && qtd <= 10000) {
+        conversa.fluxoQtd = qtd;
+        await enviarPassoFluxo(telefone, conversa, 'figurix', qtd >= 20 ? 'qtd_ok' : 'qtd_menor', variaveisFluxo(conversa));
+        return;
+      }
+      // Sem número: provavelmente igreja/cidade — escala com o texto.
+      conversa.motivoHandoff = `Figurix: ${texto.slice(0, 300)}`;
+      await seguirDestinoFluxo(telefone, conversa, 'figurix', 'humano');
+      return;
+    }
+    // Intenções claras em texto livre.
+    if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await enviarPassoFluxo(telefone, conversa, 'figurix', 'precos'); return; }
+    if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await enviarPassoFluxo(telefone, conversa, 'figurix', 'qtd'); return; }
+    if (/(falar com|atendente|humano|pessoa de verdade|vendedor)/.test(t)) {
+      conversa.motivoHandoff = `Figurix: ${texto.slice(0, 200)}`;
+      await seguirDestinoFluxo(telefone, conversa, 'figurix', 'humano');
+      return;
+    }
+    // Texto livre sem intenção clara depois do menu: quer o vendedor — silêncio + pausa.
+    await pausarSilencioso();
+    return;
   }
+
   // Primeiro contato no modo Figurix.
-  await menu();
+  await enviarPassoFluxo(telefone, conversa, 'figurix', 'inicio');
 }
 
 /** Conexão do número de vendas para outros serviços (fila do Dovakin). */
@@ -347,7 +421,10 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
   // passa pro técnico (Christopher) com aviso no WhatsApp pessoal dele.
   if (conversa.atendimentoIa) {
     const t = texto.trim().toLowerCase();
-    const respostaIa = /(falar com|atendente|humano|técnico|tecnico|pessoa de verdade)/.test(t) ? null : await responderComIA(conversa, texto).catch(() => null);
+    const fluxoIa = conversa.fluxoPasso?.startsWith('figurix:') ? 'figurix' : 'saudacao';
+    const { carregarFluxo: carregarFluxoIa } = await import('./fluxoService');
+    const instrucoesIa = (await carregarFluxoIa(fluxoIa).catch(() => null))?.instrucoes_ia ?? null;
+    const respostaIa = /(falar com|atendente|humano|técnico|tecnico|pessoa de verdade)/.test(t) ? null : await responderComIA(conversa, texto, instrucoesIa).catch(() => null);
     if (respostaIa) {
       await salvarConversa(telefone, conversa, { marcarMensagem: true });
       await enviarTextoServicoMetaCloud(conexao, telefone, respostaIa).catch((err) => console.error('[vendas] falha na resposta da IA atendente', err));
@@ -380,8 +457,7 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await alertarChristopher(telefone, conversa).catch((err) => console.error('[vendas] falha ao alertar técnico', err));
     return;
   }
-  // Cliente chamou a Lia primeiro: ela ainda não sabe o que ele quer —
-  // saúda e pergunta: sistema de agendamento ou produtos gospel?
+  // Cliente chamou a Lia primeiro: fluxo de saudação editável (Master → Conversas).
   if (!conversa.iniciadaPorDono) {
     if (conversa.origemEscolhida === 'figurix') {
       await processarFigurixVendas(telefone, texto, conversa);
@@ -389,77 +465,35 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     }
     if (!conversa.origemEscolhida) {
       const t = texto.trim().toLowerCase();
+      const { carregarFluxo, passoDoFluxo } = await import('./fluxoService');
+      const fluxo = await carregarFluxo('saudacao');
+      const passoAtualId = conversa.fluxoPasso?.startsWith('saudacao:') ? conversa.fluxoPasso.slice('saudacao:'.length) : null;
+      const passoAtual = passoAtualId ? passoDoFluxo(fluxo, passoAtualId) : null;
+      // Botão do passo atual?
+      if (passoAtual) {
+        const botao = passoAtual.botoes.find((b) => b.titulo.trim().toLowerCase() === t);
+        if (botao) {
+          await seguirDestinoFluxo(telefone, conversa, 'saudacao', botao.destino);
+          return;
+        }
+      }
+      // Intenção clara em texto livre entra direto no passo certo.
       const querGospel = t === 'produtos gospel' || /(gospel|álbum|album|figurinha|figurix|bíblia|biblia|igreja|ebd)/.test(t);
       const querAgendamento = t === 'sistema de agendamento' || /(agendamento|sistema|plano|aplicativo)/.test(t);
       const querAtendente = t === 'falar com o atendente' || /(falar com|atendente|suporte|ajuda|problema)/.test(t);
       const querRepresentante = t === 'quero ser representante' || t === 'ser representante' || /(representante|revender|vender a plinweb|trabalhar com vocês|trabalhar com voces)/.test(t);
-      const querOutros = t === 'outros';
       const querDuvidas = t === 'tirar dúvidas' || t === 'tirar duvidas';
-      if (querOutros) {
-        conversa.aguardandoOutros = true;
-        conversa.aguardandoEscolha = false;
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarInterativoMetaCloud(conexao, telefone,
-          'Claro! O que tu precisas?',
-          [
-            { id: 'lia:atendente', titulo: 'Falar com o atendente' },
-            { id: 'lia:representante', titulo: 'Ser representante' },
-            { id: 'lia:duvidas', titulo: 'Tirar dúvidas' },
-          ]).catch((err) => console.error('[vendas] falha no menu Outros', err));
-        return;
-      }
-      if (querDuvidas) {
-        conversa.atendimentoIa = true;
-        conversa.aguardandoOutros = false;
-        conversa.aguardandoEscolha = false;
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarTextoServicoMetaCloud(conexao, telefone, 'Pode perguntar! 😊 Me diz tua dúvida que eu tento te responder por aqui.').catch((err) => console.error('[vendas] falha ao abrir dúvidas', err));
-        return;
-      }
-      if (conversa.aguardandoOutros && !querAtendente && !querRepresentante) {
-        // Respondeu fora das opções de Outros: silêncio e pausa 8h.
-        conversa.aguardandoOutros = false;
-        conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        return;
-      }
-      conversa.aguardandoOutros = false;
-      if (querRepresentante) {
-        conversa.aguardandoEscolha = false;
-        conversa.aguardandoOutros = false;
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarTextoServicoMetaCloud(conexao, telefone,
-          'Que bom! 🤝 O representante da PlinWeb apresenta o sistema pros negócios da cidade dele — agendamento, turmas e mensalidades ou venda de produtos — e ganha comissão em cada cliente que entra e continua pagando: nos primeiros clientes a comissão é maior, depois vira uma porcentagem mensal enquanto o cliente ficar. Não precisa ter experiência: vendeu, ganhou.\n\nPra começar, faz teu cadastro aqui (leva um minuto):\nhttps://pw.tec.br/representantes#cadastro\n\nAo concluir, tu recebes teu link de vendas e teu painel pra acompanhar as comissões. E já deixo as ferramentas pra ti conheceres e mostrares aos clientes:\n\n📺 Tutoriais em vídeo: https://pw.tec.br/tutoriais\n💜 Demonstração Studio Bella: https://pw.tec.br/studio-bella\n🖥️ Painel de teste: https://pw.tec.br/admin/studio-bella (usuário admin, senha admin123)').catch((err) => console.error('[vendas] falha no fluxo representante', err));
-        return;
-      }
-      if (querAtendente) {
-        conversa.atendimentoIa = true;
-        conversa.aguardandoEscolha = false;
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarTextoServicoMetaCloud(conexao, telefone, 'Claro! Me conta o que tu precisas que eu tento te ajudar por aqui 😊').catch((err) => console.error('[vendas] falha ao abrir atendimento', err));
-        return;
-      }
-      if (querGospel) {
-        conversa.origemEscolhida = 'figurix';
-        conversa.aguardandoEscolha = false;
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await processarFigurixVendas(telefone, texto, conversa);
-        return;
-      }
+      if (querDuvidas) { await seguirDestinoFluxo(telefone, conversa, 'saudacao', 'ia'); return; }
+      if (querRepresentante) { await enviarPassoFluxo(telefone, conversa, 'saudacao', 'representante'); return; }
+      if (querAtendente) { await enviarPassoFluxo(telefone, conversa, 'saudacao', 'atendente'); return; }
+      if (querGospel) { await enviarPassoFluxo(telefone, conversa, 'saudacao', 'gospel'); return; }
       if (querAgendamento) {
         conversa.origemEscolhida = 'agendamento';
         conversa.aguardandoEscolha = false;
         await salvarConversa(telefone, conversa, { marcarMensagem: true });
-      } else if (!conversa.aguardandoEscolha) {
+      } else if (!passoAtual) {
         conversa.aguardandoEscolha = true;
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarInterativoMetaCloud(conexao, telefone,
-          'Oi! Eu sou a Lia, da PlinWeb 😊\n\nVocê gostaria de contratar o nosso sistema de agendamento ou adquirir um dos nossos produtos gospel?',
-          [
-            { id: 'lia:agendamento', titulo: 'Sistema de agendamento' },
-            { id: 'lia:gospel', titulo: 'Produtos gospel' },
-            { id: 'lia:outros', titulo: 'Outros' },
-          ]).catch((err) => console.error('[vendas] falha na saudação de escolha', err));
+        await enviarPassoFluxo(telefone, conversa, 'saudacao', 'inicio');
         return;
       } else {
         // Respondeu fora das opções: quer falar com o Christopher — silêncio e pausa 8h.
