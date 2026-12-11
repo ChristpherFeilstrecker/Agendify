@@ -479,6 +479,37 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
     }
 
     const irParaIa = async (mensagemIa: string, fluxoAtual: FluxoIa | null): Promise<boolean> => {
+      // A cliente insistiu no dia+hora ("tem que ser quarta às 10"):
+      // oferece a outra semana — "próxima quarta" é a mais perto,
+      // "outra quarta" é a da semana seguinte.
+      const diaInsistido = dataDoDiaDaSemana(textoCliente);
+      if (fluxoAtual?.pendente?.opcoes?.length && fluxoAtual.servico_id && fluxoAtual.profissional_id && ((diaInsistido && diaInsistido === fluxoAtual.pendente.data) || /tem que ser|só pode|precisa ser|somente/i.test(textoCliente))) {
+        const pend = fluxoAtual.pendente;
+        const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+        const fmt = (data: string) => {
+          const [ano, mes, dia] = data.split('-').map(Number);
+          return `${nomesDias[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
+        };
+        const outraData = dataHoraLocal(new Date(new Date(`${pend.data}T12:00:00Z`).getTime() + 7 * 24 * 60 * 60_000)).data;
+        const slots = await calcularDisponibilidade({ empresaId: empresa.id, profissionalId: fluxoAtual.profissional_id, servicoId: fluxoAtual.servico_id, data: outraData }).catch(() => []);
+        const horas = slots.map((h) => dataHoraLocal(new Date(h.inicio)).hora);
+        const horaAlvo = pend.hora || '10:00';
+        let textoOutra: string;
+        let opcoesOutra: Array<{ data: string; hora: string }> = [];
+        if (horas.includes(horaAlvo)) {
+          opcoesOutra = [{ data: outraData, hora: horaAlvo }];
+          textoOutra = `Na próxima ${fmt(pend.data)}, às ${horaAlvo} não tem vaga. Na outra ${fmt(outraData)}, tenho ${horaAlvo} livre. Pode ser?`;
+        } else if (horas.length > 0) {
+          const proxima = horas.slice().sort((a, b) => Math.abs(Number(a.replace(':', '')) - Number(horaAlvo.replace(':', ''))) - Math.abs(Number(b.replace(':', '')) - Number(horaAlvo.replace(':', ''))))[0];
+          opcoesOutra = [{ data: outraData, hora: proxima }];
+          textoOutra = `Na próxima ${fmt(pend.data)}, às ${horaAlvo} não tem vaga. Na outra ${fmt(outraData)}, às ${horaAlvo} também não tem — o horário mais próximo é ${proxima}. Pode ser?`;
+        } else {
+          textoOutra = `Na outra ${fmt(outraData)} também não há horários livres. Quer que eu veja outro dia da semana?`;
+        }
+        await enviarTexto(empresa, telefone, textoOutra);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoOutra }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, pendente: { ...pend, data: outraData, opcoes: opcoesOutra }, atualizado_em: new Date().toISOString() });
+        return true;
+      }
       // A cliente escolheu entre as opções oferecidas (dia/horário): agenda direto.
       if (fluxoAtual?.pendente?.opcoes?.length) {
         const opcoes = fluxoAtual.pendente.opcoes;
@@ -572,7 +603,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
             if (horasDia.includes(ia.hora)) {
               // Tem vaga na próxima ocorrência: confirma direto.
               opcoes.push({ data: dataCitada, hora: ia.hora });
-              textoOpcoes = `Pode ser ${fmtData(dataCitada)} às ${ia.hora}?`;
+              textoOpcoes = `Pode ser na próxima ${fmtData(dataCitada)} às ${ia.hora}?`;
             } else {
               const manha = horasDia.filter((h) => h < '12:00');
               const mesmoDia = manha.length > 0 ? maisProxima(manha, ia.hora) : maisProxima(horasDia, ia.hora);
@@ -584,8 +615,8 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
                 if (escolhida) opcoes.push({ data: dataAlt, hora: escolhida });
               }
               textoOpcoes = opcoes.length > 0
-                ? `${fmtData(dataCitada)} às ${ia.hora} não tem vaga. Tenho estas opções:\n${opcoes.map((o, i) => `${i + 1}. ${fmtData(o.data)} às ${o.hora}`).join('\n')}\nQual tu prefere?`
-                : `${fmtData(dataCitada)} às ${ia.hora} não tem vaga e não achei horários próximos. Quer tentar outro dia?`;
+                ? `Na próxima ${fmtData(dataCitada)} às ${ia.hora} não tem vaga. Tenho estas opções:\n${opcoes.map((o, i) => `${i + 1}. ${fmtData(o.data)} às ${o.hora}`).join('\n')}\nQual tu prefere?`
+                : `Na próxima ${fmtData(dataCitada)} às ${ia.hora} não tem vaga e não achei horários próximos. Quer tentar outro dia?`;
             }
           } else {
             // Só o dia da semana, sem hora: um horário de manhã e um de tarde.
