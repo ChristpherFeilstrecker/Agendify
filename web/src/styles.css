@@ -660,3 +660,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .produtos-subabas .secao-site { border: none; margin: 0; }
   .produtos-subabas .secao-site-corpo { padding: 4px 0 0; }
 }
+
+.modal-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-cabecalho h2 { margin: 0; }
+.modal-fechar { background: none; border: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); padding: 6px 8px; border-radius: 8px; }
+.modal-fechar:hover { background: #f3f4f6; color: var(--texto); }
+@media (min-width: 1024px) { .modal-largo { max-width: 780px; } }

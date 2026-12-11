@@ -1440,48 +1440,67 @@ export default function Admin() {
           )}
           {mostrarNovoAgendamento && (
             <div className="modal-fundo">
-              <div className="modal">
-                <h2>Novo agendamento</h2>
+              <div className="modal modal-largo">
+                <div className="modal-cabecalho">
+                  <h2>Novo agendamento</h2>
+                  <button type="button" className="modal-fechar" aria-label="Fechar" onClick={() => setMostrarNovoAgendamento(false)}>✕</button>
+                </div>
                 <p className="muted">Para cliente que marcou pelo WhatsApp ou telefone.</p>
-                <label>Nome do cliente</label>
-                <input value={formNovoAgendamento.nome} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, nome: e.target.value })} placeholder="Nome" />
-                <label>WhatsApp do cliente</label>
-                <input value={formNovoAgendamento.telefone} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, telefone: mascaraTelefone(e.target.value) })} placeholder="(51) 99999-9999" inputMode="tel" />
-                <label>Aniversário do cliente (opcional)</label>
-                <input type="date" value={formNovoAgendamento.data_nascimento ?? ''} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, data_nascimento: e.target.value })} />
-                {master && profissionais.length > 1 && (
-                  <>
-                    <label>Profissional</label>
-                    <select value={formNovoAgendamento.profissional_id} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, profissional_id: e.target.value, servico_id: '', horario: '' })}>
+                <div className="grade-campos grade-2">
+                  <div>
+                    <label>Nome do cliente</label>
+                    <input value={formNovoAgendamento.nome} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, nome: e.target.value })} placeholder="Nome" />
+                  </div>
+                  <div>
+                    <label>WhatsApp do cliente</label>
+                    <input value={formNovoAgendamento.telefone} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, telefone: mascaraTelefone(e.target.value) })} placeholder="(51) 99999-9999" inputMode="tel" />
+                  </div>
+                  <div>
+                    <label>Aniversário do cliente (opcional)</label>
+                    <input type="date" value={formNovoAgendamento.data_nascimento ?? ''} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, data_nascimento: e.target.value })} />
+                  </div>
+                  {master && profissionais.length > 1 && (
+                    <div>
+                      <label>Profissional</label>
+                      <select value={formNovoAgendamento.profissional_id} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, profissional_id: e.target.value, servico_id: '', horario: '' })}>
+                        <option value="">Selecione</option>
+                        {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  <div>
+                    <label>Serviço</label>
+                    <select value={formNovoAgendamento.servico_id} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, servico_id: e.target.value, horario: '' })} disabled={!formNovoAgendamento.profissional_id}>
                       <option value="">Selecione</option>
-                      {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                      {servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === formNovoAgendamento.profissional_id)).map((s) => {
+                        const vinculo = (s.profissional_servicos ?? []).find((v) => v.profissional_id === formNovoAgendamento.profissional_id);
+                        return <option key={s.id} value={s.id}>{s.nome} · {formatarPreco(vinculo?.preco ?? s.preco)}</option>;
+                      })}
                     </select>
-                  </>
-                )}
-                <label>Serviço</label>
-                <select value={formNovoAgendamento.servico_id} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, servico_id: e.target.value, horario: '' })} disabled={!formNovoAgendamento.profissional_id}>
-                  <option value="">Selecione</option>
-                  {servicos.filter((s) => (s.profissional_servicos ?? []).some((v) => v.profissional_id === formNovoAgendamento.profissional_id)).map((s) => {
-                    const vinculo = (s.profissional_servicos ?? []).find((v) => v.profissional_id === formNovoAgendamento.profissional_id);
-                    return <option key={s.id} value={s.id}>{s.nome} · {formatarPreco(vinculo?.preco ?? s.preco)}</option>;
-                  })}
-                </select>
-                <label>Dia</label>
-                <input type="date" value={formNovoAgendamento.data} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, data: e.target.value, horario: '' })} />
-                <label>Horário</label>
-                {carregandoHorarios ? <p className="muted">Buscando horários livres…</p> : (
-                  <select value={formNovoAgendamento.horario} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, horario: e.target.value })} disabled={!formNovoAgendamento.servico_id}>
-                    <option value="">{formNovoAgendamento.servico_id ? (horariosLivres.length ? 'Selecione' : 'Nenhum horário livre neste dia') : 'Escolha o serviço primeiro'}</option>
-                    {horariosLivres.map((h) => <option key={h.inicio} value={h.inicio}>{new Date(h.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</option>)}
-                  </select>
-                )}
-                <label>Retorno</label>
-                <select value={formNovoAgendamento.repeticao} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, repeticao: e.target.value })}>
-                  <option value="">Não repetir</option>
-                  <option value="semanal">Toda semana</option>
-                  <option value="quinzenal">A cada 15 dias</option>
-                  <option value="mensal">Todo mês</option>
-                </select>
+                  </div>
+                  <div>
+                    <label>Dia</label>
+                    <input type="date" value={formNovoAgendamento.data} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, data: e.target.value, horario: '' })} />
+                  </div>
+                  <div>
+                    <label>Horário</label>
+                    {carregandoHorarios ? <p className="muted">Buscando horários livres…</p> : (
+                      <select value={formNovoAgendamento.horario} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, horario: e.target.value })} disabled={!formNovoAgendamento.servico_id}>
+                        <option value="">{formNovoAgendamento.servico_id ? (horariosLivres.length ? 'Selecione' : 'Nenhum horário livre neste dia') : 'Escolha o serviço primeiro'}</option>
+                        {horariosLivres.map((h) => <option key={h.inicio} value={h.inicio}>{new Date(h.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</option>)}
+                      </select>
+                    )}
+                  </div>
+                  <div>
+                    <label>Retorno</label>
+                    <select value={formNovoAgendamento.repeticao} onChange={(e) => setFormNovoAgendamento({ ...formNovoAgendamento, repeticao: e.target.value })}>
+                      <option value="">Não repetir</option>
+                      <option value="semanal">Toda semana</option>
+                      <option value="quinzenal">A cada 15 dias</option>
+                      <option value="mensal">Todo mês</option>
+                    </select>
+                  </div>
+                </div>
                 {formNovoAgendamento.repeticao && (
                   <p className="muted">
                     Agenda {formNovoAgendamento.repeticao === 'semanal' ? '52 horários (1 ano)' : formNovoAgendamento.repeticao === 'quinzenal' ? '26 horários (1 ano)' : '12 horários (1 ano)'} de uma vez.
