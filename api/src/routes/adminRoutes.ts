@@ -669,10 +669,17 @@ router.delete(
 /* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
 const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), preco_venda: z.number().min(0).nullable().optional(), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional(), disponivel_venda: z.boolean().optional() });
 
-function exigirProdutos(empresa: { plano: string; tipo?: string | null }): void {
-  if (empresa.tipo === 'loja') return; // Loja vende produtos em qualquer plano.
+function exigirProdutos(empresa: { plano: string; tipo?: string | null; extras?: { produtos?: boolean; turmas?: boolean } | null }): void {
+  if (empresa.tipo === 'loja' || empresa.tipo === 'comercio') return; // Produtos é o serviço principal.
   if (!planoDe(empresa.plano).financeiro) {
     throw forbidden('Produtos e custos estão disponíveis nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+  }
+  // Intermediário: principal + 1 adicional. Com turmas ativo, produtos fica de fora.
+  if (empresa.plano === 'intermediario' && empresa.tipo !== 'turmas' && empresa.extras?.turmas === true) {
+    throw forbidden('No Intermediário você já tem turmas como serviço adicional. Para usar produtos, troque o adicional na aba Suporte ou suba para o Completo.');
+  }
+  if (empresa.extras?.produtos === false) {
+    throw forbidden('O serviço de produtos está desativado. Ative na aba Suporte, em "Adicionar serviço adicional".');
   }
 }
 
@@ -1721,6 +1728,7 @@ router.post(
     const body = itemComandaSchema.parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirComandas(empresa);
+    if (body.tipo === 'produto') exigirProdutos(empresa);
     const supabase = db();
     const { data: comanda } = await supabase.from('comandas').select('id, status').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
     if (!comanda) throw notFound('Comanda não encontrada');

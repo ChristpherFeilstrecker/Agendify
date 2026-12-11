@@ -1204,7 +1204,7 @@ export default function Admin() {
                   </>
                 )}
               </div>
-              {produtosAg?.agendamentoId === a.id && produtosAg.itens.length > 0 && (
+              {extraProdutos && produtosAg?.agendamentoId === a.id && produtosAg.itens.length > 0 && (
                 <div className="card" style={{ marginTop: 8 }}>
                   <strong>Produtos usados neste atendimento</strong>
                   <p className="muted">Ajuste a quantidade se usar mais ou menos que o padrão do serviço. Ao concluir, o estoque baixa por estas quantidades.</p>
@@ -1412,6 +1412,7 @@ export default function Admin() {
                     </span>
                   </div>
                 ))}
+                {extraProdutos && (<>
                 <label>Adicionar produto vendido</label>
                 <div className="linha">
                   <select id="comanda-produto" style={{ flex: 1 }}>
@@ -1419,6 +1420,7 @@ export default function Admin() {
                   </select>
                   <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('comanda-produto') as HTMLSelectElement; const prod = produtos.find((x) => x.id === sel.value); if (!prod) return; const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'produto', descricao: prod.nome, quantidade: 1, valor_unitario: Number(prod.preco_venda ?? prod.custo), produto_id: prod.id }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Produto adicionado.')}>Adicionar</button>
                 </div>
+                </>)}
                 <label>Item avulso</label>
                 <div className="linha">
                   <input id="comanda-avulso-nome" placeholder="Ex.: Escova extra" style={{ flex: 1 }} />
