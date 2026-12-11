@@ -667,11 +667,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .subabas-conteudo .btn-secundario { background: #f1eef8; }
 @media (min-width: 1024px) { .subabas-conteudo { display: none !important; } }
 
-@media (min-width: 1024px) {
-  .produtos-subabas .secao-site-cabecalho { display: none; }
-  .produtos-subabas .secao-site { border: none; margin: 0; }
-  .produtos-subabas .secao-site-corpo { padding: 4px 0 0; }
-}
+.produtos-subabas .secao-site-cabecalho { display: none; }
+.produtos-subabas .secao-site { border: none; margin: 0; }
+.produtos-subabas .secao-site-corpo { padding: 4px 0 0; }
 
 .modal-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal-cabecalho h2 { margin: 0; }

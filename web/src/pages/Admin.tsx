@@ -1130,6 +1130,7 @@ export default function Admin() {
                           { rotulo: 'Estoque e preços', ativa: secaoProdutosAberta === 'estoque', aoClicar: () => setSecaoProdutosAberta('estoque') },
                           { rotulo: 'Reservas de produtos', ativa: secaoProdutosAberta === 'reservas', aoClicar: () => setSecaoProdutosAberta('reservas') },
                           { rotulo: 'Vendas no balcão', ativa: secaoProdutosAberta === 'balcao', aoClicar: () => setSecaoProdutosAberta('balcao') },
+                          { rotulo: 'Formas de pagamento', ativa: secaoProdutosAberta === 'formas', aoClicar: () => setSecaoProdutosAberta('formas') },
                         ]
                       : [];
           return (
@@ -1217,11 +1218,11 @@ export default function Admin() {
           {subAbaAgenda === 'agenda' && carregandoAgenda && <p className="muted"><span className="spinner" /> Carregando agendamentos…</p>}
           {subAbaAgenda === 'agenda' && (
             <div className="grade-agenda-wrap">
-              <div className="acoes" style={{ marginBottom: 8 }}>
+              <div className="subabas-conteudo" style={{ marginBottom: 8 }}>
                 <button className={`btn ${visaoAgenda === 'grade' ? '' : 'btn-secundario'}`} onClick={() => setVisaoAgenda('grade')}>Grade</button>
                 <button className={`btn ${visaoAgenda === 'lista' ? '' : 'btn-secundario'}`} onClick={() => setVisaoAgenda('lista')}>Lista</button>
-                <span className="muted">Toque num horário livre para agendar; toque num agendamento para ver as ações.</span>
               </div>
+              <p className="muted" style={{ margin: '0 0 8px' }}>Toque num horário livre para agendar; toque num agendamento para ver as ações.</p>
               {visaoAgenda === 'grade' && (() => {
                 const profsGrade = profissionais.filter((p) => !filtroProfissionalAgenda || p.id === filtroProfissionalAgenda);
                 const itens = agenda.filter((a) => a.status !== 'cancelado' && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda));
@@ -2289,6 +2290,13 @@ export default function Admin() {
         <div className="card produtos-subabas">
           <h2>Produtos</h2>
           <p className="muted">Cadastre os produtos, controle o estoque e marque quais aparecem para venda no link de agendamento. As formas de pagamento ficam na aba Financeiro.</p>
+          <div className="subabas-conteudo" style={{ marginBottom: 12 }}>
+            <button className={`btn ${secaoProdutosAberta === 'cadastro' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('cadastro')}>Cadastrar</button>
+            <button className={`btn ${secaoProdutosAberta === 'estoque' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('estoque')}>Estoque e preços</button>
+            <button className={`btn ${secaoProdutosAberta === 'reservas' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('reservas')}>Reservas</button>
+            <button className={`btn ${secaoProdutosAberta === 'balcao' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('balcao')}>Vendas no balcão</button>
+            <button className={`btn ${secaoProdutosAberta === 'formas' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('formas')}>Formas de pagamento</button>
+          </div>
           <SecaoSite titulo="Cadastrar produto" aberta={secaoProdutosAberta === 'cadastro'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'cadastro' ? null : 'cadastro')}>
           <label>Nome do produto</label>
           <input value={novoProduto.nome} onChange={(e) => setNovoProduto({ ...novoProduto, nome: e.target.value })} placeholder="Ex.: Shampoo 300ml" />
