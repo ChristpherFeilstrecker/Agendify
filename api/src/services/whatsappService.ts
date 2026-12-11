@@ -30,6 +30,42 @@ export interface ConexaoWhatsapp {
   atualizado_em: string;
 }
 
+/** Baixa o áudio da Meta e transcreve (Whisper). Retorna texto + duração. */
+export async function transcreverAudioMeta(mediaId: string): Promise<{ texto: string; segundos: number } | null> {
+  const chaveIa = process.env.IA_API_KEY;
+  if (!chaveIa || !mediaId) return null;
+  try {
+    const tokenMeta = env.whatsappMetaAccessToken;
+    const metaResp = await fetch(`https://graph.facebook.com/${env.whatsappGraphVersion}/${mediaId}`, { headers: { Authorization: `Bearer ${tokenMeta}` } });
+    if (!metaResp.ok) return null;
+    const meta = (await metaResp.json()) as { url?: string };
+    if (!meta.url) return null;
+    const audioResp = await fetch(meta.url, { headers: { Authorization: `Bearer ${tokenMeta}` } });
+    if (!audioResp.ok) return null;
+    const buf = Buffer.from(await audioResp.arrayBuffer());
+    const form = new FormData();
+    form.append('file', new Blob([buf], { type: 'audio/ogg' }), 'audio.ogg');
+    form.append('model', process.env.IA_MODELO_AUDIO ?? 'whisper-1');
+    form.append('language', 'pt');
+    const resp = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${chaveIa}` },
+      body: form,
+    });
+    if (!resp.ok) {
+      console.error('[audio] transcrição respondeu', resp.status, (await resp.text().catch(() => '')).slice(0, 200));
+      return null;
+    }
+    const corpo = (await resp.json()) as { text?: string; duration?: number };
+    const texto = (corpo.text ?? '').trim();
+    if (!texto) return null;
+    return { texto, segundos: Number(corpo.duration ?? 0) };
+  } catch (err) {
+    console.error('[audio] falha ao transcrever', err);
+    return null;
+  }
+}
+
 export async function buscarConexao(empresaId: string): Promise<ConexaoWhatsapp | null> {
   const { data, error } = await db()
     .from('whatsapp_conexoes')

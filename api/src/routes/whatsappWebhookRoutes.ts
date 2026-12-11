@@ -159,12 +159,17 @@ router.post('/webhook', async (req, res) => {
             // Clique em botão da Lia: o título do botão vira a "resposta".
             const interativo = (message.interactive ?? {}) as Record<string, unknown>;
             const botaoReply = (interativo.button_reply ?? {}) as Record<string, unknown>;
-            const texto =
+            let texto =
               message.type === 'text'
                 ? String(textoMsg.body ?? '')
                 : message.type === 'interactive'
                   ? String(botaoReply.title ?? '')
                   : '';
+            if (message.type === 'audio') {
+              const { transcreverAudioMeta } = await import('../services/whatsappService');
+              const transcrito = await transcreverAudioMeta(String(((message.audio ?? {}) as Record<string, unknown>).id ?? ''));
+              texto = transcrito?.texto ?? '';
+            }
             await processarMensagemDeVendas(from, texto).catch((err) =>
               console.error('[vendas] erro ao processar mensagem', err),
             );
@@ -190,7 +195,12 @@ router.post('/webhook', async (req, res) => {
                 : message.type === 'button'
                   ? String(button.payload ?? '')
                   : '';
-            const textoMsg = message.type === 'text' ? String(((message.text ?? {}) as Record<string, unknown>).body ?? '') : '';
+            let textoMsg = message.type === 'text' ? String(((message.text ?? {}) as Record<string, unknown>).body ?? '') : '';
+            if (message.type === 'audio') {
+              const { transcreverAudioMeta } = await import('../services/whatsappService');
+              const transcrito = await transcreverAudioMeta(String(((message.audio ?? {}) as Record<string, unknown>).id ?? ''));
+              textoMsg = transcrito?.texto ?? '';
+            }
             await processarMensagemPerguntar(phoneNumberId, telefone, textoMsg, payloadBotao, String(message.id ?? '')).catch((err) =>
               console.error('[whatsapp webhook] erro no fluxo perguntar', err),
             );
@@ -284,8 +294,13 @@ router.post('/webhook', async (req, res) => {
           if (ehDemo && !(empresa as { atendente_ia_ativo?: boolean }).atendente_ia_ativo) continue;
           // Atendente IA (adicional): conversa com a cliente usando
           // os dados do salão; se responder, não manda o link padrão.
-          if (message.type === 'text') {
-            const textoCliente = String(((message.text ?? {}) as Record<string, unknown>).body ?? '');
+          if (message.type === 'text' || message.type === 'audio') {
+            let textoCliente = String(((message.text ?? {}) as Record<string, unknown>).body ?? '');
+            if (message.type === 'audio') {
+              const { transcreverAudioMeta } = await import('../services/whatsappService');
+              const transcrito = await transcreverAudioMeta(String(((message.audio ?? {}) as Record<string, unknown>).id ?? ''));
+              textoCliente = transcrito?.texto ?? '';
+            }
             const { processarMensagemAtendenteIa } = await import('../services/atendenteIaService');
             const respondeu = await processarMensagemAtendenteIa(empresa as Empresa, telefone, textoCliente).catch((err) => {
               console.error('[atendente-ia] erro no webhook', err);
