@@ -2008,7 +2008,7 @@ export default function Admin() {
               </div>
             </div>
             <label>Descrição</label><input value={formServ.descricao} onChange={(e) => setFormServ({ ...formServ, descricao: e.target.value })} />
-            <label>Vagas por horário (turma)</label>
+            <label>Vagas por horário</label>
             <input type="number" min={1} max={50} value={formServ.vagas} onChange={(e) => setFormServ({ ...formServ, vagas: e.target.value })} />
             <p className="muted">1 = atendimento individual. Mais de 1 = turma (pilates, yoga, funcional): várias clientes no mesmo horário, até encher as vagas.</p>
             <label>
@@ -2016,7 +2016,7 @@ export default function Admin() {
               <input type="checkbox" checked={formServ.aulaRegular} onChange={(e) => setFormServ({ ...formServ, aulaRegular: e.target.checked })} /> Aula regular (paga por mensalidade)
               </>)}
             </label>
-            <p className="muted">Para academias: a aula não tem preço por aula — o aluno paga a mensalidade e reserva a vaga. Combine com as vagas da turma e o Retorno semanal.</p>
+            {extraMensalidades && <p className="muted">Para academias: a aula não tem preço por aula — o aluno paga a mensalidade e reserva a vaga. Combine com as vagas da turma e o Retorno semanal.</p>}
             {Object.entries(formServ.profissionais).map(([profId, v]) => {
               const prof = profissionais.find((p) => p.id === profId);
               if (!prof) return null;
