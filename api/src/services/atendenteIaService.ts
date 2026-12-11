@@ -149,7 +149,7 @@ async function contextoSalao(empresa: Empresa): Promise<string> {
     `Serviços e preços:\n${linhasServicos.join('\n')}`,
     `Link de agendamento online: ${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`,
     `Hoje é ${hoje.data} (${dias[hoje.diaSemana]}), agora são ${hoje.hora}.`,
-    `Calendário dos próximos dias (use EXATAMENTE estas datas, nunca calcule de cabeça): ${calendario}. Quando a cliente disser um dia da semana (ex.: "quarta"), é a PRIMEIRA ocorrência desse dia no calendário a partir de amanhã; se ela disser "hoje" ou "amanhã", use hoje/amanhã do calendário.`,
+    `Calendário dos próximos dias (use EXATAMENTE estas datas, nunca calcule de cabeça): ${calendario}. Quando a cliente disser um dia da semana (ex.: "quarta"), é a PRIMEIRA ocorrência desse dia no calendário a partir de amanhã; se ela disser "hoje" ou "amanhã", use hoje/amanhã do calendário. Se ela disser só o dia da semana, sem horário, use acao "agendar" com a data dessa ocorrência e deixe "hora" vazia — o sistema oferece os horários livres.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -485,13 +485,19 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         const diaMatch = textoCliente.match(/dia\s*(\d{1,2})/i) ?? textoCliente.match(/\b(\d{1,2})\/(\d{1,2})\b/);
         const horaMatch = textoCliente.match(/\b(\d{1,2})[:h](\d{2})?\b/);
         const horaPedida = horaMatch ? `${String(Number(horaMatch[1])).padStart(2, '0')}:${horaMatch[2] ?? '00'}` : null;
-        let escolhida = diaMatch
-          ? opcoes.find((o) => Number(o.data.slice(8, 10)) === Number(diaMatch[1]) && (!horaPedida || o.hora === horaPedida)) ?? opcoes.find((o) => Number(o.data.slice(8, 10)) === Number(diaMatch[1]))
-          : horaPedida
-            ? opcoes.find((o) => o.hora === horaPedida)
-            : /\b(sim|pode|confirmo|confirma|isso|ok|perfeito|fechado|agendar)\b/i.test(textoCliente)
-              ? opcoes.find((o) => o.hora === fluxoAtual.pendente!.hora) ?? opcoes[0]
-              : undefined;
+        const numeroMatch = textoCliente.trim().match(/^(?:opção\s*)?([123])\b/i);
+        const diaSemanaMatch = dataDoDiaDaSemana(textoCliente);
+        let escolhida = numeroMatch && opcoes[Number(numeroMatch[1]) - 1]
+          ? opcoes[Number(numeroMatch[1]) - 1]
+          : diaMatch
+            ? opcoes.find((o) => Number(o.data.slice(8, 10)) === Number(diaMatch[1]) && (!horaPedida || o.hora === horaPedida)) ?? opcoes.find((o) => Number(o.data.slice(8, 10)) === Number(diaMatch[1]))
+            : diaSemanaMatch
+              ? opcoes.find((o) => o.data === diaSemanaMatch && (!horaPedida || o.hora === horaPedida)) ?? opcoes.find((o) => o.data === diaSemanaMatch)
+              : horaPedida
+                ? opcoes.find((o) => o.hora === horaPedida)
+                : /\b(sim|pode|confirmo|confirma|isso|ok|perfeito|fechado|agendar)\b/i.test(textoCliente)
+                  ? opcoes.find((o) => o.hora === fluxoAtual.pendente!.hora) ?? opcoes[0]
+                  : undefined;
         if (escolhida) {
           const pend = fluxoAtual.pendente;
           const respostaFinal = await tentarAgendar(empresa, telefone, { resposta: '', acao: 'agendar', nome_cliente: pend.nome_cliente, servico: pend.servico, profissional: pend.profissional, data: escolhida.data, hora: escolhida.hora });
@@ -542,41 +548,65 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       let agendou = false;
       const dataCitada = dataDoDiaDaSemana(mensagemIa) ?? dataDoDiaDaSemana(historico.filter((h) => h.papel === 'cliente').map((h) => h.texto).join(' '));
       if (dataCitada && ia.data && ia.data !== dataCitada) ia.data = dataCitada;
-      if (ia.acao === 'agendar' && ia.servico && ia.data && ia.hora) {
+      if (ia.acao === 'agendar' && ia.servico && ia.data && (ia.hora || dataCitada)) {
         const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
         const fmtData = (data: string) => {
           const [ano, mes, dia] = data.split('-').map(Number);
           return `${nomesDias[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
         };
-        // Cliente citou só o dia da semana: mostra as próximas ocorrências
-        // com a disponibilidade real e deixa ela escolher o dia.
+        // Cliente citou o dia da semana (com ou sem hora), sem o dia do mês:
+        // poucas opções, uma por dia — nunca uma lista longa.
         if (dataCitada && fluxoAtual?.servico_id && fluxoAtual?.profissional_id) {
-          const ocorrencias = [0, 7, 14].map((d) => dataHoraLocal(new Date(new Date(`${dataCitada}T12:00:00Z`).getTime() + d * 24 * 60 * 60_000)).data);
+          const profId = fluxoAtual.profissional_id;
+          const servId = fluxoAtual.servico_id;
+          const slotsDe = async (data: string) => {
+            const slots = await calcularDisponibilidade({ empresaId: empresa.id, profissionalId: profId, servicoId: servId, data }).catch(() => []);
+            return slots.map((h) => dataHoraLocal(new Date(h.inicio)).hora);
+          };
+          const somaDias = (data: string, dias: number) => dataHoraLocal(new Date(new Date(`${data}T12:00:00Z`).getTime() + dias * 24 * 60 * 60_000)).data;
+          const maisProxima = (horas: string[], alvo: string) => horas.slice().sort((a, b) => Math.abs(Number(a.replace(':', '')) - Number(alvo.replace(':', ''))) - Math.abs(Number(b.replace(':', '')) - Number(alvo.replace(':', ''))))[0];
           const opcoes: Array<{ data: string; hora: string }> = [];
-          const linhas: string[] = [];
-          for (const data of ocorrencias) {
-            const slots = await calcularDisponibilidade({ empresaId: empresa.id, profissionalId: fluxoAtual.profissional_id, servicoId: fluxoAtual.servico_id, data }).catch(() => []);
-            const horas = slots.map((h) => dataHoraLocal(new Date(h.inicio)).hora);
-            if (horas.includes(ia.hora)) {
-              opcoes.push({ data, hora: ia.hora });
-              linhas.push(`• ${fmtData(data)}: tenho ${ia.hora} livre ✅`);
-            } else if (horas.length > 0) {
-              const alternativas = horas.slice(0, 3);
-              for (const h of alternativas) opcoes.push({ data, hora: h });
-              linhas.push(`• ${fmtData(data)}: ${ia.hora} está ocupado — livres: ${alternativas.join(', ')}`);
+          let textoOpcoes = '';
+          if (ia.hora) {
+            const horasDia = await slotsDe(dataCitada);
+            if (horasDia.includes(ia.hora)) {
+              // Tem vaga na próxima ocorrência: confirma direto.
+              opcoes.push({ data: dataCitada, hora: ia.hora });
+              textoOpcoes = `Pode ser ${fmtData(dataCitada)} às ${ia.hora}?`;
             } else {
-              linhas.push(`• ${fmtData(data)}: sem horários livres`);
+              const manha = horasDia.filter((h) => h < '12:00');
+              const mesmoDia = manha.length > 0 ? maisProxima(manha, ia.hora) : maisProxima(horasDia, ia.hora);
+              if (mesmoDia) opcoes.push({ data: dataCitada, hora: mesmoDia });
+              for (const delta of [-1, 1]) {
+                const dataAlt = somaDias(dataCitada, delta);
+                const horasAlt = await slotsDe(dataAlt);
+                const escolhida = horasAlt.includes(ia.hora) ? ia.hora : maisProxima(horasAlt, ia.hora);
+                if (escolhida) opcoes.push({ data: dataAlt, hora: escolhida });
+              }
+              textoOpcoes = opcoes.length > 0
+                ? `${fmtData(dataCitada)} às ${ia.hora} não tem vaga. Tenho estas opções:\n${opcoes.map((o, i) => `${i + 1}. ${fmtData(o.data)} às ${o.hora}`).join('\n')}\nQual tu prefere?`
+                : `${fmtData(dataCitada)} às ${ia.hora} não tem vaga e não achei horários próximos. Quer tentar outro dia?`;
             }
+          } else {
+            // Só o dia da semana, sem hora: um horário de manhã e um de tarde.
+            const horasDia = await slotsDe(dataCitada);
+            const manha = horasDia.find((h) => h < '12:00');
+            const tarde = horasDia.find((h) => h >= '12:00');
+            if (manha) opcoes.push({ data: dataCitada, hora: manha });
+            if (tarde) opcoes.push({ data: dataCitada, hora: tarde });
+            if (opcoes.length === 1 && horasDia.length > 1) opcoes.push({ data: dataCitada, hora: horasDia[1] });
+            textoOpcoes = opcoes.length > 0
+              ? `Para ${fmtData(dataCitada)}, tenho ${opcoes.map((o) => o.hora).join(' e ')}. Qual tu prefere?`
+              : `${fmtData(dataCitada)} não tem horários livres. Quer tentar outro dia?`;
           }
-          respostaFinal = `Você falou ${fmtData(dataCitada).split(',')[0]} às ${ia.hora}. Olha como está com ${ia.profissional ?? 'a profissional'}:\n${linhas.join('\n')}\nQual tu prefere? Me diz o dia (e o horário, se for outro).`;
-          await enviarTexto(empresa, telefone, respostaFinal);
-          await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, pendente: { data: ia.data, hora: ia.hora, nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional, opcoes }, atualizado_em: new Date().toISOString() });
+          await enviarTexto(empresa, telefone, textoOpcoes);
+          await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoOpcoes }].slice(-12), { etapa: 'ia', profissional_id: profId, servico_id: servId, pendente: { data: ia.data, hora: ia.hora ?? '', nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional, opcoes }, atualizado_em: new Date().toISOString() });
           return true;
         }
         // Data exata informada: confirma antes de agendar.
         respostaFinal = `Só confirmando para não errar o dia: ${ia.servico}${ia.profissional ? ` com ${ia.profissional}` : ''}, ${fmtData(ia.data)} às ${ia.hora}. Posso agendar?`;
         await enviarTexto(empresa, telefone, respostaFinal);
-        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, pendente: { data: ia.data, hora: ia.hora, nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional }, atualizado_em: new Date().toISOString() });
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, pendente: { data: ia.data, hora: ia.hora ?? '', nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional }, atualizado_em: new Date().toISOString() });
         return true;
       } else if (ia.acao === 'escalar') {
         await avisarEquipeIa(empresa, telefone, mensagemIa);
