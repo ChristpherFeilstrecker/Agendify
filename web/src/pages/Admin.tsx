@@ -1104,9 +1104,9 @@ export default function Admin() {
               <input type="date" value={dataAgenda} onChange={(e) => setDataAgenda(e.target.value)} />
             </div>
             <div>
-              <label>Aula / serviço</label>
+              <label>Serviço</label>
               <select value={filtroServicoAgenda} onChange={(e) => setFiltroServicoAgenda(e.target.value)}>
-                <option value="">Todas as aulas e serviços</option>
+                <option value="">Todos os serviços</option>
                 {servicos.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
               </select>
             </div>
@@ -1124,7 +1124,7 @@ export default function Admin() {
           {subAbaAgenda === 'agenda' && (
             <div className="acoes" style={{ margin: '12px 0' }}>
               <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
-              {perfil?.plano !== 'basico' && (
+              {extraProdutos && (
                 <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({}) }, token)); }, 'Venda aberta. Adicione os produtos.')}>Vender produto</button>
               )}
             </div>
