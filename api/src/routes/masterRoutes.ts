@@ -391,6 +391,37 @@ router.put(
   }),
 );
 
+router.get(
+  '/numero-plataforma/conversas',
+  asyncHandler(async (_req, res) => {
+    const phoneId = await idNumeroPlataforma();
+    if (!phoneId) { res.json({ conversas: [] }); return; }
+    const { data, error } = await db()
+      .from('whatsapp_conversas_compartilhadas')
+      .select('telefone_cliente, estado, empresa_escolhida_id, ultima_mensagem_cliente_em, ultima_pergunta_em, atualizado_em')
+      .eq('phone_number_id', phoneId)
+      .order('atualizado_em', { ascending: false })
+      .limit(20);
+    if (error) throw error;
+    res.json({ conversas: data ?? [] });
+  }),
+);
+
+router.put(
+  '/numero-plataforma/conversas/:telefone/reativar',
+  asyncHandler(async (req, res) => {
+    const phoneId = await idNumeroPlataforma();
+    if (!phoneId) throw notFound('Número da plataforma não encontrado');
+    const { error } = await db()
+      .from('whatsapp_conversas_compartilhadas')
+      .update({ estado: 'aguardando_empresa', empresa_escolhida_id: null, atualizado_em: new Date().toISOString() })
+      .eq('phone_number_id', phoneId)
+      .eq('telefone_cliente', String(req.params.telefone));
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
+
 router.put(
   '/empresas/:id/atendente-ia',
   asyncHandler(async (req, res) => {

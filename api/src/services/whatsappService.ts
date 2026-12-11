@@ -1258,6 +1258,7 @@ export async function pausarConversaCompartilhada(phoneNumberId: string, telefon
         phone_number_id: phoneNumberId,
         telefone_cliente: telefone,
         estado: 'humano',
+        ultima_pergunta_em: agora.toISOString(),
         atualizado_em: agora.toISOString(),
       },
       { onConflict: 'phone_number_id,telefone_cliente' },
@@ -1318,7 +1319,8 @@ export async function processarMensagemPerguntar(
     .single();
   const conv = conversaAtual ?? conversa;
   // Humano assumiu pelo app: só registra a janela e não responde nada.
-  if (conv?.estado === 'humano' && conv?.atualizado_em && Date.now() - new Date(conv.atualizado_em).getTime() < 12 * 60 * 60_000) {
+  const pausaDesde = conv?.ultima_pergunta_em ?? conv?.atualizado_em;
+  if (conv?.estado === 'humano' && pausaDesde && Date.now() - new Date(pausaDesde).getTime() < 12 * 60 * 60_000) {
     const dona = empresasReais.find((e) => e.id === conv.empresa_escolhida_id) ?? empresasReais[0];
     if (dona) await registrarMensagemCliente(dona.id, telefone);
     return true;

@@ -212,6 +212,7 @@ export default function Master() {
   const [mesRelatorio, setMesRelatorio] = useState(() => new Date().toISOString().slice(0, 7));
   const [falhas24h, setFalhas24h] = useState<{ total: number; falhou: number; aguardando_janela: number } | null>(null);
   const [numeroPlataforma, setNumeroPlataforma] = useState<Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean; no_numero?: boolean }>>([]);
+  const [conversasNumero, setConversasNumero] = useState<Array<{ telefone_cliente: string; estado: string; ultima_mensagem_cliente_em?: string | null }>>([]);
   const [relatorio, setRelatorio] = useState<RelatorioWhatsapp | null>(null);
   const [novaEmpresa, setNovaEmpresa] = useState({
     nome_exibicao: '',
@@ -252,6 +253,9 @@ export default function Master() {
     ]);
     api<{ empresas: Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean; no_numero?: boolean }> }>('/api/master/numero-plataforma', {}, token)
       .then((r) => setNumeroPlataforma(r.empresas ?? []))
+      .catch(() => undefined);
+    api<{ conversas: Array<{ telefone_cliente: string; estado: string; ultima_mensagem_cliente_em?: string | null }> }>('/api/master/numero-plataforma/conversas', {}, token)
+      .then((r) => setConversasNumero(r.conversas ?? []))
       .catch(() => undefined);
     setEmpresas(emps);
     setCarregandoEmpresas(false);
@@ -1194,6 +1198,20 @@ export default function Master() {
                   </button>
                 </div>
               ))}
+              {conversasNumero.length > 0 && (
+                <>
+                  <h3 style={{ marginTop: 16 }}>Conversas recentes neste número</h3>
+                  <p className="muted">Se tu responderes pelo aplicativo, o robô pausa por 12h naquela conversa. "Reativar robô" devolve a conversa pra automação na hora.</p>
+                  {conversasNumero.map((c) => (
+                    <div className="linha" key={c.telefone_cliente} style={{ justifyContent: 'space-between' }}>
+                      <span><strong>{c.telefone_cliente}</strong> <span className="muted">· {c.estado === 'humano' ? 'tu estás atendendo (robô pausado)' : c.estado.startsWith('figurix') ? 'roteiro do álbum' : 'robô ativo'}</span></span>
+                      {c.estado === 'humano' && (
+                        <button className="btn" onClick={() => acao(async () => { await api(`/api/master/numero-plataforma/conversas/${c.telefone_cliente}/reativar`, { method: 'PUT' }, token); }, 'Robô reativado nesta conversa.')}>Reativar robô</button>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           )}
         </>
