@@ -152,7 +152,7 @@ export function TurmasTab({ slug, token, profissionais, subAbaExterna, aoMudarSu
       <h2>Turmas</h2>
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
-      <div className="acoes" style={{ marginBottom: 12 }}>
+      <div className="acoes subabas-conteudo" style={{ marginBottom: 12 }}>
         <button className={`btn ${subAba === 'turmas' ? '' : 'btn-secundario'}`} onClick={() => setSubAba('turmas')}>Turmas cadastradas ({turmas.length})</button>
         <button className={`btn ${subAba === 'cadastrar' ? '' : 'btn-secundario'}`} onClick={() => { setEditando(null); setSubAba('cadastrar'); }}>Cadastrar turma</button>
       </div>

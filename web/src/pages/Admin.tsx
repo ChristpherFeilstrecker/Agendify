@@ -1152,7 +1152,7 @@ export default function Admin() {
       {aba === 'alunos' && <AlunosTab slug={slug ?? ''} token={token ?? ''} profissionais={profissionais} lembreteDias={(perfil as unknown as { lembrete_mensalidade_dias?: number | null })?.lembrete_mensalidade_dias ?? null} />}
       {aba === 'agenda' && (
         <div className="card">
-          <div className="acoes" style={{ marginBottom: 12 }}>
+          <div className="acoes subabas-conteudo" style={{ marginBottom: 12 }}>
             <button className={`btn ${subAbaAgenda === 'agenda' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('agenda')}>Agenda</button>
             {perfil?.plano === 'completo' && (
               <button className={`btn ${subAbaAgenda === 'espera' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('espera')}>Lista de espera{listaEspera.length > 0 ? ` (${listaEspera.length})` : ''}</button>
@@ -2007,7 +2007,7 @@ export default function Admin() {
         };
         return (
         <>
-          <div className="abas">
+          <div className="abas subabas-conteudo">
             <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
             {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('pacotes'); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Pacotes ({pacotes.length})</button>}
