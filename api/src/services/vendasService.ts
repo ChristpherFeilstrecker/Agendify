@@ -27,8 +27,28 @@ const VIDEO_APRESENTACAO_COMERCIO =
   process.env.VENDAS_VIDEO_COMERCIO_URL ??
   'https://mvfrgywpmpwwblkxyrci.supabase.co/storage/v1/object/public/tutoriais/financeiro/1796833358711-a02f1126.mp4';
 
+let usarMeuNumeroCache = false;
+let usarMeuNumeroCacheEm = 0;
+
+/** "Usar meu número enquanto a Lia não libera" (Master → Modo Lia). */
+export async function vendasNoMeuNumeroAtivo(): Promise<boolean> {
+  if (Date.now() - usarMeuNumeroCacheEm < 30_000) return usarMeuNumeroCache;
+  try {
+    const { data } = await db().from('plataforma_config').select('vendas_no_meu_numero').eq('id', 1).maybeSingle();
+    usarMeuNumeroCache = Boolean((data as { vendas_no_meu_numero?: boolean } | null)?.vendas_no_meu_numero);
+  } catch {
+    usarMeuNumeroCache = false;
+  }
+  usarMeuNumeroCacheEm = Date.now();
+  return usarMeuNumeroCache;
+}
+
+export function idNumeroPlataforma(): string {
+  return process.env.PLATAFORMA_META_PHONE_NUMBER_ID ?? '1481971938332455';
+}
+
 function conexaoVendas(): ConexaoWhatsapp | null {
-  const id = process.env.VENDAS_META_PHONE_NUMBER_ID;
+  const id = usarMeuNumeroCache ? idNumeroPlataforma() : process.env.VENDAS_META_PHONE_NUMBER_ID;
   if (!id) return null;
   return { meta_phone_number_id: id } as ConexaoWhatsapp;
 }
@@ -397,11 +417,18 @@ export async function enviarConfirmacaoRepresentante(nome: string, codigo: strin
 }
 
 /** Processa uma mensagem recebida no número de vendas. */
-export async function processarMensagemDeVendas(telefoneBruto: string, texto: string): Promise<void> {
+export async function processarMensagemDeVendas(telefoneBruto: string, texto: string, opts?: { viaMeuNumero?: boolean }): Promise<void> {
+  await vendasNoMeuNumeroAtivo();
   const conexao = conexaoVendas();
   if (!conexao) return;
   const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
   const { conversa } = await carregarConversa(telefone);
+  // No número pessoal do Christopher, o robô SÓ continua conversas de
+  // contatos da Lia que ELE iniciou. Qualquer outra pessoa: silêncio.
+  if (opts?.viaMeuNumero) {
+    const contato = await buscarContatoLia(telefone).catch(() => null);
+    if (!conversa.iniciadaPorDono || !contato) return;
+  }
   // Humano assumiu pelo app (echo): silêncio até a pausa vencer.
   if (conversa.pausadoAte && new Date(conversa.pausadoAte).getTime() > Date.now()) {
     await salvarConversa(telefone, conversa, { marcarMensagem: true });

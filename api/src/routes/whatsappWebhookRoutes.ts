@@ -143,6 +143,12 @@ router.post('/webhook', async (req, res) => {
               const destino = telefoneCanonicoMeta(destinoBruto) ?? destinoBruto;
               await pausarConversaCompartilhada(phoneNumberId, destino).catch((err) => console.error('[whatsapp] falha ao pausar conversa compartilhada por echo', err));
               if (ehNumeroDeVendas(phoneNumberId)) await pausarVendasHumano(destino).catch((err) => console.error('[vendas] falha ao pausar por echo', err));
+              // "Usar meu número": abertura do Christopher no número pessoal
+              // marca a conversa de vendas como iniciada por ele.
+              const { vendasNoMeuNumeroAtivo, idNumeroPlataforma } = await import('../services/vendasService');
+              if (phoneNumberId === idNumeroPlataforma() && (await vendasNoMeuNumeroAtivo())) {
+                await pausarVendasHumano(destino).catch((err) => console.error('[vendas] falha ao marcar abertura no meu número', err));
+              }
               for (const emp of empresas) {
                 if (emp.atendente_ia_ativo) await pausarIaHumano(emp.id, destino).catch((err) => console.error('[atendente-ia] falha ao pausar por echo', err));
               }
@@ -203,6 +209,32 @@ router.post('/webhook', async (req, res) => {
               const { data: ag } = await db().from('agendamentos').select('empresa_id').eq('id', agendamentoId).maybeSingle();
               const dona = empresasPlataforma.find((e) => e.id === ag?.empresa_id) ?? empresasPlataforma[0];
               if (dona) await processarCliqueBotao({ id: dona.id, nome_exibicao: dona.nome_exibicao }, telefone, payloadBotao).catch((err) => console.error('[whatsapp webhook] erro no clique (plataforma)', err));
+            }
+            // "Usar meu número enquanto a Lia não libera": continua só as
+            // conversas de contatos da Lia iniciadas pelo Christopher
+            // (a trava fica em processarMensagemDeVendas).
+            const { vendasNoMeuNumeroAtivo, processarMensagemDeVendas } = await import('../services/vendasService');
+            if (await vendasNoMeuNumeroAtivo()) {
+              const textoMsg = (message.text ?? {}) as Record<string, unknown>;
+              const interativo = (message.interactive ?? {}) as Record<string, unknown>;
+              const botaoReply = (interativo.button_reply ?? {}) as Record<string, unknown>;
+              const listaReply = (interativo.list_reply ?? {}) as Record<string, unknown>;
+              let texto =
+                message.type === 'text'
+                  ? String(textoMsg.body ?? '')
+                  : message.type === 'interactive'
+                    ? String(botaoReply.title ?? listaReply.title ?? '')
+                    : '';
+              if (message.type === 'audio') {
+                const { transcreverAudioMeta } = await import('../services/whatsappService');
+                const transcrito = await transcreverAudioMeta(String(((message.audio ?? {}) as Record<string, unknown>).id ?? ''));
+                texto = transcrito?.texto ?? '';
+              }
+              if (texto) {
+                await processarMensagemDeVendas(telefone, texto, { viaMeuNumero: true }).catch((err) =>
+                  console.error('[vendas] erro ao processar mensagem no meu número', err),
+                );
+              }
             }
           }
           continue;

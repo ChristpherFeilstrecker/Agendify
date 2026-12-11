@@ -182,6 +182,7 @@ router.put(
         limite_absorcao_whatsapp_teste: z.number().min(0).max(1000).optional(),
         demo_acesso_texto: z.string().trim().max(500).nullable().optional(),
         lia_modo: z.enum(['desativado', 'figurix', 'agendamento']).optional(),
+        vendas_no_meu_numero: z.boolean().optional(),
       })
       .parse(req.body);
     if (body.whatsapp_telefone) {

@@ -1573,6 +1573,24 @@ export default function Master() {
                       </button>
                     ))}
                   </div>
+                  <div style={{ marginTop: 16 }}>
+                    <button
+                      className={(config as { vendas_no_meu_numero?: boolean }).vendas_no_meu_numero ? 'btn btn-primario' : 'btn'}
+                      onClick={() =>
+                        acao(
+                          async () => {
+                            const novo = !(config as { vendas_no_meu_numero?: boolean }).vendas_no_meu_numero;
+                            await api('/api/master/config', { method: 'PUT', body: JSON.stringify({ vendas_no_meu_numero: novo }) }, token);
+                            setConfig({ ...config, vendas_no_meu_numero: novo } as typeof config);
+                          },
+                          (config as { vendas_no_meu_numero?: boolean }).vendas_no_meu_numero ? 'Vendas voltaram pro número da Lia.' : 'Vendas usando teu número (só contatos da Lia que tu iniciares).',
+                        )
+                      }
+                    >
+                      {(config as { vendas_no_meu_numero?: boolean }).vendas_no_meu_numero ? '● Usando meu número' : 'Usar meu número enquanto a Lia não libera'}
+                    </button>
+                    <p className="muted" style={{ marginTop: 8 }}>Com isto ligado, o robô continua as conversas no <strong>teu número pessoal</strong> — mas só com contatos da Lia e só nas conversas que <strong>tu iniciares</strong>. Qualquer outra pessoa continua no silêncio. Com o modo Desativado, ele não responde nada. Quando a Meta aprovar a Lia, desliga aqui e tudo volta pro número dela.</p>
+                  </div>
                 </>
               ) : (
               <>
