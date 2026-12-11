@@ -211,6 +211,7 @@ export default function Master() {
   const [observacoes, setObservacoes] = useState<Record<string, string>>({});
   const [mesRelatorio, setMesRelatorio] = useState(() => new Date().toISOString().slice(0, 7));
   const [falhas24h, setFalhas24h] = useState<{ total: number; falhou: number; aguardando_janela: number } | null>(null);
+  const [numeroPlataforma, setNumeroPlataforma] = useState<Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean }>>([]);
   const [relatorio, setRelatorio] = useState<RelatorioWhatsapp | null>(null);
   const [novaEmpresa, setNovaEmpresa] = useState({
     nome_exibicao: '',
@@ -249,6 +250,9 @@ export default function Master() {
       api<RelatorioWhatsapp>(`/api/master/relatorio-whatsapp?mes=${mesRelatorio}`, {}, token),
       api<{ total: number; falhou: number; aguardando_janela: number }>('/api/master/whatsapp/falhas-24h', {}, token).catch(() => null),
     ]);
+    api<{ empresas: Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean }> }>('/api/master/numero-plataforma', {}, token)
+      .then((r) => setNumeroPlataforma(r.empresas ?? []))
+      .catch(() => undefined);
     setEmpresas(emps);
     setCarregandoEmpresas(false);
     setPagamentos(pags);
@@ -1165,6 +1169,33 @@ export default function Master() {
               </div>
             );
           })()}
+          {subAbaPagamentos === 'whatsapp' && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h2>Quem atende no meu número (51) 98947-7910</h2>
+              <p className="muted">Empresas ligadas ao teu WhatsApp da plataforma. Desativar tira a empresa da conversa do número sem apagar nada — reativa quando quiser. A Figurix conversa pelo roteiro do álbum: quem fala de álbum ou igreja cai direto nela.</p>
+              {numeroPlataforma.length === 0 && <p className="muted">Nenhuma empresa ligada ao número ainda.</p>}
+              {numeroPlataforma.map((e) => (
+                <div className="linha" key={e.id} style={{ justifyContent: 'space-between' }}>
+                  <span>
+                    <strong>{e.nome_exibicao}</strong> <span className="muted">/{e.slug}{e.demo ? ' · demonstração' : ''}{e.slug === 'figurix' ? ' · álbum' : ''}{e.atendente_ia_ativo ? ' · IA ligada' : ''}</span>
+                  </span>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      acao(
+                        async () => {
+                          await api(`/api/master/numero-plataforma/${e.id}`, { method: 'PUT', body: JSON.stringify({ ativo: !e.atende_no_numero }) }, token);
+                        },
+                        e.atende_no_numero ? `${e.nome_exibicao} saiu do teu número.` : `${e.nome_exibicao} voltou a atender no teu número.`,
+                      )
+                    }
+                  >
+                    {e.atende_no_numero ? 'Atende — desativar' : 'Desativada — ativar'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
 

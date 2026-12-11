@@ -1316,11 +1316,18 @@ export async function processarMensagemPerguntar(
 
   const perguntarEmpresa = async () => {
     await salvar(null, 'aguardando_empresa');
+    const botoes: BotaoWhatsapp[] = [];
+    if (figurix) botoes.push({ id: 'figurix:album', titulo: 'Álbum Bíblia Kids' });
+    for (const e of empresasReais) {
+      if (figurix && e.id === figurix.id) continue;
+      if (botoes.length >= 3) break;
+      botoes.push({ id: `demo_empresa:${e.id}`, titulo: tituloBotaoEmpresa(e.nome_exibicao) });
+    }
     await enviarInterativoMetaCloud(
       conexao,
       telefone,
-      'Oi! Aqui é o WhatsApp de demonstração da PlinWeb. Com qual empresa você quer falar?',
-      empresasReais.slice(0, 3).map((e) => ({ id: `demo_empresa:${e.id}`, titulo: tituloBotaoEmpresa(e.nome_exibicao) })),
+      figurix ? 'Oi! Você quer agendar um horário ou saber do Álbum Bíblia Kids?' : 'Oi! Aqui é o WhatsApp de demonstração da PlinWeb. Com qual empresa você quer falar?',
+      botoes,
     );
   };
 
@@ -1337,6 +1344,95 @@ export async function processarMensagemPerguntar(
         ? `Oi! Você quer conhecer as turmas e garantir sua vaga na ${empresa.nome_exibicao}?`
         : `Oi! Você quer agendar um horário no ${empresa.nome_exibicao}?`;
     await enviarInterativoMetaCloud(conexao, telefone, pergunta, botoes);
+  };
+
+  /* ---------- Figurix no número da plataforma ----------
+   * A empresa Figurix (álbum de figurinhas) conversa no mesmo número:
+   * quem fala de álbum/igreja cai no roteiro do álbum, não no agendamento.
+   * O roteiro apresenta, passa os preços decididos e chama o Christopher
+   * para fechar (alerta com link wa.me para ele continuar do número dele).
+   */
+  const figurix = empresasReais.find((e) => e.slug === 'figurix') ?? null;
+  const ehAssuntoAlbum = (t: string) => /(álbum|album|figurinha|figurix|igreja|ebd|bíblia|biblia)/i.test(t);
+
+  const alertarChristopherFigurix = async (resumo: string) => {
+    const destino = process.env.CHRISTOPHER_WHATSAPP ?? '5551989477910';
+    let enviado = await enviarTextoServicoMetaCloud(conexao, destino, resumo).then(() => true).catch(() => false);
+    if (!enviado) {
+      enviado = await enviarTemplateMetaCloud(conexao, destino, 'alerta_lead_lia', {
+        cliente: 'Figurix (álbum)',
+        servico: telefone,
+        profissional: 'quer fechar pedido de álbuns',
+      }).then(() => true).catch(() => false);
+    }
+    if (!enviado) {
+      try {
+        const { enviarEmail } = await import('./emailService');
+        await enviarEmail({ para: 'contato@pw.tec.br', assunto: `Figurix: igreja quer álbuns (${telefone})`, texto: resumo });
+      } catch (err) {
+        console.error('[figurix] falha ao alertar Christopher', err);
+      }
+    }
+  };
+
+  const figurixMenu = async () => {
+    if (!figurix) return;
+    await salvar(figurix.id, 'figurix');
+    await enviarInterativoMetaCloud(
+      conexao,
+      telefone,
+      'Oi! Aqui é o Figurix 📖 O Álbum Bíblia Kids tem 198 figurinhas das histórias da Bíblia (da Criação até Neemias), com checklist, feito à mão. Parte do lucro ajuda a levar álbuns para outras crianças: você compra, outra criança recebe. ❤️\n\nComo posso te ajudar?',
+      [
+        { id: 'figurix:precos', titulo: 'Preços e pacotes' },
+        { id: 'figurix:quero', titulo: 'Quero p/ minha igreja' },
+        { id: 'figurix:humano', titulo: 'Falar c/ Christopher' },
+      ],
+    );
+  };
+
+  const figurixPrecos = async () => {
+    if (!figurix) return;
+    await salvar(figurix.id, 'figurix');
+    await enviarInterativoMetaCloud(
+      conexao,
+      telefone,
+      'Os preços do Álbum Bíblia Kids:\n\n• 1 álbum: R$ 19,90\n• Igreja (20 álbuns ou mais): R$ 12,90 cada, com entrega pessoal gratuita no Vale dos Sinos (Taquara, Parobé, Novo Hamburgo e região)\n• Abaixo de 20, o frete é calculado pelo CEP, sem surpresa\n\nQuantas crianças são na tua turma?',
+      [
+        { id: 'figurix:quero', titulo: 'Quero p/ minha igreja' },
+        { id: 'figurix:humano', titulo: 'Falar c/ Christopher' },
+      ],
+    );
+  };
+
+  const figurixPedirQuantidade = async () => {
+    if (!figurix) return;
+    await salvar(figurix.id, 'figurix_qtd');
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Que bênção! 🙏 Me diz: quantas crianças são na turma e em qual cidade fica a igreja? Já passo para o Christopher separar os álbuns.');
+  };
+
+  const figurixEscalar = async (detalhe: string) => {
+    if (!figurix) return;
+    await salvar(figurix.id, 'figurix_humano');
+    await alertarChristopherFigurix(
+      [`Figurix: uma igreja quer álbuns 📖`, `Telefone: ${telefone}`, `Mensagem: ${detalhe}`, `Chama por aqui: https://wa.me/${telefone.replace(/\D/g, '')}`].join('\n'),
+    );
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já passei para o Christopher, que faz os álbuns. Ele te chama em seguida para combinar a entrega. 🙏');
+  };
+
+  const processarFigurix = async (textoFig: string, payloadFig: string): Promise<boolean> => {
+    if (!figurix) return false;
+    if (payloadFig === 'figurix:album' || payloadFig === 'figurix:menu') { await figurixMenu(); return true; }
+    if (payloadFig === 'figurix:precos') { await figurixPrecos(); return true; }
+    if (payloadFig === 'figurix:quero') { await figurixPedirQuantidade(); return true; }
+    if (payloadFig === 'figurix:humano') { await figurixEscalar('Pediu para falar com o Christopher.'); return true; }
+    const estado = conv?.estado ?? '';
+    if (estado === 'figurix_qtd') { await figurixEscalar(textoFig); return true; }
+    if (estado === 'figurix_humano') {
+      await enviarTextoServicoMetaCloud(conexao, telefone, 'O Christopher já foi avisado e te chama em seguida. 🙏');
+      return true;
+    }
+    if (estado === 'figurix' || ehAssuntoAlbum(textoFig)) { await figurixMenu(); return true; }
+    return false;
   };
 
   const responderComIa = async (empresa: EmpresaDoNumero, textoIa: string, payloadIa = ''): Promise<boolean> => {
@@ -1372,6 +1468,7 @@ export async function processarMensagemPerguntar(
   };
 
   if (payloadBotao) {
+    if (payloadBotao.startsWith('figurix:') && (await processarFigurix('', payloadBotao))) return true;
     // Botões do fluxo guiado do Atendente IA da empresa escolhida.
     if (payloadBotao.startsWith('ia_') && escolhida) {
       await responderComIa(escolhida, '', payloadBotao);
@@ -1380,6 +1477,7 @@ export async function processarMensagemPerguntar(
     if (payloadBotao.startsWith('demo_empresa:')) {
       const empresa = empresasReais.find((e) => e.id === payloadBotao.slice('demo_empresa:'.length));
       if (empresa) {
+        if (figurix && empresa.id === figurix.id) { await figurixMenu(); return true; }
         await salvar(empresa.id, 'aguardando_agendar');
         if (!(await responderComIa(empresa, 'Oi'))) await perguntarAgendar(empresa);
       }
@@ -1411,13 +1509,17 @@ export async function processarMensagemPerguntar(
   }
 
   const textoNorm = texto.trim().toLowerCase();
+  if (figurix && (conv?.estado ?? '').startsWith('figurix') && (await processarFigurix(texto, ''))) return true;
+  if (figurix && ehAssuntoAlbum(texto) && (await processarFigurix(texto, ''))) return true;
   if (!escolhida) {
     if (empresasReais.length === 1) {
+      if (figurix && empresasReais[0].id === figurix.id) { await figurixMenu(); return true; }
       await salvar(empresasReais[0].id, 'aguardando_agendar');
       if (!(await responderComIa(empresasReais[0], texto))) await perguntarAgendar(empresasReais[0]);
     } else await perguntarEmpresa();
     return true;
   }
+  if (figurix && escolhida.id === figurix.id) { await figurixMenu(); return true; }
   if (await responderComIa(escolhida, texto)) return true;
   if (/(^|\b)(sim|quero|agendar|marcar|hor[aá]rio|link)\b/.test(textoNorm)) {
     await enviarLink(escolhida);

@@ -338,6 +338,53 @@ router.get(
   }),
 );
 
+/* Empresas que atendem no número da plataforma (WhatsApp do Christopher).
+ * Desativar aqui tira a empresa do fluxo do número compartilhado sem
+ * apagar nada: a conexão volta a atender ao reativar. */
+async function idNumeroPlataforma(): Promise<string | null> {
+  const { data } = await db().from('whatsapp_conexoes').select('meta_phone_number_id');
+  const vendas = process.env.VENDAS_META_PHONE_NUMBER_ID ?? '';
+  const contagem = new Map<string, number>();
+  for (const c of data ?? []) {
+    const id = String(c.meta_phone_number_id ?? '');
+    if (!id || id === vendas) continue;
+    contagem.set(id, (contagem.get(id) ?? 0) + 1);
+  }
+  let melhor: string | null = null;
+  let maior = 0;
+  for (const [id, n] of contagem) if (n > maior) { maior = n; melhor = id; }
+  return melhor;
+}
+
+router.get(
+  '/numero-plataforma',
+  asyncHandler(async (_req, res) => {
+    const phoneId = await idNumeroPlataforma();
+    if (!phoneId) { res.json({ phone_number_id: null, empresas: [] }); return; }
+    const { data: conexoes, error } = await db().from('whatsapp_conexoes').select('empresa_id, status').eq('meta_phone_number_id', phoneId);
+    if (error) throw error;
+    const ids = (conexoes ?? []).map((c) => String(c.empresa_id));
+    const { data: empresas } = await db().from('empresas').select('id, slug, nome_exibicao, tipo, demo, atendente_ia_ativo').in('id', ids).order('criado_em', { ascending: true });
+    const statusPorEmpresa = new Map((conexoes ?? []).map((c) => [String(c.empresa_id), String(c.status ?? '')]));
+    res.json({
+      phone_number_id: phoneId,
+      empresas: (empresas ?? []).map((e) => ({ ...e, atende_no_numero: statusPorEmpresa.get(String(e.id)) !== 'desconectado' })),
+    });
+  }),
+);
+
+router.put(
+  '/numero-plataforma/:empresaId',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ ativo: z.boolean() }).parse(req.body);
+    const phoneId = await idNumeroPlataforma();
+    if (!phoneId) throw notFound('Número da plataforma não encontrado');
+    const { error } = await db().from('whatsapp_conexoes').update({ status: body.ativo ? 'conectado' : 'desconectado' }).eq('empresa_id', String(req.params.empresaId)).eq('meta_phone_number_id', phoneId);
+    if (error) throw error;
+    res.json({ ok: true, ativo: body.ativo });
+  }),
+);
+
 router.put(
   '/empresas/:id/atendente-ia',
   asyncHandler(async (req, res) => {
