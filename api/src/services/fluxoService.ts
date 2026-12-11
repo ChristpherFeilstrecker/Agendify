@@ -190,9 +190,57 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
     ],
   },
   {
+    chave: 'empresas_inicio',
+    grupo: 'empresas',
+    nome: 'Empresa inicia — o bot continua a conversa',
+    instrucoes_ia:
+      'A empresa chamou a cliente primeiro e você continua a conversa. Seja acolhedora, sem pressionar. Conforme o segmento escolhido: agendamento = ajudar a marcar horário; turmas = falar de aulas e mensalidade; produtos = falar dos produtos e da vitrine. Use somente dados reais da empresa.',
+    passos: [
+      {
+        id: 'abertura',
+        nome: 'Abertura (cliente respondeu)',
+        texto: 'Oi! 😊 Aqui é a atendente virtual do {empresa}. Que bom que tu respondeu! Como posso te ajudar hoje?',
+        botoes: [
+          { titulo: 'Agendamento', destino: 'seg_agendamento' },
+          { titulo: 'Aulas e mensalidade', destino: 'seg_turmas' },
+          { titulo: 'Produtos', destino: 'seg_produtos' },
+        ],
+      },
+      {
+        id: 'seg_agendamento',
+        nome: 'Segmento: agendamento',
+        texto: 'Perfeito! Quer agendar um horário com a gente?',
+        botoes: [
+          { titulo: 'Agendar atendimento', destino: 'agendar' },
+          { titulo: 'Tirar uma dúvida', destino: 'duvida' },
+          { titulo: 'Falar com a equipe', destino: 'equipe' },
+        ],
+      },
+      {
+        id: 'seg_turmas',
+        nome: 'Segmento: turmas',
+        texto: 'Que bom! 💪 Tu queres conhecer nossas aulas ou já és aluna e precisas de algo da mensalidade?',
+        botoes: [
+          { titulo: 'Agendar aula experimental', destino: 'agendar' },
+          { titulo: 'Tirar uma dúvida', destino: 'duvida' },
+          { titulo: 'Falar com a equipe', destino: 'equipe' },
+        ],
+      },
+      {
+        id: 'seg_produtos',
+        nome: 'Segmento: produtos',
+        texto: 'Oba! 🛍️ Tu queres ver nossos produtos ou já sabes o que procuras?',
+        botoes: [
+          { titulo: 'Tirar uma dúvida', destino: 'duvida' },
+          { titulo: 'Falar com a equipe', destino: 'equipe' },
+        ],
+      },
+    ],
+  },
+  {
     chave: 'empresas',
     grupo: 'empresas',
-    nome: 'Atendente das empresas — agendamento dos clientes',
+    nome: 'Cliente chama — agendamento dos clientes',
     instrucoes_ia:
       'Você é a atendente virtual da empresa, conversando com uma cliente que quer agendar ou tirar dúvida. Seja simpática, breve e clara. Use somente os serviços, preços e horários reais da empresa. Se não souber, ofereça falar com a equipe.',
     passos: [

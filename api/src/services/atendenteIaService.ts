@@ -171,7 +171,7 @@ async function contextoSalao(empresa: Empresa, nomeClienteConhecida?: string): P
     .join('\n');
 }
 
-async function chamarIa(contexto: string, historico: Array<{ papel: string; texto: string }>, mensagem: string, escolhas?: { profissionalNome?: string; servicoNome?: string }): Promise<{ resposta: RespostaIa; tokensEntrada: number; tokensSaida: number } | null> {
+async function chamarIa(contexto: string, historico: Array<{ papel: string; texto: string }>, mensagem: string, escolhas?: { profissionalNome?: string; servicoNome?: string; segmento?: string }): Promise<{ resposta: RespostaIa; tokensEntrada: number; tokensSaida: number } | null> {
   const chave = process.env.IA_API_KEY;
   if (!chave) return null;
   const url = process.env.IA_API_URL ?? 'https://api.openai.com/v1/chat/completions';
@@ -184,6 +184,7 @@ ${contexto}
 
 Você pode: responder dúvidas (preços, horários, endereço, serviços) e ajudar a agendar. Use acao "escalar" SOMENTE se a cliente pedir explicitamente para falar com uma pessoa, reclamar de algo, ou pedir algo que você não pode resolver (ex.: reembolso, problema com atendimento anterior). Negociação de dia/horário NUNCA é motivo para escalar — continue ajudando a agendar.
 
+${escolhas?.segmento ? `Segmento desta conversa (definido no fluxo "empresa inicia"): ${escolhas.segmento === 'turmas' ? 'aulas e mensalidade' : escolhas.segmento === 'produtos' ? 'produtos e vitrine' : 'agendamento de horário'}. Conduza a conversa nesse segmento.` : ''}
 ${escolhas?.servicoNome ? `A cliente já escolheu pelo menu: serviço "${escolhas.servicoNome}"${escolhas.profissionalNome ? ` com "${escolhas.profissionalNome}"` : ''}. Não pergunte de novo serviço/profissional — peça só o nome dela e o dia/horário desejado, e use esses nomes nos campos servico/profissional.` : ''}
 Para agendar, você precisa de: nome da cliente, serviço, profissional (se a cliente não escolher, pergunte a preferência ou sugira), data e hora. Peça o que faltar, uma coisa de cada vez. Quando tiver tudo, use acao "agendar" com os campos preenchidos (data no formato AAAA-MM-DD, hora HH:MM). O sistema vai mostrar a data exata para a cliente confirmar antes de agendar de verdade — nunca diga que já agendou.
 
@@ -301,10 +302,12 @@ async function tentarAgendar(empresa: Empresa, telefone: string, dados: Resposta
 /* ------------------------------------------------------------------ */
 
 interface FluxoIa {
-  etapa: 'menu' | 'profissional' | 'servico' | 'ia' | 'humano';
+  etapa: 'menu' | 'profissional' | 'servico' | 'ia' | 'humano' | 'inicio_empresa';
   pausado_ate?: string;
   profissional_id?: string;
   servico_id?: string;
+  /** Segmento escolhido no fluxo "empresa inicia": define como o bot continua. */
+  segmento?: 'agendamento' | 'turmas' | 'produtos';
   /** Agendamento proposto aguardando o "sim" da cliente (confirmação da data). */
   pendente?: { data: string; hora: string; nome_cliente?: string; servico?: string; profissional?: string; opcoes?: Array<{ data: string; hora: string }> };
   atualizado_em: string;
@@ -439,8 +442,19 @@ const PAUSA_HUMANO_HORAS = 8;
  */
 export async function pausarIaHumano(empresaId: string, telefone: string): Promise<void> {
   const supabase = db();
-  const { data: conversa } = await supabase.from('ia_conversas').select('historico').eq('empresa_id', empresaId).eq('telefone_cliente', telefone).maybeSingle();
+  const { data: conversa } = await supabase.from('ia_conversas').select('historico, fluxo').eq('empresa_id', empresaId).eq('telefone_cliente', telefone).maybeSingle();
   const historico = ((conversa?.historico as HistoricoIa | null) ?? []).slice(-12);
+  const fluxoAtual = (conversa as { fluxo?: FluxoIa | null } | null)?.fluxo ?? null;
+  // Empresa chamou primeiro (sem conversa em andamento): o bot continua
+  // quando a cliente responder, pelo fluxo "empresa inicia" — sem pausa.
+  const semEngajamento = !fluxoAtual && historico.length === 0;
+  if (semEngajamento) {
+    await salvarConversaIa(empresaId, telefone, historico, {
+      etapa: 'inicio_empresa',
+      atualizado_em: new Date().toISOString(),
+    });
+    return;
+  }
   await salvarConversaIa(empresaId, telefone, historico, {
     etapa: 'humano',
     pausado_ate: new Date(Date.now() + PAUSA_HUMANO_HORAS * 60 * 60_000).toISOString(),
@@ -511,6 +525,40 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
     }
 
     const clienteConhecida = await buscarClienteConhecido(empresa.id, telefone).catch(() => null);
+    // Empresa iniciou a conversa: o bot continua pelo fluxo editável
+    // "empresa inicia" — abertura com o comando de segmento.
+    if (fluxo?.etapa === 'inicio_empresa') {
+      const { carregarFluxo, passoDoFluxo, aplicarVariaveis } = await import('./fluxoService');
+      const fluxoInicio = await carregarFluxo('empresas_inicio').catch(() => null);
+      const idsSeg: Record<string, 'agendamento' | 'turmas' | 'produtos'> = { ia_seg_agendamento: 'agendamento', ia_seg_turmas: 'turmas', ia_seg_produtos: 'produtos' };
+      const passoSegId: Record<string, string> = { agendamento: 'seg_agendamento', turmas: 'seg_turmas', produtos: 'seg_produtos' };
+      const segmentoEscolhido = idsSeg[payloadBotao]
+        ?? (fluxoInicio ? (['agendamento', 'turmas', 'produtos'] as const).find((seg) => {
+            const passo = passoDoFluxo(fluxoInicio, 'abertura');
+            return passo?.botoes.some((b) => b.destino === passoSegId[seg] && b.titulo.trim().toLowerCase() === textoCliente.trim().toLowerCase());
+          }) : undefined);
+      if (!fluxo.segmento && segmentoEscolhido && fluxoInicio) {
+        const passo = passoDoFluxo(fluxoInicio, passoSegId[segmentoEscolhido]);
+        const textoSeg = passo?.texto.trim() ? aplicarVariaveis(passo.texto, { empresa: empresa.nome_exibicao, nome: clienteConhecida?.nome.split(' ')[0] ?? '' }) : 'Como posso te ajudar?';
+        const idsPorDestino: Record<string, string> = { agendar: 'ia_agendar', duvida: 'ia_duvida', equipe: 'ia_equipe' };
+        const botoes = (passo?.botoes.filter((b) => b.titulo.trim()) ?? []).slice(0, 3).map((b) => ({ id: idsPorDestino[b.destino] ?? 'ia_duvida', titulo: b.titulo.slice(0, 20) }));
+        if (botoes.length) await enviarBotoesIa(empresa, telefone, textoSeg, botoes);
+        else await enviarTexto(empresa, telefone, textoSeg);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoSeg }].slice(-12), { etapa: 'menu', segmento: segmentoEscolhido, atualizado_em: new Date().toISOString() });
+        return true;
+      }
+      if (!fluxo.segmento && fluxoInicio) {
+        const abertura = passoDoFluxo(fluxoInicio, 'abertura');
+        const textoAbertura = abertura?.texto.trim() ? aplicarVariaveis(abertura.texto, { empresa: empresa.nome_exibicao, nome: clienteConhecida?.nome.split(' ')[0] ?? '' }) : `Oi! Aqui é a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`;
+        const botoes = (abertura?.botoes.filter((b) => b.titulo.trim()) ?? []).slice(0, 3).map((b) => ({ id: `ia_seg_${b.destino.replace('seg_', '')}`, titulo: b.titulo.slice(0, 20) }));
+        if (botoes.length) await enviarBotoesIa(empresa, telefone, textoAbertura, botoes);
+        else await enviarTexto(empresa, telefone, textoAbertura);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoAbertura }].slice(-12), { etapa: 'inicio_empresa', atualizado_em: new Date().toISOString() });
+        return true;
+      }
+      fluxo = { etapa: 'menu', segmento: fluxo.segmento, atualizado_em: new Date().toISOString() };
+    }
+
     const irParaIa = async (mensagemIa: string, fluxoAtual: FluxoIa | null): Promise<boolean> => {
       // A cliente insistiu no dia+hora ("tem que ser quarta às 10"):
       // oferece a outra semana — "próxima quarta" é a mais perto,
@@ -608,10 +656,12 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         return true;
       }
       const contexto = await contextoSalao(empresa, clienteConhecida?.nome);
-      let escolhas: { profissionalNome?: string; servicoNome?: string } | undefined;
+      let escolhas: { profissionalNome?: string; servicoNome?: string; segmento?: string } | undefined;
+      if (fluxoAtual?.segmento) escolhas = { segmento: fluxoAtual.segmento };
       if (fluxoAtual?.servico_id || fluxoAtual?.profissional_id) {
         const [profs, servs] = await Promise.all([profissionaisAtivos(empresa.id), servicosDoProfissional(empresa.id, fluxoAtual.profissional_id)]);
         escolhas = {
+          ...escolhas,
           profissionalNome: profs.find((p) => p.id === fluxoAtual.profissional_id)?.nome,
           servicoNome: servs.find((sv) => sv.id === fluxoAtual.servico_id)?.nome,
         };

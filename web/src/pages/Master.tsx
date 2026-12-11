@@ -243,6 +243,7 @@ export default function Master() {
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
   const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
   const [subAbaBotMaster, setSubAbaBotMaster] = useState<'conversas' | 'modo' | 'contatos'>('contatos');
+  const [subAbaBotEmpresas, setSubAbaBotEmpresas] = useState<'inicio' | 'cliente'>('cliente');
   const [segmentoContatos, setSegmentoContatos] = useState<'igrejas' | 'agendamento' | 'turmas' | 'comercios'>('agendamento');
   const [linksCopiados, setLinksCopiados] = useState('');
   const [empresaLinks, setEmpresaLinks] = useState<EmpresaMaster | null>(null);
@@ -1517,7 +1518,7 @@ export default function Master() {
 
       {((aba === 'botmaster' && subAbaBotMaster === 'conversas') || aba === 'botempresas') && (() => {
         const grupoAtual = aba === 'botempresas' ? 'empresas' : 'master';
-        const fluxosGrupo = fluxos.filter((f) => (f.grupo ?? 'master') === grupoAtual);
+        const fluxosGrupo = fluxos.filter((f) => (f.grupo ?? 'master') === grupoAtual && (grupoAtual !== 'empresas' || (subAbaBotEmpresas === 'inicio' ? f.chave === 'empresas_inicio' : f.chave === 'empresas')));
         const fluxo = fluxosGrupo[fluxoSel] ?? fluxosGrupo[0];
         if (!fluxo) return <section><div className="card"><p className="muted">Carregando conversas…</p></div></section>;
         const passo = fluxo.passos[passoSel] ?? fluxo.passos[0];
@@ -1539,8 +1540,14 @@ export default function Master() {
         return (
           <section>
             <div className="card">
-              <h2>{grupoAtual === 'empresas' ? 'Bot Empresas — conversa de agendamento' : 'Conversas da Lia'}</h2>
-              <p className="muted">{grupoAtual === 'empresas' ? 'A conversa de quando os clientes chamam o telefone da empresa querendo agendar: saudação, botões e perguntas. Os serviços, profissionais e horários vêm de cada empresa automaticamente. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.' : 'As conversas da Lia: quando alguém chama ela e quando tu inicias a conversa e eles respondem. Cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.'}</p>
+              <h2>{grupoAtual === 'empresas' ? 'Bot Empresas' : 'Conversas da Lia'}</h2>
+              {grupoAtual === 'empresas' && (
+                <div className="subabas">
+                  <button className={subAbaBotEmpresas === 'inicio' ? 'ativa' : ''} onClick={() => { setSubAbaBotEmpresas('inicio'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Empresa inicia</button>
+                  <button className={subAbaBotEmpresas === 'cliente' ? 'ativa' : ''} onClick={() => { setSubAbaBotEmpresas('cliente'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Cliente chama</button>
+                </div>
+              )}
+              <p className="muted">{grupoAtual === 'empresas' ? (subAbaBotEmpresas === 'inicio' ? 'Quando a empresa chama a cliente primeiro e ela responde, o bot continua a conversa por aqui: a abertura traz o comando de segmento (agendamento, turmas ou produtos) que define como ele segue respondendo. Se a equipe responder no meio de uma conversa, o bot silencia por 8h como sempre. Salvou, já vale.' : 'A conversa de quando os clientes chamam o telefone da empresa querendo agendar: saudação, botões e perguntas. Os serviços, profissionais e horários vêm de cada empresa automaticamente. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.') : 'As conversas da Lia: quando alguém chama ela e quando tu inicias a conversa e eles respondem. Cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.'}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {fluxosGrupo.map((f, i) => (
                   <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
