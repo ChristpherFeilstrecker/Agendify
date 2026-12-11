@@ -672,7 +672,7 @@ export default function Admin() {
   let moduloTurmas = perfil?.tipo === 'turmas';
   let extraProdutos = false;
   if (perfil?.plano === 'completo') {
-    moduloTurmas = moduloTurmas || turmasExtra;
+    moduloTurmas = moduloTurmas || extrasEmpresa?.turmas !== false;
     extraProdutos = extrasEmpresa?.produtos !== false;
   } else if (perfil?.plano === 'intermediario') {
     if (perfil?.tipo === 'turmas') {
@@ -684,7 +684,9 @@ export default function Admin() {
     }
   }
   const ehTurmas = moduloTurmas;
-  const extraMensalidades = extrasEmpresa?.mensalidades ?? (perfil?.plano !== 'basico');
+  // Mensalidades faz parte do módulo de turmas (Christopher, 2026-12-11):
+  // Intermediário com produtos como adicional não vê mensalidades.
+  const extraMensalidades = moduloTurmas;
   const abasVisiveis = (bloqueada
     ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
@@ -2010,7 +2012,9 @@ export default function Admin() {
             <input type="number" min={1} max={50} value={formServ.vagas} onChange={(e) => setFormServ({ ...formServ, vagas: e.target.value })} />
             <p className="muted">1 = atendimento individual. Mais de 1 = turma (pilates, yoga, funcional): várias clientes no mesmo horário, até encher as vagas.</p>
             <label>
+{extraMensalidades && (<>
               <input type="checkbox" checked={formServ.aulaRegular} onChange={(e) => setFormServ({ ...formServ, aulaRegular: e.target.checked })} /> Aula regular (paga por mensalidade)
+              </>)}
             </label>
             <p className="muted">Para academias: a aula não tem preço por aula — o aluno paga a mensalidade e reserva a vaga. Combine com as vagas da turma e o Retorno semanal.</p>
             {Object.entries(formServ.profissionais).map(([profId, v]) => {

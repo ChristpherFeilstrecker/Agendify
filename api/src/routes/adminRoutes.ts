@@ -669,6 +669,20 @@ router.delete(
 /* ---------- Produtos (custo entra no financeiro: Intermediário e Completo) ---------- */
 const produtoSchema = z.object({ nome: z.string().trim().min(1), custo: z.number().min(0), preco_venda: z.number().min(0).nullable().optional(), estoque_qtd: z.number().min(0).nullable().optional(), estoque_minimo: z.number().min(0).optional(), disponivel_venda: z.boolean().optional() });
 
+// Mensalidades faz parte do módulo de turmas (Christopher, 2026-12-11).
+function exigirMensalidades(empresa: { plano: string; tipo?: string | null; extras?: { produtos?: boolean; turmas?: boolean } | null }): void {
+  if (empresa.tipo === 'turmas') return; // Turmas é o serviço principal.
+  if (!planoDe(empresa.plano).financeiro) {
+    throw forbidden('Mensalidades fazem parte do serviço de turmas, disponível nos planos Intermediário e Completo. Faça upgrade na aba Pagamento.');
+  }
+  if (empresa.plano === 'intermediario' && empresa.extras?.turmas !== true) {
+    throw forbidden('No Intermediário, mensalidades fazem parte do serviço adicional de turmas. Para usar, troque o adicional na aba Suporte ou suba para o Completo.');
+  }
+  if (empresa.plano === 'completo' && empresa.extras?.turmas === false) {
+    throw forbidden('O serviço de turmas (e suas mensalidades) está desativado. Ative na aba Suporte, em "Adicionar serviço adicional".');
+  }
+}
+
 function exigirProdutos(empresa: { plano: string; tipo?: string | null; extras?: { produtos?: boolean; turmas?: boolean } | null }): void {
   if (empresa.tipo === 'loja' || empresa.tipo === 'comercio') return; // Produtos é o serviço principal.
   if (!planoDe(empresa.plano).financeiro) {
