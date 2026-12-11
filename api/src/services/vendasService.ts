@@ -412,7 +412,7 @@ async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fl
 
 function variaveisFluxo(conversa: ConversaVendas): Record<string, string> {
   const qtd = conversa.fluxoQtd ?? 0;
-  const total = qtd >= 20 ? qtd * 12.9 : qtd * 19.9;
+  const total = qtd >= 20 ? qtd * 13.9 : qtd >= 10 ? qtd * 15.9 : qtd * 17.9;
   return {
     qtd: String(qtd),
     total: total.toFixed(2).replace('.', ','),
@@ -460,7 +460,7 @@ async function processarFigurixVendas(telefone: string, texto: string, conversa:
       const qtd = numero ? parseInt(numero, 10) : NaN;
       if (!Number.isNaN(qtd) && qtd > 0 && qtd <= 10000) {
         conversa.fluxoQtd = qtd;
-        await enviarPassoFluxo(telefone, conversa, 'figurix', qtd >= 20 ? 'qtd_ok' : 'qtd_menor', variaveisFluxo(conversa));
+        await enviarPassoFluxo(telefone, conversa, 'figurix', qtd >= 20 ? 'qtd_ok' : qtd >= 10 ? 'qtd_medio' : 'qtd_menor', variaveisFluxo(conversa));
         return;
       }
       // Sem número: provavelmente igreja/cidade — escala com o texto.
