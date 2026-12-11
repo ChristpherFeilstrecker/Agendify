@@ -35,6 +35,7 @@ router.post(
         whatsapp_telefone: z.string().trim().min(1, 'Informe o WhatsApp da empresa'),
         site_adicional: z.boolean().default(false),
         atendente_ia: z.boolean().default(false),
+        extras: z.object({ produtos: z.boolean().optional(), turmas: z.boolean().optional() }).optional(),
         dominio_tipo: z.enum(['plinweb', 'proprio']).optional(),
         dominio: z.string().trim().toLowerCase().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/).optional(),
         tema_site: z.enum(['a', 'c', 'd', 'e']).optional(),
@@ -50,6 +51,7 @@ router.post(
       // Até 2 meses grátis: o segundo mês é para quem pega Intermediário
       // ou Completo com site E atendente IA (a IA é paga desde o
       // primeiro mês, sem cortesia). Sem a IA, 1 mês.
+      extras: body.extras,
       teste_meses: (body.tipo === 'agendamento' || body.tipo === 'turmas') && body.plano !== 'basico' && body.site_adicional && body.atendente_ia ? 2 : 1,
     });
     recentes.push(agora);

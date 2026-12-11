@@ -4,9 +4,9 @@ import { api, mascaraTelefone } from '../api';
 import CampoSenha from '../components/CampoSenha';
 
 const PLANOS = [
-  { id: 'basico', nome: 'Básico', preco: 'R$ 19,90/mês', descricao: 'Agendamento, confirmação no WhatsApp, ficha da cliente e retorno recorrente' },
-  { id: 'intermediario', nome: 'Intermediário', preco: 'R$ 29,90/mês', descricao: 'Lembretes, financeiro, sinal via Pix, pacotes e mensagens automáticas' },
-  { id: 'completo', nome: 'Completo', preco: 'R$ 49,00/mês', descricao: 'Tudo do Intermediário + várias profissionais, lista de espera e comissões' },
+  { id: 'basico', nome: 'Básico', preco: 'R$ 19,90/mês', descricao: 'Só o seu serviço principal, sem serviços adicionais' },
+  { id: 'intermediario', nome: 'Intermediário', preco: 'R$ 29,90/mês', descricao: 'Seu serviço principal + 1 serviço adicional (produtos ou turmas), financeiro e lembretes' },
+  { id: 'completo', nome: 'Completo', preco: 'R$ 49,00/mês', descricao: 'Todos os serviços: agendamento, turmas e produtos, sem limite de profissionais' },
 ] as const;
 
 function slugDoNome(nome: string): string {
@@ -45,6 +45,7 @@ export default function Cadastro() {
   const [plano, setPlano] = useState(planoInicial);
   const [site, setSite] = useState(false);
   const [ia, setIa] = useState(false);
+  const [extras, setExtras] = useState<{ produtos: boolean; turmas: boolean }>({ produtos: false, turmas: false });
   const [dominioOpcao, setDominioOpcao] = useState<'nenhum' | 'plinweb' | 'proprio'>('nenhum');
   const [dominioNome, setDominioNome] = useState('');
   const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd' | 'e'>('a');
@@ -82,6 +83,7 @@ export default function Cadastro() {
           whatsapp_telefone: whatsapp,
           site_adicional: comAgenda && site,
           atendente_ia: comAgenda && plano !== 'basico' && ia,
+          extras: plano === 'basico' ? {} : extras,
           ...(site && dominioOpcao !== 'nenhum' && dominioNome.trim() ? { dominio_tipo: dominioOpcao, dominio: dominioNome.trim().toLowerCase() } : {}),
           tema_site: tipo === 'turmas' ? 'e' : temaSite,
           master: { nome_usuario: usuario, email, senha },
@@ -194,11 +196,33 @@ export default function Cadastro() {
           <label>WhatsApp da empresa</label>
           <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" required />
           <label>Plano</label>
-          <select value={plano} onChange={(e) => setPlano(e.target.value)}>
+          <select value={plano} onChange={(e) => { setPlano(e.target.value); if (e.target.value === 'basico') setExtras({ produtos: false, turmas: false }); }}>
             {PLANOS.map((p) => (
               <option key={p.id} value={p.id}>{p.nome} — {p.preco} · {p.descricao}</option>
             ))}
           </select>
+          {plano === 'basico' && (
+            <p className="muted">No Básico entra só o seu serviço principal ({tipo === 'turmas' ? 'turmas' : tipo === 'agendamento' ? 'agendamento' : 'produtos'}), sem serviços adicionais. Você pode mudar de plano depois, quando quiser.</p>
+          )}
+          {plano !== 'basico' && (
+            <>
+              <label>Gostaria de ativar algum serviço adicional?</label>
+              <p className="muted">{plano === 'intermediario' ? 'No Intermediário você pode ativar um serviço adicional além do principal. Escolha um:' : 'No Completo você pode ativar todos os serviços. Escolha os que quiser:'}</p>
+              {tipo !== 'turmas' && (
+                <label className="check-linha">
+                  <input type="checkbox" checked={extras.turmas} onChange={(e) => setExtras(plano === 'intermediario' ? { produtos: false, turmas: e.target.checked } : { ...extras, turmas: e.target.checked })} />
+                  Turmas — aulas em turma, alunos e mensalidades
+                </label>
+              )}
+              {tipo === 'agendamento' || tipo === 'turmas' ? (
+                <label className="check-linha">
+                  <input type="checkbox" checked={extras.produtos} onChange={(e) => setExtras(plano === 'intermediario' ? { turmas: false, produtos: e.target.checked } : { ...extras, produtos: e.target.checked })} />
+                  Produtos — estoque e venda de produtos
+                </label>
+              ) : null}
+              <p className="muted">Sem marcar nada, fica só o serviço principal. Dá para ativar depois também.</p>
+            </>
+          )}
           {comAgenda && (
             <>
               <label className="check-linha">

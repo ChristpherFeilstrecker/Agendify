@@ -31,6 +31,7 @@ export interface DadosCadastroEmpresa {
   dominio_tipo?: 'plinweb' | 'proprio';
   dominio?: string;
   tema_site?: 'a' | 'c' | 'd' | 'e';
+  extras?: { produtos?: boolean; turmas?: boolean };
   master: { nome_usuario: string; email: string; senha: string };
 }
 
@@ -44,6 +45,17 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     whatsapp = normalizarWhatsapp(dados.whatsapp_telefone);
     if (!whatsapp) throw badRequest('WhatsApp inválido: informe DDD + número');
   }
+  // Regra dos módulos: Básico = só o tipo principal; Intermediário = principal
+  // + 1 serviço adicional; Completo = todos. Pedido fora da regra é cortado.
+  const extrasPedidos = { produtos: dados.extras?.produtos === true, turmas: dados.extras?.turmas === true };
+  const extras: { produtos?: boolean; turmas?: boolean } = {};
+  if (dados.plano === 'completo') {
+    if (extrasPedidos.produtos) extras.produtos = true;
+    if (extrasPedidos.turmas) extras.turmas = true;
+  } else if (dados.plano === 'intermediario') {
+    if (extrasPedidos.turmas && dados.tipo !== 'turmas') extras.turmas = true;
+    else if (extrasPedidos.produtos) extras.produtos = true;
+  }
   const primeiroMesPago = primeiroMesPagoCalculado(new Date(), dados.teste_meses);
   const baseInsert = {
     slug,
@@ -56,6 +68,7 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     cor_secundaria: '#EC4899',
     ...(dados.site_adicional ? { site_adicional_ativo: true, site_ativado_em: new Date().toISOString() } : {}),
     ...(dados.atendente_ia ? { atendente_ia_ativo: true } : {}),
+    ...(Object.keys(extras).length ? { extras } : {}),
     ...(dados.dominio && dados.dominio_tipo ? { dominio: dados.dominio, dominio_tipo: dados.dominio_tipo, dominio_pendente: dados.dominio_tipo === 'plinweb', dominio_contratado_em: new Date().toISOString() } : {}),
   };
   let { data: empresa, error } = await db()
@@ -68,6 +81,10 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
     // como agendamento e o tipo é corrigido quando o script rodar.
     const retry = await db().from('empresas').insert({ ...baseInsert, tipo: 'agendamento' }).select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em').single();
     empresa = retry.data; error = retry.error;
+  }
+  if (error && Object.keys(extras).length && ((error as { code?: string }).code === 'PGRST204' || (error as { code?: string }).code === '42703')) {
+    const { extras: _extras, ...semExtras } = baseInsert as Record<string, unknown>;
+    ({ data: empresa, error } = await db().from('empresas').insert({ ...semExtras, tipo: dados.tipo ?? 'agendamento' }).select('id, slug, nome_exibicao, plano, whatsapp_telefone, teste_meses, primeiro_mes_pago, criado_em').single());
   }
   if (error && ((error as { code?: string }).code === 'PGRST204' || (error as { code?: string }).code === '42703')) {
     // Coluna tipo ainda não existe (script 50 pendente): cadastra sem ela.
