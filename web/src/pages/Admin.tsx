@@ -52,7 +52,7 @@ interface AgendaItem {
 }
 interface Produto { id: string; nome: string; custo: number; preco_venda?: number | null; estoque_qtd?: number | null; estoque_minimo?: number; disponivel_venda?: boolean }
 interface ComandaItem { id: string; tipo: string; descricao: string; quantidade: number; valor_unitario: number }
-interface Comanda { id: string; cliente_nome?: string | null; total: number; desconto: number; itens: ComandaItem[] }
+interface Comanda { id: string; cliente_nome?: string | null; total: number; desconto: number; desconto_produtos?: number; itens: ComandaItem[] }
 interface SinaisResumo { saldo_a_sacar: number; itens: Array<{ id: string; valor: number; taxa: number | null; status: string; pago_em: string | null; criado_em: string; cliente_nome: string | null; servico_nome: string | null }> }
 interface Financeiro { total: { servicos_concluidos: number; receita: number; custo_produtos: number; comissao: number; custo_whatsapp: number; taxa_cartao_pct?: number; receita_cartao?: number; custo_taxa_cartao?: number; despesas?: number; lucro: number }; por_dia: Array<{ dia: string; servicos: number; receita: number; custo_whatsapp: number; lucro: number }> }
 interface MensagemSuporte { id: string; mensagem: string; resposta: string | null; criado_em: string }
@@ -92,6 +92,19 @@ function SecaoSite({ titulo, opcional, aberta, aoAlternar, children }: { titulo:
       {aberta && <div className="secao-site-corpo">{children}</div>}
     </div>
   );
+}
+
+function dividirComandaUi(itens: ComandaItem[], descontoServicos: number, descontoProdutos: number) {
+  let servicos = 0;
+  let produtos = 0;
+  for (const i of itens) {
+    const valor = Number(i.quantidade) * Number(i.valor_unitario);
+    if (i.tipo === 'produto') produtos += valor;
+    else servicos += valor;
+  }
+  servicos = Math.max(0, servicos - descontoServicos);
+  produtos = Math.max(0, produtos - descontoProdutos);
+  return { servicos, produtos, total: servicos + produtos };
 }
 
 export default function Admin() {
@@ -173,7 +186,7 @@ export default function Admin() {
   const [suporteResposta, setSuporteResposta] = useState('');
   const [suporteDuvida, setSuporteDuvida] = useState('');
   const [horariosPico, setHorariosPico] = useState<Array<{ dia_semana: string; hora: string; total: number }> | null>(null);
-  const [caixaDia, setCaixaDia] = useState<{ total: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; forma_pagamento?: string }> } | null>(null);
+  const [caixaDia, setCaixaDia] = useState<{ total: number; total_servicos?: number; total_produtos?: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; servicos?: number; produtos?: number; forma_pagamento?: string }> } | null>(null);
   const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; telefone?: string; observacoes: string; data_nascimento: string; fotos?: string[] } | null>(null);
   useEffect(() => {
     if (!fichaCliente?.id) { setGastosCliente(null); return; }
@@ -1570,7 +1583,7 @@ export default function Admin() {
                   <div className="linha" key={item.id}>
                     <span>{item.descricao} ×{item.quantidade}</span>
                     <span>R$ {(Number(item.quantidade) * Number(item.valor_unitario)).toFixed(2).replace('.', ',')}
-                      <button className="btn btn-perigo" style={{ marginLeft: 8 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/comandas/${comanda.id}/itens/${item.id}`, { method: 'DELETE' }, token); setComanda({ ...comanda, itens: comanda.itens.filter((i) => i.id !== item.id), total: Math.max(0, comanda.itens.filter((i) => i.id !== item.id).reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item removido.')}>Remover</button>
+                      <button className="btn btn-perigo" style={{ marginLeft: 8 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/comandas/${comanda.id}/itens/${item.id}`, { method: 'DELETE' }, token); setComanda({ ...comanda, itens: comanda.itens.filter((i) => i.id !== item.id), total: dividirComandaUi(comanda.itens.filter((i) => i.id !== item.id), Number(comanda.desconto), Number(comanda.desconto_produtos ?? 0)).total }); }, 'Item removido.')}>Remover</button>
                     </span>
                   </div>
                 ))}
@@ -1580,17 +1593,29 @@ export default function Admin() {
                   <select id="comanda-produto" style={{ flex: 1 }}>
                     {produtos.map((prod) => <option key={prod.id} value={prod.id}>{prod.nome} — R$ {Number(prod.preco_venda ?? prod.custo).toFixed(2).replace('.', ',')}</option>)}
                   </select>
-                  <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('comanda-produto') as HTMLSelectElement; const prod = produtos.find((x) => x.id === sel.value); if (!prod) return; const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'produto', descricao: prod.nome, quantidade: 1, valor_unitario: Number(prod.preco_venda ?? prod.custo), produto_id: prod.id }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Produto adicionado.')}>Adicionar</button>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('comanda-produto') as HTMLSelectElement; const prod = produtos.find((x) => x.id === sel.value); if (!prod) return; const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'produto', descricao: prod.nome, quantidade: 1, valor_unitario: Number(prod.preco_venda ?? prod.custo), produto_id: prod.id }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: dividirComandaUi(itens, Number(comanda.desconto), Number(comanda.desconto_produtos ?? 0)).total }); }, 'Produto adicionado.')}>Adicionar</button>
                 </div>
                 </>)}
                 <label>Item avulso</label>
                 <div className="linha">
                   <input id="comanda-avulso-nome" placeholder="Ex.: Escova extra" style={{ flex: 1 }} />
                   <input id="comanda-avulso-valor" type="number" step="0.01" min={0} placeholder="R$" style={{ width: 90 }} />
-                  <button className="btn btn-secundario" onClick={() => acao(async () => { const nome = (document.getElementById('comanda-avulso-nome') as HTMLInputElement).value; const valor = Number((document.getElementById('comanda-avulso-valor') as HTMLInputElement).value); const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'outro', descricao: nome, quantidade: 1, valor_unitario: valor }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item adicionado.')}>Adicionar</button>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const nome = (document.getElementById('comanda-avulso-nome') as HTMLInputElement).value; const valor = Number((document.getElementById('comanda-avulso-valor') as HTMLInputElement).value); const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'outro', descricao: nome, quantidade: 1, valor_unitario: valor }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: dividirComandaUi(itens, Number(comanda.desconto), Number(comanda.desconto_produtos ?? 0)).total }); }, 'Item adicionado.')}>Adicionar</button>
                 </div>
-                <label>Desconto (R$)</label>
-                <input id="comanda-desconto" type="number" step="0.01" min={0} defaultValue={comanda.desconto} />
+                {(() => { const d = dividirComandaUi(comanda.itens, 0, 0); return (
+                  <div className="grade-campos grade-2">
+                    <div>
+                      <label>Desconto nos serviços (R$)</label>
+                      <input id="comanda-desconto" type="number" step="0.01" min={0} defaultValue={comanda.desconto} onChange={(e) => { const v = Number(e.target.value) || 0; setComanda({ ...comanda, desconto: v, total: dividirComandaUi(comanda.itens, v, Number(comanda.desconto_produtos ?? 0)).total }); }} />
+                      <p className="muted">Serviços: R$ {d.servicos.toFixed(2).replace('.', ',')}</p>
+                    </div>
+                    <div>
+                      <label>Desconto nos produtos (R$)</label>
+                      <input id="comanda-desconto-produtos" type="number" step="0.01" min={0} defaultValue={comanda.desconto_produtos ?? 0} onChange={(e) => { const v = Number(e.target.value) || 0; setComanda({ ...comanda, desconto_produtos: v, total: dividirComandaUi(comanda.itens, Number(comanda.desconto), v).total }); }} />
+                      <p className="muted">Produtos: R$ {d.produtos.toFixed(2).replace('.', ',')}</p>
+                    </div>
+                  </div>
+                ); })()}
                 <label>Forma de pagamento</label>
                 <select id="comanda-forma">
                   <option value="pix">Pix</option>
@@ -1602,7 +1627,7 @@ export default function Admin() {
                 {perfil?.plano === 'completo' && (<><label>Código do vale (se pagar com vale)</label><input id="comanda-vale" placeholder="VALE-XXXX0000" /></>)}
                 <p style={{ fontSize: 18 }}><strong>Total: R$ {Number(comanda.total).toFixed(2).replace('.', ',')}</strong></p>
                 <div className="acoes">
-                  <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Comanda fechada. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}. Reponha na aba Estoque.` : 'Comanda fechada!'); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Fechar comanda</button>
+                  <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; const descontoProdutos = Number((document.getElementById('comanda-desconto-produtos') as HTMLInputElement | null)?.value) || 0; const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto_servicos: desconto, desconto_produtos: descontoProdutos, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Comanda fechada. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}. Reponha na aba Estoque.` : 'Comanda fechada!'); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Fechar comanda</button>
                   <button className="btn btn-secundario" onClick={() => setComanda(null)}>Voltar</button>
                 </div>
               </div>
@@ -2364,6 +2389,7 @@ export default function Admin() {
           {caixaDia && (
             <div>
               <p><strong>Total de hoje: R$ {Number(caixaDia.total).toFixed(2).replace('.', ',')}</strong> ({caixaDia.comandas.length} comandas)</p>
+              <p className="muted">Serviços: R$ {Number(caixaDia.total_servicos ?? 0).toFixed(2).replace('.', ',')} · Produtos: R$ {Number(caixaDia.total_produtos ?? 0).toFixed(2).replace('.', ',')}</p>
               {Object.entries(caixaDia.por_forma).map(([forma, valor]) => (
                 <div className="linha" key={forma}><span>{forma === 'pix' ? 'Pix' : forma === 'cartao' ? 'Cartão' : forma === 'dinheiro' ? 'Dinheiro' : forma}</span><span>R$ {Number(valor).toFixed(2).replace('.', ',')}</span></div>
               ))}
@@ -2531,8 +2557,7 @@ export default function Admin() {
             <div className="card demonstrativo">
               <strong>Receitas</strong>
               <div className="linha"><span>Serviços</span><span>{formatarPreco(demonstrativo.receitas.servicos ?? 0)}</span></div>
-              <div className="linha"><span>Comandas (balcão)</span><span>{formatarPreco(demonstrativo.receitas.comandas ?? 0)}</span></div>
-              <div className="linha"><span>Produtos pelo link (incl. crediário)</span><span>{formatarPreco(demonstrativo.receitas.produtos_link ?? 0)}</span></div>
+              <div className="linha"><span>Produtos (balcão + link + crediário)</span><span>{formatarPreco(demonstrativo.receitas.produtos ?? 0)}</span></div>
               <div className="linha"><span>Pacotes</span><span>{formatarPreco(demonstrativo.receitas.pacotes ?? 0)}</span></div>
               <div className="linha"><span>Mensalidades</span><span>{formatarPreco(demonstrativo.receitas.mensalidades ?? 0)}</span></div>
               <div className="linha"><span><strong>Total de receitas</strong></span><span><strong>{formatarPreco(demonstrativo.receita_total)}</strong></span></div>

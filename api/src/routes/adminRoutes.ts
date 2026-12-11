@@ -1657,12 +1657,45 @@ const itemComandaSchema = z.object({
   servico_id: z.string().uuid().nullable().optional(),
 });
 
+// Separa a comanda em serviços e produtos (Christopher, 2026-12-11):
+// desconto de serviço só abate serviços; desconto de produto só abate produtos.
+function dividirComanda(
+  itens: Array<{ tipo?: string | null; quantidade: number; valor_unitario: number }>,
+  descontoServicos: number,
+  descontoProdutos: number,
+  descontoLegadoTotal = false,
+): { servicos: number; produtos: number; total: number } {
+  let subServicos = 0;
+  let subProdutos = 0;
+  for (const i of itens) {
+    const valor = Number(i.quantidade) * Number(i.valor_unitario);
+    if (i.tipo === 'produto') subProdutos += valor;
+    else subServicos += valor;
+  }
+  if (descontoLegadoTotal) {
+    // Comandas antigas (um desconto só): distribui proporcional aos subtotais.
+    const subtotal = subServicos + subProdutos;
+    const descTotal = Math.min(descontoServicos, subtotal);
+    const servicos = subtotal > 0 ? Math.max(0, subServicos - descTotal * (subServicos / subtotal)) : 0;
+    const produtos = subtotal > 0 ? Math.max(0, subProdutos - descTotal * (subProdutos / subtotal)) : 0;
+    return { servicos, produtos, total: servicos + produtos };
+  }
+  const servicos = Math.max(0, subServicos - descontoServicos);
+  const produtos = Math.max(0, subProdutos - descontoProdutos);
+  return { servicos, produtos, total: servicos + produtos };
+}
+
 async function recalcularComanda(comandaId: string): Promise<number> {
   const supabase = db();
-  const { data: itens } = await supabase.from('comanda_itens').select('quantidade, valor_unitario').eq('comanda_id', comandaId);
-  const { data: comanda } = await supabase.from('comandas').select('desconto').eq('id', comandaId).maybeSingle();
-  const subtotal = (itens ?? []).reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0);
-  const total = Math.max(0, subtotal - Number(comanda?.desconto ?? 0));
+  const { data: itens } = await supabase.from('comanda_itens').select('tipo, quantidade, valor_unitario').eq('comanda_id', comandaId);
+  const { data: comanda } = await supabase.from('comandas').select('*').eq('id', comandaId).maybeSingle();
+  const temColunaProdutos = comanda !== null && comanda !== undefined && 'desconto_produtos' in (comanda as Record<string, unknown>);
+  const { total } = dividirComanda(
+    (itens ?? []) as Array<{ tipo?: string | null; quantidade: number; valor_unitario: number }>,
+    Number((comanda as { desconto?: number } | null)?.desconto ?? 0),
+    Number((comanda as { desconto_produtos?: number } | null)?.desconto_produtos ?? 0),
+    !temColunaProdutos,
+  );
   await supabase.from('comandas').update({ total }).eq('id', comandaId);
   return total;
 }
@@ -1769,14 +1802,19 @@ router.post(
   '/:slug/comandas/:id/fechar',
   requireAba('agenda'),
   asyncHandler(async (req, res) => {
-    const body = z.object({ forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'pacote', 'vale', 'outro']), desconto: z.number().min(0).max(100000).optional(), vale_codigo: z.string().trim().max(40).optional() }).parse(req.body);
+    const body = z.object({ forma_pagamento: z.enum(['pix', 'cartao', 'dinheiro', 'pacote', 'vale', 'outro']), desconto: z.number().min(0).max(100000).optional(), desconto_servicos: z.number().min(0).max(100000).optional(), desconto_produtos: z.number().min(0).max(100000).optional(), vale_codigo: z.string().trim().max(40).optional() }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     exigirComandas(empresa);
     const supabase = db();
     const { data: comanda } = await supabase.from('comandas').select('*').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
     if (!comanda) throw notFound('Comanda não encontrada');
     if (comanda.status !== 'aberta') throw badRequest('Comanda já fechada');
-    if (body.desconto !== undefined) await supabase.from('comandas').update({ desconto: body.desconto }).eq('id', comanda.id);
+    const descServicos = body.desconto_servicos ?? body.desconto;
+    const descProdutos = body.desconto_produtos;
+    if (descServicos !== undefined || descProdutos !== undefined) {
+      const { error: erroDesc } = await supabase.from('comandas').update({ desconto: descServicos ?? 0, desconto_produtos: descProdutos ?? 0 }).eq('id', comanda.id);
+      if (erroDesc) await supabase.from('comandas').update({ desconto: (descServicos ?? 0) + (descProdutos ?? 0) }).eq('id', comanda.id);
+    }
     const total = await recalcularComanda(comanda.id);
     if (body.forma_pagamento === 'vale') {
       exigirVales(empresa);
@@ -1830,7 +1868,7 @@ router.get(
     const fim = adicionarMinutos(inicio, 24 * 60);
     const { data: comandas } = await db()
       .from('comandas')
-      .select('id, cliente_nome, total, forma_pagamento, fechado_em, comanda_itens(descricao, quantidade, valor_unitario)')
+      .select('*, comanda_itens(tipo, descricao, quantidade, valor_unitario)')
       .eq('empresa_id', empresa.id)
       .eq('status', 'fechada')
       .gte('fechado_em', inicio.toISOString())
@@ -1838,11 +1876,20 @@ router.get(
       .order('fechado_em');
     const porForma: Record<string, number> = {};
     let total = 0;
+    let totalServicos = 0;
+    let totalProdutos = 0;
+    const comandasDivididas = (comandas ?? []).map((c) => {
+      const itensC = ((c.comanda_itens as Array<{ tipo?: string | null; quantidade: number; valor_unitario: number }> | null) ?? []);
+      const divisao = dividirComanda(itensC, Number((c as { desconto?: number }).desconto ?? 0), Number((c as { desconto_produtos?: number }).desconto_produtos ?? 0), !('desconto_produtos' in (c as Record<string, unknown>)));
+      totalServicos += divisao.servicos;
+      totalProdutos += divisao.produtos;
+      return { ...c, servicos: divisao.servicos, produtos: divisao.produtos };
+    });
     for (const c of comandas ?? []) {
       porForma[c.forma_pagamento ?? 'outro'] = (porForma[c.forma_pagamento ?? 'outro'] ?? 0) + Number(c.total);
       total += Number(c.total);
     }
-    res.json({ data, total, por_forma: porForma, comandas: comandas ?? [] });
+    res.json({ data, total, total_servicos: totalServicos, total_produtos: totalProdutos, por_forma: porForma, comandas: comandasDivididas });
   }),
 );
 
@@ -2573,17 +2620,23 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
   let receitaCartao = 0;
   const cartaoPorDia = new Map<string, number>();
   let receitaComandas = 0;
+  let receitaComandasServicos = 0;
+  let receitaComandasProdutos = 0;
   try {
     const { data: comandasFechadas } = await supabase
       .from('comandas')
-      .select('total, fechado_em, forma_pagamento, comanda_itens(custo_unitario, quantidade)')
+      .select('*, comanda_itens(tipo, valor_unitario, custo_unitario, quantidade)')
       .eq('empresa_id', empresa.id)
       .eq('status', 'fechada')
       .gte('fechado_em', inicio.toISOString())
       .lt('fechado_em', fim.toISOString());
     for (const c of comandasFechadas ?? []) {
       const total = Number(c.total ?? 0);
-      const custoItens = ((c.comanda_itens as Array<{ custo_unitario: number; quantidade: number }> | null) ?? []).reduce((soma, i) => soma + Number(i.custo_unitario) * Number(i.quantidade), 0);
+      const itensC = ((c.comanda_itens as Array<{ tipo?: string | null; valor_unitario: number; custo_unitario: number; quantidade: number }> | null) ?? []);
+      const custoItens = itensC.reduce((soma, i) => soma + Number(i.custo_unitario) * Number(i.quantidade), 0);
+      const divisao = dividirComanda(itensC, Number((c as { desconto?: number }).desconto ?? 0), Number((c as { desconto_produtos?: number }).desconto_produtos ?? 0), !('desconto_produtos' in (c as Record<string, unknown>)));
+      receitaComandasServicos += divisao.servicos;
+      receitaComandasProdutos += divisao.produtos;
       receitaComandas += total;
       custoProdutos += custoItens;
       if (c.forma_pagamento === 'cartao') { receitaCartao += total; const diaCartao = new Date(new Date(c.fechado_em).getTime() - 3 * 60 * 60_000).toISOString().slice(0, 10); cartaoPorDia.set(diaCartao, (cartaoPorDia.get(diaCartao) ?? 0) + total); }
@@ -2744,7 +2797,7 @@ async function calcularFinanceiro(empresa: { id: string }, de: string, ate: stri
 
   return {
     concluidosQtd: (concluidos ?? []).length,
-    receita, receitaServicos, receitaComandas, receitaPacotes, receitaMensalidades,
+    receita, receitaServicos, receitaComandas, receitaComandasServicos, receitaComandasProdutos, receitaPacotes, receitaMensalidades,
     receitaReservas, receitaParcelas, custoProdutos, comissao, custoWhatsapp,
     totalDespesas, despesasPorCategoria, porDia,
     receitaCartao, custoTaxaCartao, taxaCartaoPct,
@@ -2972,13 +3025,14 @@ router.get(
       aPagar = (pendentes ?? []).reduce((soma, d) => soma + Number(d.valor ?? 0), 0);
     } catch { /* sem despesas ainda */ }
     const receitas = {
-      servicos: r.receitaServicos,
+      servicos: r.receitaServicos + r.receitaComandasServicos,
+      produtos: r.receitaComandasProdutos + r.receitaReservas + r.receitaParcelas,
       comandas: r.receitaComandas,
       produtos_link: r.receitaReservas + r.receitaParcelas,
       pacotes: r.receitaPacotes,
       mensalidades: r.receitaMensalidades,
     };
-    const receitaTotal = Object.values(receitas).reduce((soma, v) => soma + v, 0);
+    const receitaTotal = receitas.servicos + receitas.produtos + receitas.pacotes + receitas.mensalidades;
     const custos = {
       produtos: r.custoProdutos,
       comissoes: r.comissao,
