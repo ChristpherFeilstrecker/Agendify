@@ -196,7 +196,7 @@ export default function Cadastro() {
           <label>WhatsApp da empresa</label>
           <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" required />
           <label>Plano</label>
-          <select value={plano} onChange={(e) => { setPlano(e.target.value); if (e.target.value === 'basico') setExtras({ produtos: false, turmas: false }); }}>
+          <select value={plano} onChange={(e) => { setPlano(e.target.value); if (e.target.value === 'basico') setExtras({ produtos: false, turmas: false }); if (e.target.value === 'intermediario') setExtras((atual) => (atual.produtos && atual.turmas ? { produtos: false, turmas: true } : atual)); }}>
             {PLANOS.map((p) => (
               <option key={p.id} value={p.id}>{p.nome} — {p.preco} · {p.descricao}</option>
             ))}
