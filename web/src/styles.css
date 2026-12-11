@@ -660,6 +660,11 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .admin-lateral-sub { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 38px; border-left: 2px solid #ede9fe; padding-left: 8px; }
 .admin-lateral-sub button { font-size: 13px; padding: 6px 8px; }
 
+/* Sub-abas estilo fichário: abinhas de pasta ligadas ao conteúdo */
+.subabas-conteudo { display: flex; gap: 4px; align-items: flex-end; border-bottom: 1px solid var(--borda); padding: 0 2px; }
+.subabas-conteudo .btn { background: #f1eef8; color: var(--muted); border: 1px solid var(--borda); border-bottom: none; border-radius: 12px 12px 0 0; padding: 9px 16px; font-size: 14px; margin-bottom: -1px; position: relative; }
+.subabas-conteudo .btn:not(.btn-secundario) { background: #fff; color: var(--cor-primaria); font-weight: 700; border-bottom: 1px solid #fff; z-index: 1; box-shadow: 0 -3px 8px rgba(31,41,55,.05); }
+.subabas-conteudo .btn-secundario { background: #f1eef8; }
 @media (min-width: 1024px) { .subabas-conteudo { display: none !important; } }
 
 @media (min-width: 1024px) {
