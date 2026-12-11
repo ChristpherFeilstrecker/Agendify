@@ -327,7 +327,38 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       const querGospel = t === 'produtos gospel' || /(gospel|álbum|album|figurinha|figurix|bíblia|biblia|igreja|ebd)/.test(t);
       const querAgendamento = t === 'sistema de agendamento' || /(agendamento|sistema|plano|aplicativo)/.test(t);
       const querAtendente = t === 'falar com o atendente' || /(falar com|atendente|suporte|ajuda|problema)/.test(t);
-      const querRepresentante = t === 'quero ser representante' || /(representante|revender|vender a plinweb|trabalhar com vocês|trabalhar com voces)/.test(t);
+      const querRepresentante = t === 'quero ser representante' || t === 'ser representante' || /(representante|revender|vender a plinweb|trabalhar com vocês|trabalhar com voces)/.test(t);
+      const querOutros = t === 'outros';
+      const querDuvidas = t === 'tirar dúvidas' || t === 'tirar duvidas';
+      if (querOutros) {
+        conversa.aguardandoOutros = true;
+        conversa.aguardandoEscolha = false;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await enviarInterativoMetaCloud(conexao, telefone,
+          'Claro! O que tu precisas?',
+          [
+            { id: 'lia:atendente', titulo: 'Falar com o atendente' },
+            { id: 'lia:representante', titulo: 'Ser representante' },
+            { id: 'lia:duvidas', titulo: 'Tirar dúvidas' },
+          ]).catch((err) => console.error('[vendas] falha no menu Outros', err));
+        return;
+      }
+      if (querDuvidas) {
+        conversa.atendimentoIa = true;
+        conversa.aguardandoOutros = false;
+        conversa.aguardandoEscolha = false;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await enviarTextoServicoMetaCloud(conexao, telefone, 'Pode perguntar! 😊 Me diz tua dúvida que eu tento te responder por aqui.').catch((err) => console.error('[vendas] falha ao abrir dúvidas', err));
+        return;
+      }
+      if (conversa.aguardandoOutros && !querAtendente && !querRepresentante) {
+        // Respondeu fora das opções de Outros: silêncio e pausa 8h.
+        conversa.aguardandoOutros = false;
+        conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        return;
+      }
+      conversa.aguardandoOutros = false;
       if (querRepresentante) {
         conversa.representanteEtapa = 'dados';
         conversa.aguardandoEscolha = false;
@@ -357,14 +388,12 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       } else if (!conversa.aguardandoEscolha) {
         conversa.aguardandoEscolha = true;
         await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarListaMetaCloud(conexao, telefone,
-          'Oi! Eu sou a Lia, da PlinWeb 😊\n\nComo posso te ajudar?',
-          'Ver opções',
+        await enviarInterativoMetaCloud(conexao, telefone,
+          'Oi! Eu sou a Lia, da PlinWeb 😊\n\nVocê gostaria de contratar o nosso sistema de agendamento ou adquirir um dos nossos produtos gospel?',
           [
             { id: 'lia:agendamento', titulo: 'Sistema de agendamento' },
             { id: 'lia:gospel', titulo: 'Produtos gospel' },
-            { id: 'lia:atendente', titulo: 'Falar com o atendente' },
-            { id: 'lia:representante', titulo: 'Quero ser representante' },
+            { id: 'lia:outros', titulo: 'Outros' },
           ]).catch((err) => console.error('[vendas] falha na saudação de escolha', err));
         return;
       } else {

@@ -80,6 +80,8 @@ export interface ConversaVendas {
   atendimentoIa?: boolean;
   /** Fluxo "quero ser representante": aguardando nome/cidade/experiência. */
   representanteEtapa?: 'dados' | null;
+  /** Cliente tocou em "Outros": aguardando atendente/representante/dúvidas. */
+  aguardandoOutros?: boolean;
 }
 
 export interface BotaoResposta {
