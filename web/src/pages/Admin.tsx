@@ -2225,6 +2225,10 @@ export default function Admin() {
                   </div>
                 </div>
                 <div className="acoes">
+                  <label className="linha-switch" title="Ativo: o produto aparece para a cliente reservar no link de agendamento">
+                    <input type="checkbox" checked={!!prod.disponivel_venda} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto ativado: já aparece para venda no link.' : 'Produto desativado do link.')} />
+                    <span>Vender no link</span>
+                  </label>
                   <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Qtd" defaultValue={prod.estoque_qtd ?? ''} id={`estoque-qtd-${prod.id}`} />
                   <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Mínimo" defaultValue={prod.estoque_minimo ?? 0} id={`estoque-min-${prod.id}`} />
                   <button className="btn btn-secundario" onClick={() => acao(async () => { const qtd = (document.getElementById(`estoque-qtd-${prod.id}`) as HTMLInputElement).value; const min = (document.getElementById(`estoque-min-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ estoque_qtd: qtd === '' ? null : Number(qtd), estoque_minimo: Number(min) || 0 }) }, token); setProdutos(await api(`/api/admin/${slug}/produtos`, {}, token)); }, 'Estoque atualizado.')}>Salvar</button>
