@@ -402,6 +402,13 @@ async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fl
     await enviarTextoServicoMetaCloud(conexao, telefone, perguntaDia).catch((err) => console.error('[fluxo] falha ao perguntar dia da visita', err));
     return;
   }
+  if (destino === 'separar') {
+    conversa.pedidoEtapa = 'dados';
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    const qtdTxt = conversa.fluxoQtd ? ` os ${conversa.fluxoQtd} álbuns` : ' teus álbuns';
+    await enviarTextoServicoMetaCloud(conexao, telefone, `Combinado! 🙏 Eu produzo os álbuns por venda, então já vou deixar${qtdTxt} na produção. Me passa o nome da igreja, a cidade e o dia que fica bom pra entrega ou retirada.`).catch((err) => console.error('[pedido] falha ao pedir dados', err));
+    return;
+  }
   if (destino === 'fim') {
     conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
@@ -624,6 +631,66 @@ async function processarVisitaConversa(telefone: string, texto: string, conversa
   return true;
 }
 
+/** Pedido Figurix: dados → forma de pagamento → aviso pro Christopher produzir. */
+async function processarPedidoConversa(telefone: string, texto: string, conversa: ConversaVendas): Promise<boolean> {
+  if (!conversa.pedidoEtapa) return false;
+  const conexao = conexaoVendas();
+  if (!conexao) return true;
+  const t = texto.trim().toLowerCase();
+  if (conversa.pedidoEtapa === 'dados') {
+    conversa.pedidoDados = texto.slice(0, 500);
+    conversa.pedidoEtapa = 'forma';
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarInterativoMetaCloud(conexao, telefone, 'Perfeito, anotei! 😊 O pagamento é na retirada — tu preferes Pix ou cartão? Se quiseres pagar antes, também posso te mandar o QR do Pix por aqui.', [
+      { id: 'pedido:pix', titulo: 'Pix na retirada' },
+      { id: 'pedido:cartao', titulo: 'Cartão na retirada' },
+      { id: 'pedido:antes', titulo: 'Pagar antes no Pix' },
+    ]).catch((err) => console.error('[pedido] falha ao perguntar forma', err));
+    return true;
+  }
+  // forma
+  let forma: string | null = null;
+  if (/(antes|agora|qr|manda)/.test(t)) forma = 'pix_antes';
+  else if (/(cart[aã]o|credito|crédito)/.test(t)) forma = 'cartao_retirada';
+  else if (/pix/.test(t)) forma = 'pix_retirada';
+  if (!forma) {
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Só pra confirmar: Pix na retirada, cartão na retirada ou queres que eu te mande o QR pra pagar antes? 😊').catch((err) => console.error('[pedido] falha ao repetir forma', err));
+    return true;
+  }
+  const qtd = conversa.fluxoQtd ?? 0;
+  const total = qtd >= 20 ? qtd * 13.9 : qtd >= 10 ? qtd * 15.9 : qtd * 17.9;
+  const { criarCasoFila } = await import('./filaService');
+  let nomePedido: string | null = null;
+  try {
+    const { data: ct } = await db().from('lia_contatos').select('nome, telefone').limit(200);
+    const alvo = telefone.replace(/\D/g, '');
+    const achado = (ct ?? []).find((c: { telefone?: string }) => String(c.telefone ?? '').replace(/\D/g, '').endsWith(alvo.slice(-8))) as { nome?: string } | undefined;
+    nomePedido = achado?.nome ?? null;
+  } catch { /* segue sem nome */ }
+  const caso = await criarCasoFila({
+    telefone,
+    nome: nomePedido,
+    origem: 'pedido',
+    status: 'pedido_produzir',
+    pergunta: `Pedido: ${qtd} álbuns — R$ ${total.toFixed(2).replace('.', ',')} — pagamento: ${forma === 'pix_antes' ? 'Pix antes (QR enviado)' : forma === 'cartao_retirada' ? 'cartão na retirada' : 'Pix na retirada'}. Dados: ${conversa.pedidoDados ?? ''}`,
+    contexto: { qtd, total, forma, dados: conversa.pedidoDados ?? '' },
+  }).catch((err) => { console.error('[pedido] falha ao registrar', err); return null; });
+  conversa.pedidoEtapa = null;
+  conversa.pedidoDados = null;
+  conversa.fluxoPasso = null;
+  await salvarConversa(telefone, conversa, { marcarMensagem: true });
+  if (forma === 'pix_antes' && caso) {
+    const { enviarQrPedido } = await import('./filaService');
+    const ok = await enviarQrPedido(caso.id).catch(() => false);
+    await enviarTextoServicoMetaCloud(conexao, telefone, ok ? 'Te mandei o QR do Pix aí em cima 😊 Assim que o pagamento cair, te confirmo por aqui. E já vou deixar teus álbuns na produção — te aviso quando estiverem prontos. 🙏' : 'Vou te mandar o QR do Pix já já 😊 E já vou deixar teus álbuns na produção — te aviso quando estiverem prontos. 🙏').catch((err) => console.error('[pedido] falha ao confirmar pix antes', err));
+  } else {
+    const formaTxt = forma === 'cartao_retirada' ? 'no cartão' : 'no Pix';
+    await enviarTextoServicoMetaCloud(conexao, telefone, `Combinado! 🎉 Pedido anotado: ${qtd} álbuns, pagamento ${formaTxt} na retirada. Eu produzo por venda, então já vou deixar os teus na produção e te aviso aqui quando estiverem prontos. 🙏`).catch((err) => console.error('[pedido] falha ao confirmar', err));
+  }
+  if (!usarMeuNumeroCache) await alertarChristopher(telefone, conversa).catch((err) => console.error('[pedido] falha ao alertar', err));
+  return true;
+}
+
 /** Processa uma mensagem recebida no número de vendas. */
 export async function processarMensagemDeVendas(telefoneBruto: string, texto: string, opts?: { viaMeuNumero?: boolean }): Promise<void> {
   await vendasNoMeuNumeroAtivo();
@@ -642,6 +709,8 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
+  // Pedido em andamento (dados / forma de pagamento).
+  if (await processarPedidoConversa(telefone, texto, conversa)) return;
   // Visita em andamento (dia sugerido / aguardando Christopher / proposta).
   if (await processarVisitaConversa(telefone, texto, conversa)) return;
   // Fluxo representante: pessoa respondeu nome/cidade/experiência → passa pro Christopher.

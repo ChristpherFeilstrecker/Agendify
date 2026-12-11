@@ -1105,6 +1105,45 @@ router.get(
   }),
 );
 
+router.get(
+  '/pedidos',
+  asyncHandler(async (_req, res) => {
+    const { listarPedidos } = await import('../services/filaService');
+    res.json(await listarPedidos());
+  }),
+);
+
+router.post(
+  '/pedidos/:id/status',
+  asyncHandler(async (req, res) => {
+    const corpo = z.object({ status: z.enum(['pedido_pronto', 'pedido_entregue', 'pedido_cancelado']) }).parse(req.body);
+    const { atualizarStatusPedido } = await import('../services/filaService');
+    const ok = await atualizarStatusPedido(String(req.params.id), corpo.status);
+    if (!ok) { res.status(404).json({ erro: 'Pedido não encontrado.' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/pedidos/:id/qr',
+  asyncHandler(async (req, res) => {
+    const { gerarQrPedido } = await import('../services/filaService');
+    const qr = await gerarQrPedido(String(req.params.id));
+    if (!qr) { res.status(400).json({ erro: 'Não consegui gerar o QR (chave Pix configurada no Master?).' }); return; }
+    res.json(qr);
+  }),
+);
+
+router.post(
+  '/pedidos/:id/enviar-qr',
+  asyncHandler(async (req, res) => {
+    const { enviarQrPedido } = await import('../services/filaService');
+    const ok = await enviarQrPedido(String(req.params.id));
+    if (!ok) { res.status(400).json({ erro: 'Não consegui enviar o QR.' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
 router.post(
   '/visitas/:id/confirmar',
   asyncHandler(async (req, res) => {

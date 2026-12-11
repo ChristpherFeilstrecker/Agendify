@@ -214,6 +214,8 @@ export default function Master() {
   const [visitas, setVisitas] = useState<Array<{ id: string; telefone: string; nome?: string | null; pergunta: string; status: string; contexto?: { data_hora?: string; dia_sugerido?: string | null } | null; criado_em: string }>>([]);
   const [visitaData, setVisitaData] = useState<Record<string, string>>({});
   const [modalVisitas, setModalVisitas] = useState(false);
+  const [pedidos, setPedidos] = useState<Array<{ id: string; telefone: string; nome?: string | null; pergunta: string; status: string; contexto?: { qtd?: number; total?: number; forma?: string; dados?: string } | null; criado_em: string }>>([]);
+  const [qrPedido, setQrPedido] = useState<{ id: string; copiaCola: string; qrDataUrl: string; valor: number } | null>(null);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -493,6 +495,7 @@ export default function Master() {
     if ((aba === 'botmaster' || aba === 'botempresas') && sessao) void api<typeof fluxos>('/api/master/fluxos', {}, sessao.token).then((f) => { setFluxos(f); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosFila>('/api/master/fila', {}, sessao.token).then(setCasosFila).catch(() => undefined);
+    if (sessao) void api<typeof pedidos>('/api/master/pedidos', {}, sessao.token).then(setPedidos).catch(() => undefined);
     if (sessao) void api<typeof visitas>('/api/master/visitas', {}, sessao.token).then((vs) => {
       setVisitas(vs);
       const pendentes = vs.filter((v) => v.status === 'visita_pendente');
@@ -745,16 +748,34 @@ export default function Master() {
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
 
-      {modalVisitas && visitas.some((v) => v.status === 'visita_pendente') && (
+      {modalVisitas && (visitas.some((v) => v.status === 'visita_pendente') || pedidos.some((pd) => pd.status === 'pedido_produzir')) && (
         <div className="modal-fundo" onClick={() => setModalVisitas(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h3>🚗 Visita pra agendar</h3>
+            {pedidos.filter((pd) => pd.status === 'pedido_produzir').map((pd) => (
+              <p key={pd.id}>📦 <strong>{pd.nome ?? pd.telefone}</strong>: pedido de {pd.contexto?.qtd ?? '?'} álbuns pra produzir (R$ {(pd.contexto?.total ?? 0).toFixed(2).replace('.', ',')}).</p>
+            ))}
             {visitas.filter((v) => v.status === 'visita_pendente').map((v) => (
               <p key={v.id}><strong>{v.nome ?? v.telefone}</strong> topou uma visita sem compromisso. {v.pergunta}</p>
             ))}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="btn" onClick={() => { setModalVisitas(false); setAba('metas'); }}>Agendar agora</button>
               <button className="btn btn-secundario" onClick={() => setModalVisitas(false)}>Depois</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {qrPedido && (
+        <div className="modal-fundo" onClick={() => setQrPedido(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ textAlign: 'center' }}>
+            <h3>Pix de R$ {qrPedido.valor.toFixed(2).replace('.', ',')}</h3>
+            <img src={qrPedido.qrDataUrl} alt="QR Code Pix" style={{ width: 260, height: 260 }} />
+            <p className="muted">Mostra pro cliente escanear, ou manda no WhatsApp dele.</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button className="btn" onClick={() => void acao(async () => { await api(`/api/master/pedidos/${qrPedido.id}/enviar-qr`, { method: 'POST' }, token); }, 'QR enviado no WhatsApp do cliente.')}>Enviar no WhatsApp</button>
+              <button className="btn btn-secundario" onClick={() => { void navigator.clipboard?.writeText(qrPedido.copiaCola); }}>Copiar código</button>
+              <button className="btn btn-secundario" onClick={() => setQrPedido(null)}>Fechar</button>
             </div>
           </div>
         </div>
@@ -779,6 +800,19 @@ export default function Master() {
                 </>
               )}
               <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_cancelada' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita cancelada.')}>Cancelar</button>
+            </div>
+          ))}
+          <h3>Pedidos pra produzir</h3>
+          {pedidos.length === 0 && <p className="muted">Nenhum pedido. Quando um cliente fechar, o pedido aparece aqui com a quantidade pra produzir.</p>}
+          {pedidos.map((pd) => (
+            <div key={pd.id} className="linha-lista" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ flex: 1 }}><strong>{pd.nome ?? pd.telefone}</strong> · {pd.telefone}<br />
+                <span className="muted">{pd.contexto?.qtd ?? '?'} álbuns · R$ {(pd.contexto?.total ?? 0).toFixed(2).replace('.', ',')} · {pd.contexto?.forma === 'pix_antes' ? 'Pix antes' : pd.contexto?.forma === 'cartao_retirada' ? 'Cartão na retirada' : 'Pix na retirada'} · {pd.status === 'pedido_pronto' ? 'Pronto' : 'Produzir'}{pd.contexto?.dados ? ` · ${pd.contexto.dados}` : ''}</span>
+              </span>
+              <button className="btn btn-secundario" onClick={() => void acao(async () => { const qr = await api<{ copiaCola: string; qrDataUrl: string; valor: number }>(`/api/master/pedidos/${pd.id}/qr`, { method: 'POST' }, token); setQrPedido({ id: pd.id, ...qr }); }, 'QR gerado — mostra pro cliente escanear.')}>Gerar QR Pix</button>
+              {pd.status === 'pedido_produzir' && <button className="btn" onClick={() => void acao(async () => { await api(`/api/master/pedidos/${pd.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'pedido_pronto' }) }, token); setPedidos(await api<typeof pedidos>('/api/master/pedidos', {}, token)); }, 'Pedido pronto — cliente avisado no WhatsApp.')}>Marcar pronto</button>}
+              {pd.status === 'pedido_pronto' && <button className="btn" onClick={() => void acao(async () => { await api(`/api/master/pedidos/${pd.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'pedido_entregue' }) }, token); setPedidos(await api<typeof pedidos>('/api/master/pedidos', {}, token)); }, 'Pedido entregue. 🎉')}>Entregue</button>}
+              <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/pedidos/${pd.id}/status`, { method: 'POST', body: JSON.stringify({ status: 'pedido_cancelado' }) }, token); setPedidos(await api<typeof pedidos>('/api/master/pedidos', {}, token)); }, 'Pedido cancelado.')}>Cancelar</button>
             </div>
           ))}
           <h3>Visitas agendadas</h3>

@@ -196,3 +196,82 @@ export async function registrarDiaSugerido(visitaId: string, texto: string): Pro
 export async function marcarVisitaAgendada(visitaId: string): Promise<void> {
   await db().from('fila_atendimento').update({ status: 'visita_agendada' }).eq('id', visitaId);
 }
+
+/** Pedidos do Figurix (aba Metas): produzido por venda, pagamento na retirada. */
+export async function listarPedidos(): Promise<CasoFila[]> {
+  const { data, error } = await db()
+    .from('fila_atendimento')
+    .select('*')
+    .eq('origem', 'pedido')
+    .in('status', ['pedido_produzir', 'pedido_pronto'])
+    .order('criado_em', { ascending: true })
+    .limit(100);
+  if (error) return [];
+  return (data ?? []) as CasoFila[];
+}
+
+export async function atualizarStatusPedido(id: string, status: string): Promise<boolean> {
+  const { data: caso } = await db().from('fila_atendimento').select('*').eq('id', id).maybeSingle();
+  if (!caso) return false;
+  const c = caso as CasoFila;
+  await db().from('fila_atendimento').update({ status, ...(status === 'pedido_entregue' || status === 'pedido_cancelado' ? { resolvido_em: new Date().toISOString() } : {}) }).eq('id', id);
+  if (status === 'pedido_pronto') {
+    try {
+      const { conexaoVendasPublica } = await import('./vendasService');
+      const { enviarTextoServicoMetaCloud } = await import('./whatsappService');
+      const conexao = conexaoVendasPublica();
+      const qtd = (c.contexto?.qtd as number | undefined) ?? '';
+      if (conexao) await enviarTextoServicoMetaCloud(conexao, c.telefone, `Oi! Teus ${qtd} álbuns já estão prontos 😊 Me chama por aqui pra combinarmos a retirada/entrega. O pagamento é na retirada, tá? 🙏`);
+    } catch (err) {
+      console.error('[pedido] falha ao avisar cliente', err);
+    }
+  }
+  return true;
+}
+
+async function pixDoPedido(c: CasoFila): Promise<{ copiaCola: string; qrDataUrl: string; valor: number } | null> {
+  const { data: cfg } = await db().from('plataforma_config').select('pix_chave, pix_nome_recebedor, pix_cidade, nome_recebedor').eq('id', 1).maybeSingle();
+  const conf = cfg as { pix_chave?: string | null; pix_nome_recebedor?: string | null; pix_cidade?: string | null; nome_recebedor?: string | null } | null;
+  if (!conf?.pix_chave) return null;
+  const valor = Number(c.contexto?.total ?? 0);
+  if (!valor) return null;
+  const { gerarPixComValor } = await import('./pixService');
+  const pix = await gerarPixComValor({
+    chave: conf.pix_chave,
+    nomeRecebedor: conf.pix_nome_recebedor ?? conf.nome_recebedor ?? 'FIGURIX',
+    cidade: conf.pix_cidade ?? 'ROLANTE',
+    valor,
+    txid: `FIGURIX${c.id.slice(0, 8)}`,
+    descricao: `Album Biblia Kids ${String(c.contexto?.qtd ?? '')} un`,
+  });
+  return { copiaCola: pix.copia_cola, qrDataUrl: pix.qr_code_url, valor };
+}
+
+/** QR Pix do pedido para mostrar na tela (cliente escaneia do celular do Christopher). */
+export async function gerarQrPedido(id: string): Promise<{ copiaCola: string; qrDataUrl: string; valor: number } | null> {
+  const c = await buscarVisita(id);
+  if (!c) return null;
+  return pixDoPedido(c);
+}
+
+/** Envia o QR Pix do pedido no WhatsApp do cliente (quando ele quer pagar antes). */
+export async function enviarQrPedido(id: string): Promise<boolean> {
+  const c = await buscarVisita(id);
+  if (!c) return false;
+  const pix = await pixDoPedido(c);
+  if (!pix) return false;
+  const { conexaoVendasPublica } = await import('./vendasService');
+  const { enviarImagemMetaCloud, enviarTextoServicoMetaCloud } = await import('./whatsappService');
+  const conexao = conexaoVendasPublica();
+  if (!conexao) return false;
+  // Sobe o PNG do QR para o storage público e manda como imagem.
+  const QRCode = await import('qrcode');
+  const png = await QRCode.toBuffer(pix.copiaCola, { width: 480, margin: 1, errorCorrectionLevel: 'M' });
+  const caminho = `figurix-qr/${id}.png`;
+  await db().storage.from('imagens').upload(caminho, png, { contentType: 'image/png', upsert: true });
+  const { data: pub } = db().storage.from('imagens').getPublicUrl(caminho);
+  const valorTxt = pix.valor.toFixed(2).replace('.', ',');
+  await enviarImagemMetaCloud(conexao, c.telefone, pub.publicUrl, `Pix de R$ ${valorTxt} — Álbum Bíblia Kids 😊 É só escanear ou copiar o código abaixo. Assim que cair aqui, te confirmo.`);
+  await enviarTextoServicoMetaCloud(conexao, c.telefone, pix.copiaCola);
+  return true;
+}
