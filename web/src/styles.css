@@ -625,7 +625,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .grade-agenda-wrap { display: none; }
 .linha-destaque { outline: 2px solid var(--cor-primaria); outline-offset: 2px; border-radius: 8px; }
 @media (min-width: 1024px) {
-  .admin-container { max-width: 1680px; padding-left: 248px; padding-right: 28px; }
+  .admin-container { max-width: none; margin-left: 216px; padding-left: 24px; padding-right: 24px; }
   .admin-container .master-nav-inferior { display: none; }
   .admin-lateral { display: flex; flex-direction: column; gap: 2px; position: fixed; left: 0; top: 0; bottom: 0; width: 216px; background: #fff; border-right: 1px solid var(--borda); padding: 18px 12px; z-index: 40; overflow-y: auto; }
   .admin-lateral-empresa { font-weight: 700; font-size: 16px; padding: 2px 10px 14px; }
