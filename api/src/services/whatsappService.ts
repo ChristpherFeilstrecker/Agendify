@@ -1449,10 +1449,28 @@ export async function processarMensagemPerguntar(
     const estado = conv?.estado ?? '';
     if (estado === 'figurix_qtd') { await figurixEscalar(textoFig); return true; }
     if (estado === 'figurix_humano') {
-      await enviarTextoServicoMetaCloud(conexao, telefone, 'O Christopher já foi avisado e te chama em seguida. 🙏');
+      // Já escalado: silêncio total até o Christopher assumir (o eco da
+      // resposta dele no app renova a pausa de 8h). Passadas 8h sem ele
+      // assumir, o roteiro pode voltar a atender intenções claras.
+      const desde = conv?.ultima_pergunta_em;
+      if (!desde || Date.now() - new Date(desde).getTime() < 8 * 60 * 60_000) return true;
+      const t = textoFig.toLowerCase();
+      if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await figurixPrecos(); return true; }
+      if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await figurixPedirQuantidade(); return true; }
+      if (ehAssuntoAlbum(textoFig)) { await figurixMenu(); return true; }
       return true;
     }
-    if (estado === 'figurix' || ehAssuntoAlbum(textoFig)) { await figurixMenu(); return true; }
+    if (estado === 'figurix') {
+      // O menu já foi enviado e a pessoa não tocou em botão nenhum:
+      // texto livre com intenção clara de compra continua o roteiro;
+      // qualquer outra conversa é com o Christopher — encerra e pausa 8h.
+      const t = textoFig.toLowerCase();
+      if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await figurixPrecos(); return true; }
+      if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await figurixPedirQuantidade(); return true; }
+      await salvar(figurix.id, 'humano');
+      return true;
+    }
+    if (ehAssuntoAlbum(textoFig)) { await figurixMenu(); return true; }
     return false;
   };
 
