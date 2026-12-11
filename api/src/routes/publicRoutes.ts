@@ -721,7 +721,7 @@ router.get(
     // Produtos (empresas de comércio/loja): seção Nossos produtos mostra os marcados
     // como destaque (script 77); sem a coluna, mostra os disponíveis para venda.
     let produtosSite: unknown[] = [];
-    if (empresa.tipo === 'comercio' || empresa.tipo === 'loja') {
+    if ((empresa.tipo === 'comercio' || empresa.tipo === 'loja') && conteudo?.produtos_ativo !== false) {
       try {
         const base = db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true);
         let { data: produtosDb, error: erroDestaque } = await base.eq('destaque', true).order('criado_em');

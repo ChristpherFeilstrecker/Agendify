@@ -76,6 +76,7 @@ export default function ComercioApp() {
   const [financeiro, setFinanceiro] = useState<Financeiro | null>(null);
   const [aba, setAba] = useState<'venda' | 'produtos' | 'vitrine' | 'financeiro' | 'config'>('venda');
   const [vitrine, setVitrine] = useState<{ vitrine_ativa: boolean; pix: boolean; cartao: boolean; dinheiro: boolean; entrega_ativo: boolean; taxa_entrega: number; frete_gratis_acima: number | null }>({ vitrine_ativa: false, pix: true, cartao: true, dinheiro: true, entrega_ativo: false, taxa_entrega: 0, frete_gratis_acima: null });
+  const [produtosSiteAtivo, setProdutosSiteAtivo] = useState(true);
   const [reservas, setReservas] = useState<Reserva[]>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -159,6 +160,8 @@ export default function ComercioApp() {
     if (emp) setVitrine({ vitrine_ativa: emp.vitrine_ativa === true, pix: emp.formas?.pix !== false, cartao: emp.formas?.cartao !== false, dinheiro: emp.formas?.dinheiro !== false, entrega_ativo: emp.entrega?.entrega_ativo === true, taxa_entrega: emp.entrega?.taxa_entrega ?? 0, frete_gratis_acima: emp.entrega?.frete_gratis_acima ?? null });
     const lista = await api<Reserva[]>(`/api/v2/${slug}/reservas`, {}, token).catch(() => [] as Reserva[]);
     setReservas(lista);
+    const site = await api<{ conteudo?: { produtos_ativo?: boolean } | null }>(`/api/admin/${slug}/site`, {}, token).catch(() => null);
+    setProdutosSiteAtivo(site?.conteudo?.produtos_ativo !== false);
   }, [slug, token]);
 
   useEffect(() => {
@@ -499,6 +502,12 @@ export default function ComercioApp() {
           <div className="acoes">
             <button className="btn" onClick={() => void (async () => { try { await api(`/api/v2/${slug}/vitrine-config`, { method: 'PUT', body: JSON.stringify(vitrine) }, token); setAviso('Vitrine salva.'); } catch (err) { setErro((err as Error).message); } })()}>Salvar vitrine</button>
           </div>
+          <h3 style={{ marginTop: 20 }}>Produtos no site</h3>
+          <label className="check-linha">
+            <input type="checkbox" checked={produtosSiteAtivo} onChange={(e) => void (async () => { try { await api(`/api/admin/${slug}/site`, { method: 'PUT', body: JSON.stringify({ produtos_ativo: e.target.checked }) }, token); setProdutosSiteAtivo(e.target.checked); setAviso(e.target.checked ? 'Seção Nossos produtos ligada no site.' : 'Seção Nossos produtos desligada do site.'); } catch (err) { setErro((err as Error).message); } })()} />
+            Mostrar a seção "Nossos produtos" no site
+          </label>
+          <p className="muted">Com a seção ligada, aparecem no site os produtos marcados como "Destaque no site" abaixo. Desligue se não quiser mostrar produtos no site.</p>
           <h3 style={{ marginTop: 20 }}>Produtos na vitrine</h3>
           {produtos.map((p) => (
             <div className="linha" key={p.id}>

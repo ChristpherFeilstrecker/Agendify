@@ -4004,6 +4004,7 @@ const siteSchema = z.object({
   promocoes_ativo: z.boolean().optional(),
   combos_ativo: z.boolean().optional(),
   destaques_ativo: z.boolean().optional(),
+  produtos_ativo: z.boolean().optional(),
 });
 
 router.put(
