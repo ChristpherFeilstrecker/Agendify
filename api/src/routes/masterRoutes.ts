@@ -1074,7 +1074,7 @@ router.put(
               id: z.string().trim().min(1).max(40),
               nome: z.string().trim().min(1).max(80),
               texto: z.string().max(3000),
-              tipo: z.enum(['normal', 'pergunta_qtd']).optional(),
+              tipo: z.enum(['normal', 'pergunta_qtd', 'foto']).optional(),
               botoes: z.array(z.object({ titulo: z.string().trim().min(1).max(24), destino: z.string().trim().min(1).max(40) })).max(6),
             }),
           )
