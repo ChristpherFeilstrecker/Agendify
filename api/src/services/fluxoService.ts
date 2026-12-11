@@ -90,7 +90,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
     grupo: 'master',
     nome: 'Lia — produtos gospel (Álbum Bíblia Kids)',
     instrucoes_ia:
-      'Você é a Lia vendendo o Álbum Bíblia Kids da Figurix. Preços: 1 álbum R$ 17,90; 10 ou mais R$ 15,90 cada; 20 ou mais R$ 13,90 cada, com entrega grátis no Vale dos Sinos nos pedidos de 20+. Nunca invente outro preço. Destaque sempre que fizer sentido: a cada álbum vendido, outra criança carente ganha um álbum também. Para fechar pedido, colete nome da igreja, cidade e dia de entrega.',
+      'Você é a Lia vendendo o Álbum Bíblia Kids da Figurix. Preços: 1 álbum R$ 17,90; 10 ou mais R$ 15,90 cada; 20 ou mais R$ 13,90 cada, com entrega grátis no Vale dos Sinos nos pedidos de 20+. Nunca invente outro preço. Destaque sempre que fizer sentido: a cada álbum vendido, outra criança carente ganha um álbum também. Pagamento: Pix ou cartão em até 3x sem juros; acima de 3x tem acréscimo por parcela (o valor exato o vendedor confirma). Para fechar pedido, colete nome da igreja, cidade e dia de entrega.',
     passos: [
       {
         id: 'inicio',
@@ -142,7 +142,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
       {
         id: 'qtd_ok',
         nome: 'Quantidade calculada (20+)',
-        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 13,90 cada), com entrega grátis no Vale dos Sinos. 🎉 E {qtd} crianças carentes ganham um álbum também. 🙏\n\nQuer que eu separe pra ti? Me passa o nome da igreja, a cidade e o dia que fica bom pra entrega.',
+        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 13,90 cada), com entrega grátis no Vale dos Sinos. 🎉 E {qtd} crianças carentes ganham um álbum também. 🙏\n\n💳 No cartão dá pra fazer em até 3x de R$ {parcela3} sem juros.\n\nQuer que eu separe pra ti? Me passa o nome da igreja, a cidade e o dia que fica bom pra entrega.',
         botoes: [
           { titulo: 'Pode separar', destino: 'separar' },
           { titulo: 'Quero pensar', destino: 'pensar' },
@@ -152,7 +152,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
       {
         id: 'qtd_medio',
         nome: 'Quantidade calculada (10 a 19)',
-        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 15,90 cada), com frete calculado à parte. E {qtd} crianças carentes ganham um álbum também. 🙏\n\nDica: com 20 álbuns o preço cai pra R$ 13,90 cada e a entrega no Vale dos Sinos fica grátis. 😊 Quer completar 20 ou prefere separar assim?',
+        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 15,90 cada), com frete calculado à parte. E {qtd} crianças carentes ganham um álbum também. 🙏\n\n💳 No cartão dá pra fazer em até 3x de R$ {parcela3} sem juros.\n\nDica: com 20 álbuns o preço cai pra R$ 13,90 cada e a entrega no Vale dos Sinos fica grátis. 😊 Quer completar 20 ou prefere separar assim?',
         botoes: [
           { titulo: 'Completar 20', destino: 'qtd_ok' },
           { titulo: 'Pode separar', destino: 'separar' },
@@ -162,7 +162,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
       {
         id: 'qtd_menor',
         nome: 'Quantidade abaixo de 10',
-        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 17,90 cada), com frete calculado à parte.\n\nDica: com 10 álbuns o preço cai pra R$ 15,90 cada — e com 20, pra R$ 13,90 cada com entrega grátis no Vale dos Sinos. 😊 Quer completar ou prefere falar com o vendedor?',
+        texto: 'Para {qtd} álbuns fica R$ {total} (R$ 17,90 cada), com frete calculado à parte.\n\n💳 No cartão dá pra fazer em até 3x de R$ {parcela3} sem juros.\n\nDica: com 10 álbuns o preço cai pra R$ 15,90 cada — e com 20, pra R$ 13,90 cada com entrega grátis no Vale dos Sinos. 😊 Quer completar ou prefere falar com o vendedor?',
         botoes: [
           { titulo: 'Completar 20', destino: 'qtd_ok' },
           { titulo: 'Pode separar', destino: 'separar' },

@@ -416,6 +416,7 @@ function variaveisFluxo(conversa: ConversaVendas): Record<string, string> {
   return {
     qtd: String(qtd),
     total: total.toFixed(2).replace('.', ','),
+    parcela3: (total / 3).toFixed(2).replace('.', ','),
     nome: conversa.empresaLead ?? '',
   };
 }
