@@ -264,6 +264,7 @@ router.post(
         plano: z.enum(['basico', 'intermediario', 'completo']),
         whatsapp_telefone: z.string().trim().nullable().optional(),
         teste_meses: z.number().int().min(0).max(12).default(1),
+        extras: z.object({ produtos: z.boolean().optional(), turmas: z.boolean().optional() }).optional(),
         master: z.object({
           nome_usuario: z.string().trim().min(2, 'Informe o usuário do master'),
           email: z.string().email('E-mail do master inválido'),

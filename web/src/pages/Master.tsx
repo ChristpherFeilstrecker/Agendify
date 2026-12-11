@@ -223,6 +223,8 @@ export default function Master() {
     master_usuario: '',
     master_email: '',
     master_senha: '',
+    extra_produtos: false,
+    extra_turmas: false,
   });
   const [empresaCriada, setEmpresaCriada] = useState<{ slug: string; nome_exibicao: string } | null>(null);
   const [modalSenha, setModalSenha] = useState(false);
@@ -421,6 +423,7 @@ export default function Master() {
             slug: novaEmpresa.slug || undefined,
             plano: novaEmpresa.plano,
             tipo: novaEmpresa.tipo,
+            extras: novaEmpresa.plano === 'basico' ? {} : { produtos: novaEmpresa.extra_produtos, turmas: novaEmpresa.extra_turmas },
             whatsapp_telefone: novaEmpresa.whatsapp_telefone || null,
             teste_meses: Math.max(0, Math.min(12, Number(novaEmpresa.teste_meses) || 0)),
             master: {
@@ -434,7 +437,7 @@ export default function Master() {
       );
       setEmpresaCriada(r.empresa);
       setSubAbaEmpresas('consulta');
-      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', tipo: 'agendamento', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '' });
+      setNovaEmpresa({ nome_exibicao: '', slug: '', slugEditado: false, plano: 'basico', tipo: 'agendamento', whatsapp_telefone: '', teste_meses: '1', master_usuario: '', master_email: '', master_senha: '', extra_produtos: false, extra_turmas: false });
       await carregar();
     } catch (err) {
       tratarErro(err);
@@ -730,15 +733,35 @@ export default function Master() {
               />
               <label>Tipo de negócio</label>
               <select value={novaEmpresa.tipo} onChange={(e) => setNovaEmpresa((n) => ({ ...n, tipo: e.target.value }))}>
-                <option value="agendamento">Agendamento (salões, barbearias, academias)</option>
-                <option value="comercio">Comércio (fruteiras, ferragens, padarias, bares)</option>
+                <option value="agendamento">Agendamento (salões, barbearias, estética)</option>
+                <option value="turmas">Turmas (academias, aulas em turma)</option>
+                <option value="comercio">Produtos / comércio (fruteiras, ferragens, padarias, bares)</option>
               </select>
               <label>Plano</label>
-              <select value={novaEmpresa.plano} onChange={(e) => setNovaEmpresa((n) => ({ ...n, plano: e.target.value }))}>
+              <select value={novaEmpresa.plano} onChange={(e) => setNovaEmpresa((n) => ({ ...n, plano: e.target.value, extra_produtos: e.target.value === 'basico' ? false : n.extra_produtos, extra_turmas: e.target.value === 'basico' ? false : e.target.value === 'intermediario' && n.extra_produtos && n.extra_turmas ? false : n.extra_turmas }))}>
                 {PLANOS_OPCOES.map((p) => (
                   <option key={p.valor} value={p.valor}>{p.rotulo}</option>
                 ))}
               </select>
+              {novaEmpresa.plano === 'basico' && <p className="muted">Básico: só o serviço principal, sem serviços adicionais.</p>}
+              {novaEmpresa.plano !== 'basico' && (
+                <>
+                  <label>Serviço adicional (opcional)</label>
+                  <p className="muted">{novaEmpresa.plano === 'intermediario' ? 'Intermediário: um adicional além do principal.' : 'Completo: pode ativar os dois.'} Sem marcar, entra só o principal.</p>
+                  {novaEmpresa.tipo !== 'turmas' && (
+                    <label className="check-linha">
+                      <input type="checkbox" checked={novaEmpresa.extra_turmas} onChange={(e) => setNovaEmpresa((n) => ({ ...n, extra_turmas: e.target.checked, extra_produtos: n.plano === 'intermediario' ? false : n.extra_produtos }))} />
+                      Turmas — aulas em turma, alunos e mensalidades
+                    </label>
+                  )}
+                  {(novaEmpresa.tipo === 'agendamento' || novaEmpresa.tipo === 'turmas') && (
+                    <label className="check-linha">
+                      <input type="checkbox" checked={novaEmpresa.extra_produtos} onChange={(e) => setNovaEmpresa((n) => ({ ...n, extra_produtos: e.target.checked, extra_turmas: n.plano === 'intermediario' ? false : n.extra_turmas }))} />
+                      Produtos — estoque e venda de produtos
+                    </label>
+                  )}
+                </>
+              )}
               <label>WhatsApp da empresa (opcional, DDD + número)</label>
               <input value={novaEmpresa.whatsapp_telefone} onChange={(e) => setNovaEmpresa((n) => ({ ...n, whatsapp_telefone: e.target.value }))} placeholder="(51) 99999-9999" />
               <label>Meses de cortesia (período de teste grátis)</label>
