@@ -361,14 +361,17 @@ router.get(
   asyncHandler(async (_req, res) => {
     const phoneId = await idNumeroPlataforma();
     if (!phoneId) { res.json({ phone_number_id: null, empresas: [] }); return; }
-    const { data: conexoes, error } = await db().from('whatsapp_conexoes').select('empresa_id, status').eq('meta_phone_number_id', phoneId);
+    const { data: conexoes, error } = await db().from('whatsapp_conexoes').select('empresa_id, status, meta_phone_number_id');
     if (error) throw error;
-    const ids = (conexoes ?? []).map((c) => String(c.empresa_id));
-    const { data: empresas } = await db().from('empresas').select('id, slug, nome_exibicao, tipo, demo, atendente_ia_ativo').in('id', ids).order('criado_em', { ascending: true });
-    const statusPorEmpresa = new Map((conexoes ?? []).map((c) => [String(c.empresa_id), String(c.status ?? '')]));
+    const { data: empresas } = await db().from('empresas').select('id, slug, nome_exibicao, tipo, demo, atendente_ia_ativo').order('criado_em', { ascending: true });
+    const conexaoPorEmpresa = new Map((conexoes ?? []).map((c) => [String(c.empresa_id), c]));
     res.json({
       phone_number_id: phoneId,
-      empresas: (empresas ?? []).map((e) => ({ ...e, atende_no_numero: statusPorEmpresa.get(String(e.id)) !== 'desconectado' })),
+      empresas: (empresas ?? []).map((e) => {
+        const c = conexaoPorEmpresa.get(String(e.id));
+        const noNumero = Boolean(c && String(c.meta_phone_number_id ?? '') === phoneId);
+        return { ...e, no_numero: noNumero, atende_no_numero: noNumero && String(c?.status ?? '') !== 'desconectado' };
+      }),
     });
   }),
 );
@@ -379,7 +382,10 @@ router.put(
     const body = z.object({ ativo: z.boolean() }).parse(req.body);
     const phoneId = await idNumeroPlataforma();
     if (!phoneId) throw notFound('Número da plataforma não encontrado');
-    const { error } = await db().from('whatsapp_conexoes').update({ status: body.ativo ? 'conectado' : 'desconectado' }).eq('empresa_id', String(req.params.empresaId)).eq('meta_phone_number_id', phoneId);
+    const { error } = await db().from('whatsapp_conexoes').upsert(
+      { empresa_id: String(req.params.empresaId), meta_phone_number_id: phoneId, status: body.ativo ? 'conectado' : 'desconectado', atualizado_em: new Date().toISOString() },
+      { onConflict: 'empresa_id' },
+    );
     if (error) throw error;
     res.json({ ok: true, ativo: body.ativo });
   }),

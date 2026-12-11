@@ -211,7 +211,7 @@ export default function Master() {
   const [observacoes, setObservacoes] = useState<Record<string, string>>({});
   const [mesRelatorio, setMesRelatorio] = useState(() => new Date().toISOString().slice(0, 7));
   const [falhas24h, setFalhas24h] = useState<{ total: number; falhou: number; aguardando_janela: number } | null>(null);
-  const [numeroPlataforma, setNumeroPlataforma] = useState<Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean }>>([]);
+  const [numeroPlataforma, setNumeroPlataforma] = useState<Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean; no_numero?: boolean }>>([]);
   const [relatorio, setRelatorio] = useState<RelatorioWhatsapp | null>(null);
   const [novaEmpresa, setNovaEmpresa] = useState({
     nome_exibicao: '',
@@ -250,7 +250,7 @@ export default function Master() {
       api<RelatorioWhatsapp>(`/api/master/relatorio-whatsapp?mes=${mesRelatorio}`, {}, token),
       api<{ total: number; falhou: number; aguardando_janela: number }>('/api/master/whatsapp/falhas-24h', {}, token).catch(() => null),
     ]);
-    api<{ empresas: Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean }> }>('/api/master/numero-plataforma', {}, token)
+    api<{ empresas: Array<{ id: string; slug: string; nome_exibicao: string; tipo?: string | null; demo?: boolean; atendente_ia_ativo?: boolean; atende_no_numero: boolean; no_numero?: boolean }> }>('/api/master/numero-plataforma', {}, token)
       .then((r) => setNumeroPlataforma(r.empresas ?? []))
       .catch(() => undefined);
     setEmpresas(emps);
@@ -1186,11 +1186,11 @@ export default function Master() {
                         async () => {
                           await api(`/api/master/numero-plataforma/${e.id}`, { method: 'PUT', body: JSON.stringify({ ativo: !e.atende_no_numero }) }, token);
                         },
-                        e.atende_no_numero ? `${e.nome_exibicao} saiu do teu número.` : `${e.nome_exibicao} voltou a atender no teu número.`,
+                        e.atende_no_numero ? `${e.nome_exibicao} saiu do teu número.` : `${e.nome_exibicao} agora atende no teu número.`,
                       )
                     }
                   >
-                    {e.atende_no_numero ? 'Atende — desativar' : 'Desativada — ativar'}
+                    {e.atende_no_numero ? 'Atende — desativar' : e.no_numero ? 'Desativada — ativar' : 'Adicionar ao número'}
                   </button>
                 </div>
               ))}
