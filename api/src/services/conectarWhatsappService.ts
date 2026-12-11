@@ -49,20 +49,20 @@ const TEMPLATES_SALAO: TemplateSalao[] = [
   },
   {
     name: 'aniversario_cliente',
-    category: 'MARKETING',
+    category: 'UTILITY',
     body: 'Oi {{1}}! 🎉 Feliz aniversário! O {{2}} te deseja um dia maravilhoso. {{3}} É só responder esta mensagem que a gente te ajuda a agendar. 💜',
-    examples: ['Maria', 'Salão da Ana', 'Que tal se presentear com um horário essa semana?'],
+    examples: ['Maria', 'Salão da Ana', 'Desejamos muita saúde e alegria neste novo ano.'],
   },
   {
     name: 'retorno_cliente',
-    category: 'MARKETING',
+    category: 'UTILITY',
     body: 'Oi {{1}}! Sentimos sua falta aqui no {{3}} 💜 Já faz um tempo desde o seu último {{2}}. {{4}} É só responder por aqui ou usar nosso link de agendamento.',
-    examples: ['Maria', 'Corte feminino', 'Salão da Ana', 'Que tal agendar de novo?'],
+    examples: ['Maria', 'Corte feminino', 'Salão da Ana', 'Estamos à disposição quando você quiser voltar.'],
   },
   {
     name: 'avaliacao_google',
-    category: 'MARKETING',
-    body: 'Oi {{1}}! Obrigado pela visita ao {{3}} 💜 Sua opinião ajuda muito o nosso trabalho. Pode deixar uma avaliação rapidinha neste link: {{2}} — leva menos de 1 minuto. Agradecemos de coração!',
+    category: 'UTILITY',
+    body: 'Oi {{1}}! Obrigado pela visita ao {{3}} 💜 Sua opinião ajuda muito o nosso trabalho. Você pode deixar sua avaliação neste link: {{2}}. Agradecemos de coração!',
     examples: ['Maria', 'https://g.page/r/exemplo/review', 'Salão da Ana'],
   },
 ];

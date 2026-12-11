@@ -25,8 +25,8 @@ interface EmpresaAuto extends Empresa {
   retorno_frase?: string | null;
 }
 
-const FRASE_ANIVERSARIO_PADRAO = 'Que tal se presentear com um horário essa semana?';
-const FRASE_RETORNO_PADRAO = 'Que tal agendar de novo?';
+const FRASE_ANIVERSARIO_PADRAO = 'Desejamos muita saúde e alegria neste novo ano.';
+const FRASE_RETORNO_PADRAO = 'Estamos à disposição quando você quiser voltar.';
 
 function horaLocalSP(): number {
   return Number(
