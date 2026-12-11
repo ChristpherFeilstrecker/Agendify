@@ -1465,6 +1465,7 @@ export async function processarMensagemPerguntar(
       // texto livre com intenção clara de compra continua o roteiro;
       // qualquer outra conversa é com o Christopher — encerra e pausa 8h.
       const t = textoFig.toLowerCase();
+      if (/(falar com|atendente|humano|pessoa de verdade)/.test(t)) { await salvar(figurix.id, 'humano'); return true; }
       if (/(preç|valor|quanto|custa|pacote)/.test(t)) { await figurixPrecos(); return true; }
       if (/(quero|comprar|pedir|encomendar|separar|reservar)/.test(t)) { await figurixPedirQuantidade(); return true; }
       await salvar(figurix.id, 'humano');
@@ -1551,6 +1552,21 @@ export async function processarMensagemPerguntar(
   if (figurix && (conv?.estado ?? '').startsWith('figurix') && (await processarFigurix(texto, ''))) return true;
   if (figurix && ehAssuntoAlbum(texto) && (await processarFigurix(texto, ''))) return true;
   if (!escolhida) {
+    // A pergunta "agendar ou álbum?" já foi feita e a pessoa respondeu
+    // texto livre sem escolher: ela quer falar com o Christopher —
+    // encerra e pausa 8h, sem repetir a pergunta.
+    if (conv?.estado === 'aguardando_empresa') {
+      if (/(agendar|marcar|hor[aá]rio|corte|manicure|pedicure|unha|cabelo|barba|servi[çc]o)/.test(textoNorm)) {
+        const salao = empresasReais.find((e) => !figurix || e.id !== figurix.id);
+        if (salao) {
+          await salvar(salao.id, 'aguardando_agendar');
+          if (!(await responderComIa(salao, texto))) await perguntarAgendar(salao);
+          return true;
+        }
+      }
+      await salvar(null, 'humano');
+      return true;
+    }
     if (empresasReais.length === 1) {
       if (figurix && empresasReais[0].id === figurix.id) { await figurixMenu(); return true; }
       await salvar(empresasReais[0].id, 'aguardando_agendar');
@@ -1558,7 +1574,7 @@ export async function processarMensagemPerguntar(
     } else await perguntarEmpresa();
     return true;
   }
-  if (figurix && escolhida.id === figurix.id) { await figurixMenu(); return true; }
+  if (figurix && escolhida.id === figurix.id) { await processarFigurix(texto, ''); return true; }
   if (await responderComIa(escolhida, texto)) return true;
   if (/(^|\b)(sim|quero|agendar|marcar|hor[aá]rio|link)\b/.test(textoNorm)) {
     await enviarLink(escolhida);
