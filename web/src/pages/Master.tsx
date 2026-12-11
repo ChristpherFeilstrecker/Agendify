@@ -731,7 +731,7 @@ export default function Master() {
 
       {aba === 'empresas' && (
         <>
-          <div className="abas">
+          <div className="subabas">
             <button className={subAbaEmpresas === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaEmpresas('consulta')}>
               Consulta ({empresas.length})
             </button>
@@ -1009,7 +1009,7 @@ export default function Master() {
 
       {aba === 'pagamentos' && (
         <>
-          <div className="abas">
+          <div className="subabas">
             <button className={subAbaPagamentos === 'comprovantes' ? 'ativa' : ''} onClick={() => setSubAbaPagamentos('comprovantes')}>
               Comprovantes{pendentes.length > 0 ? ` (${pendentes.length})` : ''}
             </button>
