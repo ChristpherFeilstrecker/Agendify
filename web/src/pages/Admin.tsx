@@ -1130,7 +1130,6 @@ export default function Admin() {
                           { rotulo: 'Estoque e preços', ativa: secaoProdutosAberta === 'estoque', aoClicar: () => setSecaoProdutosAberta('estoque') },
                           { rotulo: 'Reservas de produtos', ativa: secaoProdutosAberta === 'reservas', aoClicar: () => setSecaoProdutosAberta('reservas') },
                           { rotulo: 'Vendas no balcão', ativa: secaoProdutosAberta === 'balcao', aoClicar: () => setSecaoProdutosAberta('balcao') },
-                          { rotulo: 'Formas de pagamento', ativa: secaoProdutosAberta === 'formas', aoClicar: () => setSecaoProdutosAberta('formas') },
                         ]
                       : [];
           return (
@@ -2295,7 +2294,6 @@ export default function Admin() {
             <button className={`btn ${secaoProdutosAberta === 'estoque' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('estoque')}>Estoque e preços</button>
             <button className={`btn ${secaoProdutosAberta === 'reservas' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('reservas')}>Reservas</button>
             <button className={`btn ${secaoProdutosAberta === 'balcao' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('balcao')}>Vendas no balcão</button>
-            <button className={`btn ${secaoProdutosAberta === 'formas' ? '' : 'btn-secundario'}`} onClick={() => setSecaoProdutosAberta('formas')}>Formas de pagamento</button>
           </div>
           <SecaoSite titulo="Cadastrar produto" aberta={secaoProdutosAberta === 'cadastro'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'cadastro' ? null : 'cadastro')}>
           <label>Nome do produto</label>
@@ -2395,7 +2393,7 @@ export default function Admin() {
               <FinanceiroMensalTurmas slug={slug ?? ''} token={token ?? ''} />
             </SecaoSite>
           )}
-          <SecaoSite titulo="Formas de pagamento aceitas" aberta={secaoProdutosAberta === 'formas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'formas' ? null : 'formas')}>
+          <SecaoSite titulo="Formas de pagamento aceitas" aberta={secaoFinanceiroAberta === 'formas'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'formas' ? null : 'formas')}>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.pix} onChange={(e) => setFormasVenda({ ...formasVenda, pix: e.target.checked })} /> Pix (a cliente recebe o código para pagar)</label>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.cartao} onChange={(e) => setFormasVenda({ ...formasVenda, cartao: e.target.checked })} /> Cartão na retirada</label>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.dinheiro} onChange={(e) => setFormasVenda({ ...formasVenda, dinheiro: e.target.checked })} /> Dinheiro na retirada</label>
