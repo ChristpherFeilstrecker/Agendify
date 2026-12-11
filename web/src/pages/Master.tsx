@@ -202,6 +202,7 @@ export default function Master() {
     ],
   };
   const [editandoContato, setEditandoContato] = useState<string | null>(null);
+  const [casosFila, setCasosFila] = useState<Array<{ id: string; telefone: string; nome?: string | null; origem: string; pergunta: string; criado_em: string }>>([]);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -472,6 +473,7 @@ export default function Master() {
     if (aba === 'tutoriais') void carregarTutoriais();
     if (aba === 'dominios' && sessao) void api<{ dominios: typeof dominios }>('/api/master/dominios', {}, sessao.token).then((r) => setDominios(r.dominios)).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
+    if (aba === 'suporte' && sessao) void api<typeof casosFila>('/api/master/fila', {}, sessao.token).then(setCasosFila).catch(() => undefined);
     if (aba === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
     if (aba === 'representantes' && sessao) void api<typeof representantes>('/api/master/representantes', {}, sessao.token).then(setRepresentantes).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1485,6 +1487,27 @@ export default function Master() {
 
       {aba === 'suporte' && (
         <section>
+          <div className="card">
+            <h2>Fila do Dovakin</h2>
+            <p className="muted">Perguntas que a IA da Lia não soube responder. O Dovakin revisa a fila a cada 15 minutos: responde pelo número da Lia se conseguir resolver, e só escala para você se não conseguir. Caso parado há mais de 1 hora escala sozinho.</p>
+          </div>
+          {casosFila.length === 0 && <div className="card"><p className="muted">Fila vazia. 🎉</p></div>}
+          {casosFila.map((caso) => (
+            <div className="card" key={caso.id}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <strong>{caso.nome ?? caso.telefone}</strong>
+                <span className="pill">Aguardando revisão</span>
+              </div>
+              <p className="muted">{new Date(caso.criado_em).toLocaleString('pt-BR')} · {caso.telefone} · origem: {caso.origem}</p>
+              <p><strong>Pergunta:</strong> {caso.pergunta}</p>
+              <label>Resposta (vai pelo WhatsApp da Lia)</label>
+              <textarea id={`fila-resposta-${caso.id}`} rows={3} style={{ width: '100%' }} />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <button className="btn" onClick={() => void acao(async () => { const texto = (document.getElementById(`fila-resposta-${caso.id}`) as HTMLTextAreaElement).value; await api(`/api/master/fila/${caso.id}/responder`, { method: 'POST', body: JSON.stringify({ texto }) }, sessao!.token); setCasosFila(await api('/api/master/fila', {}, sessao!.token)); }, 'Resposta enviada pela Lia.')}>Responder pela Lia</button>
+                <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/fila/${caso.id}/escalar`, { method: 'POST', body: JSON.stringify({}) }, sessao!.token); setCasosFila(await api('/api/master/fila', {}, sessao!.token)); }, 'Caso escalado para você.')}>Escalar para mim</button>
+              </div>
+            </div>
+          ))}
           <div className="card">
             <h2>Casos de suporte</h2>
             <p className="muted">Dúvidas que a IA de suporte não resolveu. Responda o salão, marque como resolvido — e quando gravar o vídeo do assunto, marque "Vídeo criado" para a IA passar a resolver sozinha.</p>

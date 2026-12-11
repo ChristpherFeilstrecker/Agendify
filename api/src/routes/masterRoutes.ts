@@ -1021,6 +1021,37 @@ const uploadVideo = multer({
   },
 });
 
+/* ---------- Fila do Dovakin (casos da Lia aguardando revisão) ---------- */
+router.get(
+  '/fila',
+  asyncHandler(async (req, res) => {
+    const { listarCasosFila } = await import('../services/filaService');
+    res.json(await listarCasosFila(typeof req.query.status === 'string' ? req.query.status : 'pendente'));
+  }),
+);
+
+router.post(
+  '/fila/:id/responder',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ texto: z.string().trim().min(1).max(4000) }).parse(req.body);
+    const { responderCasoFila } = await import('../services/filaService');
+    const ok = await responderCasoFila(String(req.params.id), body.texto);
+    if (!ok) { res.status(400).json({ erro: 'Não foi possível responder (número da Lia conectado?)' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/fila/:id/escalar',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ motivo: z.string().trim().max(500).optional() }).parse(req.body ?? {});
+    const { escalarCasoFila } = await import('../services/filaService');
+    const ok = await escalarCasoFila(String(req.params.id), body.motivo ?? undefined);
+    if (!ok) { res.status(404).json({ erro: 'Caso não encontrado' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
 /* ---------- Casos de suporte (dúvidas que viram tutorial) ---------- */
 router.get(
   '/suporte-casos',

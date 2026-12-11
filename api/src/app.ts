@@ -84,7 +84,11 @@ if (require.main === module) {
         }
       } catch (err) {
         console.error('Fila WhatsApp: erro no ciclo', err instanceof Error ? err.message : err);
-      } finally {
+      }
+      try {
+        const { verificarSlaFila } = await import('./services/filaService');
+        await verificarSlaFila();
+      } catch { /* fila ainda sem tabela */ } finally {
         processando = false;
       }
     };

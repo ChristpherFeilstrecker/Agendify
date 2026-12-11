@@ -276,6 +276,28 @@ async function processarFigurixVendas(telefone: string, texto: string, conversa:
   await menu();
 }
 
+/** Conexão do número de vendas para outros serviços (fila do Dovakin). */
+export function conexaoVendasPublica() {
+  return conexaoVendas();
+}
+
+/** Libera a conversa após resposta da fila: Lia volta a atender com IA. */
+export async function liberarConversaFila(telefone: string): Promise<void> {
+  const { conversa } = await carregarConversa(telefone);
+  conversa.pausadoAte = null;
+  conversa.atendimentoIa = true;
+  conversa.filaPendente = false;
+  await salvarConversa(telefone, conversa, { marcarMensagem: true });
+}
+
+/** Alerta de caso escalado da fila para o Christopher. */
+export async function alertarChristopherFila(telefone: string, nome: string | null, pergunta: string, motivo: string): Promise<void> {
+  const { conversa } = await carregarConversa(telefone);
+  conversa.motivoHandoff = `Fila: ${pergunta.slice(0, 300)} (${motivo})`;
+  if (nome && !conversa.empresaLead) conversa.empresaLead = nome;
+  await alertarChristopher(telefone, conversa);
+}
+
 /** Confirmação de cadastro de representante no WhatsApp, pelo número da Lia. */
 export async function enviarConfirmacaoRepresentante(nome: string, codigo: string, whatsapp: string): Promise<boolean> {
   const conexao = conexaoVendas();
@@ -332,6 +354,25 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       return;
     }
     conversa.atendimentoIa = false;
+    const pediuHumano = /(falar com|atendente|humano|técnico|tecnico|pessoa de verdade)/.test(t);
+    if (!pediuHumano) {
+      // Fila do Dovakin: ele revisa antes de escalar para o Christopher.
+      const { criarCasoFila } = await import('./filaService');
+      const caso = await criarCasoFila({
+        telefone,
+        nome: conversa.empresaLead,
+        origem: 'lia',
+        pergunta: texto,
+        contexto: { motivoHandoff: conversa.motivoHandoff ?? null },
+      }).catch(() => null);
+      if (caso) {
+        conversa.filaPendente = true;
+        conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await enviarTextoServicoMetaCloud(conexao, telefone, 'Boa pergunta! 😊 Vou verificar isso direitinho e já te retorno por aqui, tá?').catch((err) => console.error('[vendas] falha ao avisar fila', err));
+        return;
+      }
+    }
     conversa.motivoHandoff = `Atendimento: ${texto.slice(0, 200)}`;
     conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
