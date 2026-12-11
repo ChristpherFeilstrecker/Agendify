@@ -120,7 +120,22 @@ async function enviarTexto(empresa: Empresa, telefone: string, texto: string): P
   await processarFilaEmpresa(empresa.id).catch((err) => console.error('[atendente-ia] falha na fila', err));
 }
 
-async function contextoSalao(empresa: Empresa): Promise<string> {
+
+/** Cliente já cadastrada no salão (mesmo telefone): a IA cumprimenta pelo nome e não pergunta de novo. */
+async function buscarClienteConhecido(empresaId: string, telefone: string): Promise<{ nome: string } | null> {
+  const digitos = telefone.replace(/\D/g, '');
+  const variantes = new Set<string>([digitos]);
+  if (digitos.startsWith('55')) variantes.add(digitos.slice(2));
+  for (const v of [...variantes]) {
+    if (v.length === 11) variantes.add(`${v.slice(0, 2)}${v.slice(3)}`); // sem o 9
+    if (v.length === 10) variantes.add(`${v.slice(0, 2)}9${v.slice(2)}`); // com o 9
+  }
+  const { data } = await db().from('clientes').select('nome, telefone').eq('empresa_id', empresaId).in('telefone', [...variantes]).limit(1);
+  const cliente = (data ?? [])[0] as { nome?: string } | undefined;
+  return cliente?.nome ? { nome: cliente.nome } : null;
+}
+
+async function contextoSalao(empresa: Empresa, nomeClienteConhecida?: string): Promise<string> {
   const supabase = db();
   const [{ data: profissionais }, { data: servicos }, { data: horarios }] = await Promise.all([
     supabase.from('profissionais').select('id, nome, especialidade').eq('empresa_id', empresa.id).eq('ativo', true),
@@ -149,6 +164,7 @@ async function contextoSalao(empresa: Empresa): Promise<string> {
     `Serviços e preços:\n${linhasServicos.join('\n')}`,
     `Link de agendamento online: ${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`,
     `Hoje é ${hoje.data} (${dias[hoje.diaSemana]}), agora são ${hoje.hora}.`,
+    nomeClienteConhecida ? `A cliente que está falando já é conhecida do salão: ${nomeClienteConhecida}. Cumprimente pelo nome e NÃO pergunte o nome dela — use "${nomeClienteConhecida}" no campo nome_cliente.` : '',
     `Calendário dos próximos dias (use EXATAMENTE estas datas, nunca calcule de cabeça): ${calendario}. Quando a cliente disser um dia da semana (ex.: "quarta"), é a PRIMEIRA ocorrência desse dia no calendário a partir de amanhã; se ela disser "hoje" ou "amanhã", use hoje/amanhã do calendário. Se ela disser só o dia da semana, sem horário, use acao "agendar" com a data dessa ocorrência e deixe "hora" vazia — o sistema oferece os horários livres.`,
   ]
     .filter(Boolean)
@@ -350,7 +366,10 @@ function precoTxt(valor: number): string {
 }
 
 async function enviarMenuIa(empresa: Empresa, telefone: string, historico: HistoricoIa): Promise<void> {
-  const texto = `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`;
+  const conhecida = await buscarClienteConhecido(empresa.id, telefone).catch(() => null);
+  const texto = conhecida
+    ? `Olá, ${conhecida.nome.split(' ')[0]}! Sou a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`
+    : `Olá! Sou a atendente virtual do ${empresa.nome_exibicao}. Como posso te ajudar?`;
   await enviarBotoesIa(empresa, telefone, texto, [
     { id: 'ia_agendar', titulo: 'Agendar atendimento' },
     { id: 'ia_duvida', titulo: 'Tirar uma dúvida' },
@@ -478,6 +497,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       historico = [];
     }
 
+    const clienteConhecida = await buscarClienteConhecido(empresa.id, telefone).catch(() => null);
     const irParaIa = async (mensagemIa: string, fluxoAtual: FluxoIa | null): Promise<boolean> => {
       // A cliente insistiu no dia+hora ("tem que ser quarta às 10"):
       // oferece a outra semana — "próxima quarta" é a mais perto,
@@ -547,7 +567,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), agendou ? null : { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, atualizado_em: new Date().toISOString() });
         return true;
       }
-      const contexto = await contextoSalao(empresa);
+      const contexto = await contextoSalao(empresa, clienteConhecida?.nome);
       let escolhas: { profissionalNome?: string; servicoNome?: string } | undefined;
       if (fluxoAtual?.servico_id || fluxoAtual?.profissional_id) {
         const [profs, servs] = await Promise.all([profissionaisAtivos(empresa.id), servicosDoProfissional(empresa.id, fluxoAtual.profissional_id)]);
@@ -574,6 +594,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       await registrarUso(empresa.id, resultado.tokensEntrada, resultado.tokensSaida);
       const ia = resultado.resposta;
       if (escolhas?.servicoNome) ia.servico = escolhas.servicoNome;
+      if (!ia.nome_cliente && clienteConhecida) ia.nome_cliente = clienteConhecida.nome;
       if (escolhas?.profissionalNome) ia.profissional = escolhas.profissionalNome;
       let respostaFinal = ia.resposta;
       let agendou = false;
