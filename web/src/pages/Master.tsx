@@ -242,7 +242,8 @@ export default function Master() {
   const [modalSenha, setModalSenha] = useState(false);
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
   const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
-  const [subAbaBotMaster, setSubAbaBotMaster] = useState<'conversas' | 'modo' | 'contatos'>('conversas');
+  const [subAbaBotMaster, setSubAbaBotMaster] = useState<'conversas' | 'modo' | 'contatos'>('contatos');
+  const [segmentoContatos, setSegmentoContatos] = useState<'igrejas' | 'agendamento' | 'turmas' | 'comercios'>('agendamento');
   const [linksCopiados, setLinksCopiados] = useState('');
   const [empresaLinks, setEmpresaLinks] = useState<EmpresaMaster | null>(null);
   const [buscaEmpresa, setBuscaEmpresa] = useState('');
@@ -1353,9 +1354,9 @@ export default function Master() {
             <h2>Bot Master</h2>
             <p className="muted">Tudo da Lia num lugar só: as conversas dela, o modo de venda e os contatos que ela conhece.</p>
             <div className="subabas">
-              <button className={subAbaBotMaster === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('conversas')}>Conversas da Lia</button>
-              <button className={subAbaBotMaster === 'modo' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('modo')}>Modo da Lia</button>
-              <button className={subAbaBotMaster === 'contatos' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('contatos')}>Contatos da Lia</button>
+              <button className={subAbaBotMaster === 'contatos' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('contatos')}>Contatos</button>
+              <button className={subAbaBotMaster === 'modo' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('modo')}>Modo Lia</button>
+              <button className={subAbaBotMaster === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('conversas')}>Editor de Conversa</button>
             </div>
           </div>
           {subAbaBotMaster === 'modo' && (
@@ -1397,8 +1398,13 @@ export default function Master() {
             <h2>Contatos da Lia</h2>
             <p className="muted">Empresas que a Lia conhece. Quando o SIM chega, ela identifica o contato pelo telefone e assume a conversa certa para o segmento dele: salões e agendamento, comércios, mensalidades ou o livrinho gospel. Cadastre em lote pedindo a query ao Dovakin, ou um a um aqui.</p>
             <div className="subabas">
+              {([['igrejas', 'Igrejas', 'livrinho'], ['agendamento', 'Agendamento', 'v1'], ['turmas', 'Turmas', 'v3'], ['comercios', 'Comércios', 'v2']] as const).map(([seg, rotulo, roteiroSeg]) => (
+                <button key={seg} className={segmentoContatos === seg ? 'ativa' : ''} onClick={() => { setSegmentoContatos(seg); setSubAbaContatos('consulta'); }}>{rotulo} ({contatosLia.filter((ct) => ct.roteiro === roteiroSeg).length})</button>
+              ))}
+            </div>
+            <div className="subabas">
               <button className={subAbaContatos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaContatos('consulta')}>Consulta</button>
-              <button className={subAbaContatos === 'cadastro' ? 'ativa' : ''} onClick={() => { setSubAbaContatos('cadastro'); setEditandoContato(null); setNovoContato({ nome: '', telefone: '', tipo: 'Salão de beleza', roteiro: 'v1', cidade: 'Rolante/RS', endereco: '', observacoes: '' }); }}>Cadastro</button>
+              <button className={subAbaContatos === 'cadastro' ? 'ativa' : ''} onClick={() => { setSubAbaContatos('cadastro'); setEditandoContato(null); const roteiroSeg = { igrejas: 'livrinho', agendamento: 'v1', turmas: 'v3', comercios: 'v2' }[segmentoContatos]; const tipoSeg = { igrejas: 'Igreja', agendamento: 'Salão de beleza', turmas: 'Academia', comercios: 'Comércio' }[segmentoContatos]; setNovoContato({ nome: '', telefone: '', tipo: tipoSeg, roteiro: roteiroSeg, cidade: 'Rolante/RS', endereco: '', observacoes: '' }); }}>Cadastro</button>
             </div>
           </div>
 
@@ -1445,9 +1451,9 @@ export default function Master() {
             <>
               <div className="card">
                 <label>Buscar<input value={buscaContato} onChange={(e) => setBuscaContato(e.target.value)} placeholder="Nome, telefone, tipo ou cidade" /></label>
-                <p className="muted">{contatosLia.length} contato(s) no total.</p>
+                <p className="muted">{contatosLia.filter((ct) => ct.roteiro === { igrejas: 'livrinho', agendamento: 'v1', turmas: 'v3', comercios: 'v2' }[segmentoContatos]).length} contato(s) neste segmento · {contatosLia.length} no total.</p>
               </div>
-              {contatosLia.filter((ct) => `${ct.nome} ${ct.telefone} ${ct.tipo} ${ct.cidade ?? ''}`.toLowerCase().includes(buscaContato.toLowerCase())).map((ct) => {
+              {contatosLia.filter((ct) => ct.roteiro === { igrejas: 'livrinho', agendamento: 'v1', turmas: 'v3', comercios: 'v2' }[segmentoContatos]).filter((ct) => `${ct.nome} ${ct.telefone} ${ct.tipo} ${ct.cidade ?? ''}`.toLowerCase().includes(buscaContato.toLowerCase())).map((ct) => {
                 const destinoMaps = encodeURIComponent([ct.endereco, ct.cidade].filter(Boolean).join(', ') || `${ct.nome}, ${ct.cidade ?? ''}`);
                 return (
                 <div className="card" key={ct.id}>
