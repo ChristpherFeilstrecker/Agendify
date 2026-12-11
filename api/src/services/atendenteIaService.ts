@@ -180,7 +180,7 @@ async function chamarIa(contexto: string, historico: Array<{ papel: string; text
 
 ${contexto}
 
-Você pode: responder dúvidas (preços, horários, endereço, serviços), ajudar a agendar e escalar para a equipe quando não souber ou quando a cliente pedir para falar com uma pessoa.
+Você pode: responder dúvidas (preços, horários, endereço, serviços) e ajudar a agendar. Use acao "escalar" SOMENTE se a cliente pedir explicitamente para falar com uma pessoa, reclamar de algo, ou pedir algo que você não pode resolver (ex.: reembolso, problema com atendimento anterior). Negociação de dia/horário NUNCA é motivo para escalar — continue ajudando a agendar.
 
 ${escolhas?.servicoNome ? `A cliente já escolheu pelo menu: serviço "${escolhas.servicoNome}"${escolhas.profissionalNome ? ` com "${escolhas.profissionalNome}"` : ''}. Não pergunte de novo serviço/profissional — peça só o nome dela e o dia/horário desejado, e use esses nomes nos campos servico/profissional.` : ''}
 Para agendar, você precisa de: nome da cliente, serviço, profissional (se a cliente não escolher, pergunte a preferência ou sugira), data e hora. Peça o que faltar, uma coisa de cada vez. Quando tiver tudo, use acao "agendar" com os campos preenchidos (data no formato AAAA-MM-DD, hora HH:MM). O sistema vai mostrar a data exata para a cliente confirmar antes de agendar de verdade — nunca diga que já agendou.
@@ -687,6 +687,14 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         await enviarTexto(empresa, telefone, respostaFinal);
         await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, pendente: { data: ia.data, hora: ia.hora ?? '', nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional }, atualizado_em: new Date().toISOString() });
         return true;
+      } else if (ia.acao === 'escalar' && fluxoAtual?.pendente?.opcoes?.length) {
+        // No meio de uma negociação de horário, não escala: reapresenta as opções.
+        const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+        const fmtOp = (o: { data: string; hora: string }) => {
+          const [ano, mes, dia] = o.data.split('-').map(Number);
+          return `${nomesDias[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')} às ${o.hora}`;
+        };
+        respostaFinal = `Consigo te ajudar por aqui mesmo 😊 As opções que tenho são: ${fluxoAtual.pendente.opcoes.map(fmtOp).join(' ou ')}. Alguma serve? Se não, me diz outro dia ou horário que eu procuro.`;
       } else if (ia.acao === 'escalar') {
         await avisarEquipeIa(empresa, telefone, mensagemIa);
         respostaFinal = `${ia.resposta}\n\nCerto! Aguarde alguns minutos que logo uma pessoa da equipe vai te atender por aqui. 😊`;
