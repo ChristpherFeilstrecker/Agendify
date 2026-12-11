@@ -228,6 +228,8 @@ router.get(
         plano_nome: planoDe(e.plano).nome,
         plano_preco: planoDe(e.plano).precoMensal,
         site_adicional_ativo: Boolean((e as { site_adicional_ativo?: boolean }).site_adicional_ativo),
+        extras: ((e as { extras?: Record<string, boolean> }).extras ?? {}) as Record<string, boolean>,
+        atendente_ia_ativo: Boolean((e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo),
         site_cobrar_no_teste: Boolean((e as { site_cobrar_no_teste?: boolean }).site_cobrar_no_teste),
         dominio: (e as { dominio?: string | null }).dominio ?? null,
         dominio_tipo: (e as { dominio_tipo?: string | null }).dominio_tipo ?? null,
