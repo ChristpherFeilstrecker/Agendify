@@ -5,6 +5,7 @@ import {
   criarConversa,
   gerarFollowUp,
   processarMensagemVendas,
+  responderComIA,
   type ConversaVendas,
 } from './salesBot';
 import { buscarLead } from '../config/leadsRolante';
@@ -286,6 +287,24 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
+  // Cliente pediu atendente: a IA tenta responder; se não conseguir,
+  // passa pro técnico (Christopher) com aviso no WhatsApp pessoal dele.
+  if (conversa.atendimentoIa) {
+    const t = texto.trim().toLowerCase();
+    const respostaIa = /(falar com|atendente|humano|técnico|tecnico|pessoa de verdade)/.test(t) ? null : await responderComIA(conversa, texto).catch(() => null);
+    if (respostaIa) {
+      await salvarConversa(telefone, conversa, { marcarMensagem: true });
+      await enviarTextoServicoMetaCloud(conexao, telefone, respostaIa).catch((err) => console.error('[vendas] falha na resposta da IA atendente', err));
+      return;
+    }
+    conversa.atendimentoIa = false;
+    conversa.motivoHandoff = `Atendimento: ${texto.slice(0, 200)}`;
+    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Vou passar teu atendimento pro nosso técnico, o Christopher. Ele te chama por aqui pra resolver, tá? 🙏').catch((err) => console.error('[vendas] falha ao passar pro técnico', err));
+    await alertarChristopher(telefone, conversa).catch((err) => console.error('[vendas] falha ao alertar técnico', err));
+    return;
+  }
   // Cliente chamou a Lia primeiro: ela ainda não sabe o que ele quer —
   // saúda e pergunta: sistema de agendamento ou produtos gospel?
   if (!conversa.iniciadaPorDono) {
@@ -297,6 +316,14 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       const t = texto.trim().toLowerCase();
       const querGospel = t === 'produtos gospel' || /(gospel|álbum|album|figurinha|figurix|bíblia|biblia|igreja|ebd)/.test(t);
       const querAgendamento = t === 'sistema de agendamento' || /(agendamento|sistema|plano|aplicativo)/.test(t);
+      const querAtendente = t === 'falar com o atendente' || /(falar com|atendente|suporte|ajuda|problema)/.test(t);
+      if (querAtendente) {
+        conversa.atendimentoIa = true;
+        conversa.aguardandoEscolha = false;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await enviarTextoServicoMetaCloud(conexao, telefone, 'Claro! Me conta o que tu precisas que eu tento te ajudar por aqui 😊').catch((err) => console.error('[vendas] falha ao abrir atendimento', err));
+        return;
+      }
       if (querGospel) {
         conversa.origemEscolhida = 'figurix';
         conversa.aguardandoEscolha = false;
@@ -316,6 +343,7 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
           [
             { id: 'lia:agendamento', titulo: 'Sistema de agendamento' },
             { id: 'lia:gospel', titulo: 'Produtos gospel' },
+            { id: 'lia:atendente', titulo: 'Falar com o atendente' },
           ]).catch((err) => console.error('[vendas] falha na saudação de escolha', err));
         return;
       } else {
