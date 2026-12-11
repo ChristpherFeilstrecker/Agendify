@@ -19,6 +19,28 @@ import { env } from '../config/env';
  * de R$ 200/mês: nele, volta ao modo simples até o mês virar.
  */
 
+
+const DIAS_SEMANA_TEXTO: Array<{ dia: number; termos: string[] }> = [
+  { dia: 0, termos: ['domingo'] },
+  { dia: 1, termos: ['segunda'] },
+  { dia: 2, termos: ['terça', 'terca'] },
+  { dia: 3, termos: ['quarta'] },
+  { dia: 4, termos: ['quinta'] },
+  { dia: 5, termos: ['sexta'] },
+  { dia: 6, termos: ['sábado', 'sabado'] },
+];
+
+/** Data (YYYY-MM-DD) da próxima ocorrência do dia da semana citado no texto. */
+function dataDoDiaDaSemana(texto: string): string | null {
+  const t = texto.toLowerCase();
+  const achado = DIAS_SEMANA_TEXTO.find((d) => d.termos.some((termo) => t.includes(termo)));
+  if (!achado) return null;
+  const hoje = dataHoraLocal(new Date());
+  let delta = (achado.dia - hoje.diaSemana + 7) % 7;
+  if (delta === 0) delta = 7; // "quarta" dito na quarta = a próxima quarta
+  return dataHoraLocal(new Date(Date.now() + delta * 24 * 60 * 60_000)).data;
+}
+
 interface RespostaIa {
   resposta: string;
   acao: 'nenhuma' | 'agendar' | 'escalar';
@@ -116,6 +138,10 @@ async function contextoSalao(empresa: Empresa): Promise<string> {
     .map((h) => `${nomesProf.get(h.profissional_id) ?? ''} ${dias[h.dia_semana]}: ${String(h.hora_inicio ?? '').slice(0, 5)} às ${String(h.hora_fim ?? '').slice(0, 5)}`)
     .join('; ');
   const hoje = dataHoraLocal(new Date());
+  const calendario = Array.from({ length: 15 }, (_, i) => {
+    const d = dataHoraLocal(new Date(Date.now() + i * 24 * 60 * 60_000));
+    return `${dias[d.diaSemana]} ${d.data}`;
+  }).join('; ');
   return [
     `Salão: ${empresa.nome_exibicao}`,
     (empresa as Empresa & { endereco?: string | null }).endereco ? `Endereço: ${(empresa as Empresa & { endereco?: string | null }).endereco}` : '',
@@ -123,6 +149,7 @@ async function contextoSalao(empresa: Empresa): Promise<string> {
     `Serviços e preços:\n${linhasServicos.join('\n')}`,
     `Link de agendamento online: ${env.publicWebUrl.replace(/\/$/, '')}/${empresa.slug}`,
     `Hoje é ${hoje.data} (${dias[hoje.diaSemana]}), agora são ${hoje.hora}.`,
+    `Calendário dos próximos dias (use EXATAMENTE estas datas, nunca calcule de cabeça): ${calendario}. Quando a cliente disser um dia da semana (ex.: "quarta"), é a PRIMEIRA ocorrência desse dia no calendário a partir de amanhã; se ela disser "hoje" ou "amanhã", use hoje/amanhã do calendário.`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -480,6 +507,8 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       if (escolhas?.profissionalNome) ia.profissional = escolhas.profissionalNome;
       let respostaFinal = ia.resposta;
       let agendou = false;
+      const dataCitada = dataDoDiaDaSemana(mensagemIa) ?? dataDoDiaDaSemana(historico.filter((h) => h.papel === 'cliente').map((h) => h.texto).join(' '));
+      if (dataCitada && ia.data && ia.data !== dataCitada) ia.data = dataCitada;
       if (ia.acao === 'agendar' && ia.servico && ia.data && ia.hora) {
         respostaFinal = await tentarAgendar(empresa, telefone, ia);
         agendou = respostaFinal.startsWith('Prontinho!');
