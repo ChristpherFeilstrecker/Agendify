@@ -162,11 +162,12 @@ router.post('/webhook', async (req, res) => {
             // Clique em botão da Lia: o título do botão vira a "resposta".
             const interativo = (message.interactive ?? {}) as Record<string, unknown>;
             const botaoReply = (interativo.button_reply ?? {}) as Record<string, unknown>;
+            const listaReply = (interativo.list_reply ?? {}) as Record<string, unknown>;
             let texto =
               message.type === 'text'
                 ? String(textoMsg.body ?? '')
                 : message.type === 'interactive'
-                  ? String(botaoReply.title ?? '')
+                  ? String(botaoReply.title ?? listaReply.title ?? '')
                   : '';
             if (message.type === 'audio') {
               const { transcreverAudioMeta } = await import('../services/whatsappService');

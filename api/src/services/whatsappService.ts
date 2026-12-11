@@ -284,6 +284,55 @@ export async function enviarInterativoMetaCloud(
   return corpo.messages?.[0]?.id ?? '';
 }
 /**
+ * Envia lista interativa (até 10 opções) pela Cloud API — para menus
+ * com mais de 3 escolhas, onde botões não cabem.
+ */
+export async function enviarListaMetaCloud(
+  conexao: ConexaoWhatsapp,
+  destino: string,
+  texto: string,
+  rotuloBotao: string,
+  opcoes: BotaoWhatsapp[],
+): Promise<string> {
+  if (!env.whatsappMetaAccessToken) {
+    throw unavailable('WhatsApp oficial não configurado no servidor (WHATSAPP_META_ACCESS_TOKEN)');
+  }
+  if (!conexao.meta_phone_number_id) {
+    throw unavailable('Empresa sem número conectado na API oficial (meta_phone_number_id)');
+  }
+  const resp = await fetch(
+    `https://graph.facebook.com/${env.whatsappGraphVersion}/${conexao.meta_phone_number_id}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${(conexao as { meta_access_token?: string | null }).meta_access_token || env.whatsappMetaAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: destino,
+        type: 'interactive',
+        interactive: {
+          type: 'list',
+          body: { text: texto },
+          action: {
+            button: rotuloBotao.slice(0, 20),
+            sections: [{ rows: opcoes.slice(0, 10).map((o) => ({ id: o.id, title: o.titulo.slice(0, 24) })) }],
+          },
+        },
+      }),
+    },
+  );
+  const corpo = (await resp.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string };
+  };
+  if (!resp.ok) {
+    throw new Error(corpo.error?.message ?? `Meta respondeu ${resp.status}`);
+  }
+  return corpo.messages?.[0]?.id ?? '';
+}
+/**
  * Envia texto livre (mensagem de serviço) pela Cloud API.
  * Só pode ser usado com a janela de 24h aberta; é o caminho
  * grátis (até 1.000/mês por número) da confirmação.

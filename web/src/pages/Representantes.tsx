@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-const WHATSAPP = '5551989477910';
+const WHATSAPP = '5551994854143';
 const linkWhats = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
 
 const EXEMPLOS = [

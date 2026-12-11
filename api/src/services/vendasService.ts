@@ -1,6 +1,6 @@
 import { db } from './empresaService';
 import { telefoneCanonicoMeta } from '../utils/phoneDates';
-import { enviarTextoServicoMetaCloud, enviarInterativoMetaCloud, enviarVideoMetaCloud, type ConexaoWhatsapp } from './whatsappService';
+import { enviarTextoServicoMetaCloud, enviarInterativoMetaCloud, enviarListaMetaCloud, enviarVideoMetaCloud, type ConexaoWhatsapp } from './whatsappService';
 import {
   criarConversa,
   gerarFollowUp,
@@ -287,6 +287,16 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
+  // Fluxo representante: pessoa respondeu nome/cidade/experiência → passa pro Christopher.
+  if (conversa.representanteEtapa === 'dados') {
+    conversa.representanteEtapa = null;
+    conversa.motivoHandoff = `Quer ser representante: ${texto.slice(0, 300)}`;
+    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito, anotei! 🙏 Vou passar teus dados pro Christopher, que cuida dos representantes. Ele te chama por aqui pra conversar sobre como funciona na tua cidade.').catch((err) => console.error('[vendas] falha ao fechar representante', err));
+    await alertarChristopher(telefone, conversa).catch((err) => console.error('[vendas] falha ao alertar representante', err));
+    return;
+  }
   // Cliente pediu atendente: a IA tenta responder; se não conseguir,
   // passa pro técnico (Christopher) com aviso no WhatsApp pessoal dele.
   if (conversa.atendimentoIa) {
@@ -317,6 +327,15 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       const querGospel = t === 'produtos gospel' || /(gospel|álbum|album|figurinha|figurix|bíblia|biblia|igreja|ebd)/.test(t);
       const querAgendamento = t === 'sistema de agendamento' || /(agendamento|sistema|plano|aplicativo)/.test(t);
       const querAtendente = t === 'falar com o atendente' || /(falar com|atendente|suporte|ajuda|problema)/.test(t);
+      const querRepresentante = t === 'quero ser representante' || /(representante|revender|vender a plinweb|trabalhar com vocês|trabalhar com voces)/.test(t);
+      if (querRepresentante) {
+        conversa.representanteEtapa = 'dados';
+        conversa.aguardandoEscolha = false;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await enviarTextoServicoMetaCloud(conexao, telefone,
+          'Que bom! 🤝 O representante da PlinWeb apresenta o sistema pros negócios da cidade dele e ganha comissão em cada cliente que entra e continua pagando: nos primeiros clientes a comissão é maior, depois vira uma porcentagem mensal enquanto o cliente ficar.\n\nPra eu passar teus dados pro Christopher, me diz: teu nome, tua cidade e se tu já trabalhas com vendas ou conhece os comércios daí?').catch((err) => console.error('[vendas] falha no fluxo representante', err));
+        return;
+      }
       if (querAtendente) {
         conversa.atendimentoIa = true;
         conversa.aguardandoEscolha = false;
@@ -338,12 +357,14 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       } else if (!conversa.aguardandoEscolha) {
         conversa.aguardandoEscolha = true;
         await salvarConversa(telefone, conversa, { marcarMensagem: true });
-        await enviarInterativoMetaCloud(conexao, telefone,
-          'Oi! Eu sou a Lia, da PlinWeb 😊\n\nVocê gostaria de contratar o nosso sistema de agendamento ou adquirir um dos nossos produtos gospel?',
+        await enviarListaMetaCloud(conexao, telefone,
+          'Oi! Eu sou a Lia, da PlinWeb 😊\n\nComo posso te ajudar?',
+          'Ver opções',
           [
             { id: 'lia:agendamento', titulo: 'Sistema de agendamento' },
             { id: 'lia:gospel', titulo: 'Produtos gospel' },
             { id: 'lia:atendente', titulo: 'Falar com o atendente' },
+            { id: 'lia:representante', titulo: 'Quero ser representante' },
           ]).catch((err) => console.error('[vendas] falha na saudação de escolha', err));
         return;
       } else {

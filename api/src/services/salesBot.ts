@@ -78,6 +78,8 @@ export interface ConversaVendas {
   origemEscolhida?: 'figurix' | 'agendamento' | null;
   /** Cliente pediu atendente: a IA tenta responder; se não der, passa pro técnico. */
   atendimentoIa?: boolean;
+  /** Fluxo "quero ser representante": aguardando nome/cidade/experiência. */
+  representanteEtapa?: 'dados' | null;
 }
 
 export interface BotaoResposta {
