@@ -245,6 +245,7 @@ export default function Master() {
   const [subAbaBotMaster, setSubAbaBotMaster] = useState<'conversas' | 'modo' | 'contatos'>('contatos');
   const [subAbaBotEmpresas, setSubAbaBotEmpresas] = useState<'inicio' | 'cliente'>('cliente');
   const [subAbaEditorMaster, setSubAbaEditorMaster] = useState<'prospeccao' | 'cliente'>('prospeccao');
+  const [subAbaProspeccao, setSubAbaProspeccao] = useState<'conversas' | 'modo'>('conversas');
   const [segmentoContatos, setSegmentoContatos] = useState<'igrejas' | 'agendamento' | 'turmas' | 'comercios'>('agendamento');
   const [linksCopiados, setLinksCopiados] = useState('');
   const [empresaLinks, setEmpresaLinks] = useState<EmpresaMaster | null>(null);
@@ -1357,40 +1358,9 @@ export default function Master() {
             <p className="muted">Tudo da Lia num lugar só: as conversas dela, o modo de venda e os contatos que ela conhece.</p>
             <div className="subabas">
               <button className={subAbaBotMaster === 'contatos' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('contatos')}>Contatos</button>
-              <button className={subAbaBotMaster === 'modo' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('modo')}>Modo Lia</button>
               <button className={subAbaBotMaster === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('conversas')}>Editor de Conversa</button>
             </div>
           </div>
-          {subAbaBotMaster === 'modo' && (
-            <div className="card">
-              <h2>Modo da Lia (51) 99485-4143</h2>
-              <p className="muted">O que a Lia vende quando a conversa continua no número dela. Só um modo por vez: <strong>Figurix</strong> vende o Álbum Bíblia Kids; <strong>Agendamento</strong> vende os planos da PlinWeb; <strong>Desativado</strong> ela não responde nada. Vale tanto pra conversa que tu inicias quanto pra quem chama a Lia.</p>
-              <div className="linha" style={{ gap: 8, flexWrap: 'wrap' }}>
-                {([
-                  ['figurix', 'Figurix'],
-                  ['agendamento', 'Agendamento'],
-                  ['desativado', 'Desativado'],
-                ] as const).map(([modo, rotulo]) => (
-                  <button
-                    key={modo}
-                    className={(config.lia_modo ?? 'agendamento') === modo ? 'btn btn-primario' : 'btn'}
-                    onClick={() =>
-                      acao(
-                        async () => {
-                          await api('/api/master/config', { method: 'PUT', body: JSON.stringify({ lia_modo: modo }) }, token);
-                          setConfig({ ...config, lia_modo: modo });
-                        },
-                        `Modo da Lia: ${rotulo}.`,
-                      )
-                    }
-                  >
-                    {(config.lia_modo ?? 'agendamento') === modo ? `● ${rotulo}` : rotulo}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-          )}
         </section>
       )}
 
@@ -1548,19 +1518,58 @@ export default function Master() {
                   <button className={subAbaEditorMaster === 'cliente' ? 'ativa' : ''} onClick={() => { setSubAbaEditorMaster('cliente'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Cliente chama a Lia</button>
                 </div>
               )}
+              {grupoAtual === 'master' && subAbaEditorMaster === 'prospeccao' && (
+                <div className="subabas">
+                  <button className={subAbaProspeccao === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaProspeccao('conversas')}>Conversas</button>
+                  <button className={subAbaProspeccao === 'modo' ? 'ativa' : ''} onClick={() => setSubAbaProspeccao('modo')}>Modo Lia</button>
+                </div>
+              )}
               {grupoAtual === 'empresas' && (
                 <div className="subabas">
                   <button className={subAbaBotEmpresas === 'inicio' ? 'ativa' : ''} onClick={() => { setSubAbaBotEmpresas('inicio'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Empresa inicia</button>
                   <button className={subAbaBotEmpresas === 'cliente' ? 'ativa' : ''} onClick={() => { setSubAbaBotEmpresas('cliente'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Cliente chama</button>
                 </div>
               )}
+              {grupoAtual === 'master' && subAbaEditorMaster === 'prospeccao' && subAbaProspeccao === 'modo' ? (
+                <>
+                  <p className="muted">O Modo Lia define qual conversa ela segue quando <strong>tu inicias</strong> e a pessoa responde. Só um modo por vez: <strong>Figurix</strong> continua vendendo o Álbum Bíblia Kids; <strong>Agendamento</strong> continua a prospecção dos planos da PlinWeb; <strong>Desativado</strong> ela não continua nada — a conversa fica só contigo. Quando alguém chama a Lia primeiro, o modo não interfere: ela saúda e pergunta o que a pessoa quer.</p>
+                  <div className="linha" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {([
+                      ['figurix', 'Figurix'],
+                      ['agendamento', 'Agendamento'],
+                      ['desativado', 'Desativado'],
+                    ] as const).map(([modo, rotulo]) => (
+                      <button
+                        key={modo}
+                        className={(config.lia_modo ?? 'agendamento') === modo ? 'btn btn-primario' : 'btn'}
+                        onClick={() =>
+                          acao(
+                            async () => {
+                              await api('/api/master/config', { method: 'PUT', body: JSON.stringify({ lia_modo: modo }) }, token);
+                              setConfig({ ...config, lia_modo: modo });
+                            },
+                            `Modo da Lia: ${rotulo}.`,
+                          )
+                        }
+                      >
+                        {(config.lia_modo ?? 'agendamento') === modo ? `● ${rotulo}` : rotulo}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+              <>
               <p className="muted">{grupoAtual === 'empresas' ? (subAbaBotEmpresas === 'inicio' ? 'Quando a empresa chama a cliente primeiro e ela responde, o bot continua a conversa por aqui: a abertura traz o comando de segmento (agendamento, turmas ou produtos) que define como ele segue respondendo. Se a equipe responder no meio de uma conversa, o bot silencia por 8h como sempre. Salvou, já vale.' : 'A conversa de quando os clientes chamam o telefone da empresa querendo agendar: saudação, botões e perguntas. Os serviços, profissionais e horários vêm de cada empresa automaticamente. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.') : (subAbaEditorMaster === 'prospeccao' ? 'Prospecção: tu mandas a primeira mensagem pros contatos e, quando eles respondem, a Lia continua a conversa vendendo. Aqui tu defines como ela fala nessa continuação — abertura, apresentação e fechamento. O Modo Lia define o segmento (Figurix ou Agendamento). Salvou, já vale.' : 'Quando alguém chama a Lia primeiro: ela saúda, pergunta o que a pessoa quer (sistema, produtos gospel ou outros assuntos) e segue o caminho. Cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. Salvou, já vale.')}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {fluxosGrupo.map((f, i) => (
                   <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
                 ))}
               </div>
+              </>
+              )}
             </div>
+            {!(grupoAtual === 'master' && subAbaEditorMaster === 'prospeccao' && subAbaProspeccao === 'modo') && (
+            <>
             <div className="card">
               <h3>Sequência da conversa</h3>
               <p className="muted">Toca num passo pra editar. As setas mostram pra onde cada botão leva.</p>
@@ -1634,6 +1643,8 @@ export default function Master() {
                 </div>
               )}
             </div>
+            </>
+            )}
           </section>
         );
       })()}
