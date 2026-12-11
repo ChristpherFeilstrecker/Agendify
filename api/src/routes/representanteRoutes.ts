@@ -3,12 +3,61 @@ import { z } from 'zod';
 import { asyncHandler } from '../middleware/errorHandler';
 import {
   cadastrarEmpresaPeloRepresentante,
+  criarRepresentante,
   loginRepresentante,
   painelRepresentante,
   verificarTokenRepresentante,
 } from '../services/representanteService';
 
 const router = Router();
+
+router.post(
+  '/entrar',
+  asyncHandler(async (req, res) => {
+    const body = z
+      .object({
+        nome: z.string().trim().min(2, 'Informe seu nome'),
+        whatsapp: z.string().trim().min(10, 'Informe seu WhatsApp com DDD'),
+        cidade: z.string().trim().max(80).optional().nullable(),
+        pix_chave: z.string().trim().max(77).optional().nullable(),
+        senha: z.string().min(6, 'Senha: mínimo 6 caracteres'),
+      })
+      .parse(req.body);
+    const { gerarSlug } = await import('../services/cadastroEmpresaService');
+    const base = gerarSlug(body.nome) || 'representante';
+    let representante = null;
+    for (let i = 0; i < 20 && !representante; i++) {
+      const codigo = i === 0 ? base : `${base}-${i + 1}`;
+      try {
+        representante = await criarRepresentante({
+          nome: body.nome,
+          codigo,
+          whatsapp: body.whatsapp.replace(/\D/g, ''),
+          cidade: body.cidade ?? null,
+          pix_chave: body.pix_chave ?? null,
+          senha: body.senha,
+        });
+      } catch (err) {
+        if (err instanceof Error && /já está em uso|já é o endereço|reservado/.test(err.message)) continue;
+        throw err;
+      }
+    }
+    if (!representante) throw new Error('Não foi possível gerar seu código de representante');
+    const resultado = await loginRepresentante(representante.codigo, body.senha);
+    try {
+      const { enviarEmail } = await import('../services/emailService');
+      await enviarEmail({
+        para: 'contato@pw.tec.br',
+        assunto: `Novo representante: ${representante.nome} (${representante.codigo})`,
+        texto: `Um representante se cadastrou pelo site.\n\nNome: ${representante.nome}\nCódigo/link: pw.tec.br/${representante.codigo}/cadastro\nWhatsApp: ${body.whatsapp}\nCidade: ${body.cidade ?? 'não informada'}`,
+      });
+    } catch { /* aviso é reserva */ }
+    res.status(201).json({
+      token: resultado.token,
+      representante: { id: representante.id, nome: representante.nome, codigo: representante.codigo },
+    });
+  }),
+);
 
 router.post(
   '/login',

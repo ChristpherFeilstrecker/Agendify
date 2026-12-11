@@ -311,6 +311,7 @@ export async function criarRepresentante(dados: {
   codigo: string;
   whatsapp?: string | null;
   pix_chave?: string | null;
+  cidade?: string | null;
   senha: string;
 }): Promise<Representante> {
   const codigo = gerarSlug(dados.codigo);
@@ -319,17 +320,20 @@ export async function criarRepresentante(dados: {
   const { data: empresaConflito } = await db().from('empresas').select('id').eq('slug', codigo).maybeSingle();
   if (empresaConflito) throw badRequest('Este código já é o endereço de uma empresa');
   const senha_hash = await bcrypt.hash(dados.senha, 10);
-  const { data, error } = await db()
-    .from('representantes')
-    .insert({
-      nome: dados.nome,
-      codigo,
-      whatsapp: dados.whatsapp ?? null,
-      pix_chave: dados.pix_chave ?? null,
-      senha_hash,
-    })
-    .select('*')
-    .single();
+  const registro: Record<string, unknown> = {
+    nome: dados.nome,
+    codigo,
+    whatsapp: dados.whatsapp ?? null,
+    pix_chave: dados.pix_chave ?? null,
+    senha_hash,
+  };
+  if (dados.cidade) registro.cidade = dados.cidade;
+  let { data, error } = await db().from('representantes').insert(registro).select('*').single();
+  if (error && dados.cidade) {
+    // Coluna cidade ainda não criada (script 72 pendente): cadastra sem ela.
+    delete registro.cidade;
+    ({ data, error } = await db().from('representantes').insert(registro).select('*').single());
+  }
   if (error) {
     if ((error as { code?: string }).code === '23505') throw badRequest('Este código já está em uso');
     throw error;

@@ -1,4 +1,7 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api, mascaraTelefone } from '../api';
+import CampoSenha from '../components/CampoSenha';
 
 const WHATSAPP = '5551994854143';
 const linkWhats = (texto: string) => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`;
@@ -17,6 +20,32 @@ const CARTEIRAS = [
 ];
 
 export default function Representantes() {
+  const navigate = useNavigate();
+  const [nome, setNome] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [cidade, setCidade] = useState('');
+  const [pixChave, setPixChave] = useState('');
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function cadastrar() {
+    setErro('');
+    setEnviando(true);
+    try {
+      const r = await api<{ token: string; representante: { codigo: string } }>('/api/representante/entrar', {
+        method: 'POST',
+        body: JSON.stringify({ nome, whatsapp, cidade: cidade || null, pix_chave: pixChave || null, senha }),
+      });
+      localStorage.setItem(`plinweb-rep-${r.representante.codigo}`, r.token);
+      navigate(`/${r.representante.codigo}/cadastro`);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível concluir o cadastro.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <div className="landing">
       <header className="landing-nav">
@@ -30,18 +59,41 @@ export default function Representantes() {
         <p className="landing-eyebrow">Programa de representantes</p>
         <h1>Venda a PlinWeb e ganhe comissão todo mês, para sempre</h1>
         <p className="landing-secao-sub">
-          A PlinWeb é o sistema de agendamento pelo WhatsApp para salões, barbearias, academias e negócios com hora marcada.
+          A PlinWeb atende três tipos de negócio: <strong>agendamento</strong> (salões, barbearias, estética e quem trabalha com hora marcada),
+          <strong> turmas e mensalidades</strong> (academias, escolas e aulas em grupo) e <strong>venda de produtos</strong> (lojinhas e comércios).
           Como representante, você cadastra o cliente pelo seu link, ele começa a usar com meses grátis — e quando ele paga,
-          você ganha. Sem teto de clientes, sem prazo para acabar: enquanto o cliente pagar, você recebe.
+          você ganha. Não precisa ter experiência: se vender, ganha a comissão. Sem teto de clientes, sem prazo para acabar:
+          enquanto o cliente pagar, você recebe.
         </p>
         <div className="landing-ctas">
-          <a className="btn btn-grande" href={linkWhats('Olá! Quero ser representante da PlinWeb.')} target="_blank" rel="noreferrer">
-            Falar no WhatsApp
+          <a className="btn btn-grande" href="#cadastro">
+            Fazer meu cadastro
           </a>
-          <Link className="btn btn-secundario btn-grande" to="/">
-            Conhecer o sistema
+          <Link className="btn btn-secundario btn-grande" to="/tutoriais">
+            Ver como o sistema funciona
           </Link>
         </div>
+      </section>
+
+      <section className="landing-secao">
+        <h2>Os três tipos de negócio que você pode vender</h2>
+        <div className="landing-grade landing-grade-3">
+          <div className="landing-card">
+            <h3>Agendamento</h3>
+            <p>Salões, barbearias, manicures, estética, massagem e todo negócio com hora marcada: agenda pelo link, confirmação e lembretes no WhatsApp, financeiro e ficha da cliente.</p>
+          </div>
+          <div className="landing-card">
+            <h3>Turmas e mensalidades</h3>
+            <p>Academias, artes marciais, escolas e aulas em grupo: turmas com horários, chamada, mensalidades com Pix e lembrete automático de vencimento.</p>
+          </div>
+          <div className="landing-card">
+            <h3>Venda de produtos</h3>
+            <p>Lojinhas e comércios: cadastro de produtos, estoque, venda no balcão e pelo link, com Pix e crediário controlado no sistema.</p>
+          </div>
+        </div>
+        <p className="landing-nota">
+          Quer ver funcionando antes de vender? Os <Link to="/tutoriais">tutoriais em vídeo</Link> mostram cada parte do sistema em poucos minutos.
+        </p>
       </section>
 
       <section className="landing-secao">
@@ -122,13 +174,37 @@ export default function Representantes() {
         </p>
       </section>
 
-      <section className="landing-secao landing-final">
-        <h2>Quer entrar?</h2>
-        <p className="landing-secao-sub">Chame no WhatsApp, conte por onde você já vende e receba seu link de representante.</p>
-        <div className="landing-ctas">
-          <a className="btn btn-grande" href={linkWhats('Olá! Quero ser representante da PlinWeb.')} target="_blank" rel="noreferrer">
-            Quero ser representante
-          </a>
+      <section className="landing-secao landing-final" id="cadastro">
+        <h2>Faça seu cadastro de representante</h2>
+        <p className="landing-secao-sub">Leva um minuto. Ao concluir, você recebe seu link (pw.tec.br/seu-nome/cadastro) e entra no seu painel para cadastrar clientes e acompanhar suas vendas e comissões.</p>
+        <div className="card" style={{ maxWidth: 480, margin: '0 auto', textAlign: 'left' }}>
+          <label className="campo">
+            <span>Seu nome</span>
+            <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome completo" />
+          </label>
+          <label className="campo">
+            <span>Seu WhatsApp</span>
+            <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" />
+          </label>
+          <label className="campo">
+            <span>Sua cidade</span>
+            <input value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Cidade onde você vai vender" />
+          </label>
+          <label className="campo">
+            <span>Chave Pix para receber as comissões (opcional)</span>
+            <input value={pixChave} onChange={(e) => setPixChave(e.target.value)} placeholder="Pode informar depois no painel" />
+          </label>
+          <label className="campo">
+            <span>Crie uma senha</span>
+            <CampoSenha value={senha} onChange={setSenha} minLength={6} autoComplete="new-password" />
+          </label>
+          {erro && <p className="erro">{erro}</p>}
+          <button className="btn btn-grande" style={{ width: '100%' }} disabled={enviando} onClick={() => void cadastrar()}>
+            {enviando ? 'Cadastrando…' : 'Quero ser representante'}
+          </button>
+          <p className="landing-nota" style={{ textAlign: 'center' }}>
+            Prefere falar antes? <a href={linkWhats('Olá! Quero ser representante da PlinWeb.')} target="_blank" rel="noreferrer">Chame no WhatsApp</a>.
+          </p>
         </div>
       </section>
 
