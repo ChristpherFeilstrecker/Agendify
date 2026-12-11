@@ -619,3 +619,29 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 .preview-secao-cel-baixa .preview-escala { height: 560px; }
 .preview-secao .site-corpo, .preview-secao-cel .site-corpo { padding-top: 20px; }
 .preview-celular .site-destaques { grid-template-columns: repeat(2, 1fr); }
+
+/* ===== Layout desktop: menu lateral + largura total + grade da agenda ===== */
+.admin-lateral { display: none; }
+.grade-agenda-wrap { display: none; }
+.linha-destaque { outline: 2px solid var(--cor-primaria); outline-offset: 2px; border-radius: 8px; }
+@media (min-width: 1024px) {
+  .admin-container { max-width: 1680px; padding-left: 248px; padding-right: 28px; }
+  .admin-container .master-nav-inferior { display: none; }
+  .admin-lateral { display: flex; flex-direction: column; gap: 2px; position: fixed; left: 0; top: 0; bottom: 0; width: 216px; background: #fff; border-right: 1px solid var(--borda); padding: 18px 12px; z-index: 40; overflow-y: auto; }
+  .admin-lateral-empresa { font-weight: 700; font-size: 16px; padding: 2px 10px 14px; }
+  .admin-lateral button { display: flex; align-items: center; gap: 10px; background: none; border: none; cursor: pointer; font-size: 14px; color: var(--muted); padding: 9px 10px; border-radius: 10px; text-align: left; }
+  .admin-lateral button:hover { background: #f5f3ff; }
+  .admin-lateral button.ativa { color: var(--cor-primaria); font-weight: 700; background: #f5f3ff; }
+  .grade-agenda-wrap { display: block; }
+  .grade-agenda { display: flex; gap: 0; border: 1px solid var(--borda); border-radius: 12px; overflow-x: auto; background: #fff; margin-bottom: 14px; }
+  .grade-horas { position: relative; flex: 0 0 52px; margin-top: 37px; }
+  .grade-hora-rotulo { position: absolute; right: 6px; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
+  .grade-coluna { flex: 1 0 170px; border-left: 1px solid var(--borda); }
+  .grade-coluna-cabecalho { height: 36px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; border-bottom: 1px solid var(--borda); background: #fafafa; padding: 0 6px; text-align: center; }
+  .grade-coluna-corpo { position: relative; cursor: pointer; background-image: linear-gradient(to bottom, #eef0f3 1px, transparent 1px); }
+  .grade-agora { position: absolute; left: 0; right: 0; height: 2px; background: #dc2626; z-index: 3; pointer-events: none; }
+  .grade-bloco { position: absolute; left: 3px; right: 3px; border: 1px solid rgba(0,0,0,.12); border-radius: 8px; padding: 3px 7px; font-size: 12px; text-align: left; overflow: hidden; cursor: pointer; z-index: 2; display: flex; flex-direction: column; line-height: 1.25; }
+  .grade-bloco span { color: #374151; font-size: 11px; }
+  .grade-bloco-concluido { opacity: .55; }
+  .grade-bloco-faltou { opacity: .45; text-decoration: line-through; }
+}

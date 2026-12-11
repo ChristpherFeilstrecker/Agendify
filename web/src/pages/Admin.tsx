@@ -115,6 +115,9 @@ export default function Admin() {
   const [listaEspera, setListaEspera] = useState<EntradaEspera[]>([]);
   const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
   const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados'>('agenda');
+  const [visaoAgenda, setVisaoAgenda] = useState<'grade' | 'lista'>('grade');
+  const [agendamentoDestaque, setAgendamentoDestaque] = useState<string | null>(null);
+  const [horaDesejada, setHoraDesejada] = useState('');
   const [formListaEspera, setFormListaEspera] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO() });
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -505,11 +508,22 @@ export default function Admin() {
       .finally(() => setCarregandoHorarios(false));
   }, [mostrarNovoAgendamento, formNovoAgendamento.profissional_id, formNovoAgendamento.servico_id, formNovoAgendamento.data, slug]);
 
-  function abrirNovoAgendamento() {
-    const profissionalPadrao = master ? (profissionais.length === 1 ? profissionais[0].id : '') : (sessao?.usuario.profissional_id ?? '');
+  function abrirNovoAgendamento(profissionalId?: string, hora?: string) {
+    const profissionalPadrao = profissionalId || (master ? (profissionais.length === 1 ? profissionais[0].id : '') : (sessao?.usuario.profissional_id ?? ''));
+    setHoraDesejada(hora ?? '');
     setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true, repeticao: '', data_nascimento: '' });
     setMostrarNovoAgendamento(true);
   }
+
+  useEffect(() => {
+    if (!horaDesejada || formNovoAgendamento.horario || horariosLivres.length === 0) return;
+    const slot = horariosLivres.find((h) => {
+      const d = new Date(h.inicio);
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` === horaDesejada;
+    });
+    if (slot) setFormNovoAgendamento((f) => ({ ...f, horario: slot.inicio }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [horariosLivres, horaDesejada]);
 
   async function salvarNovoAgendamento() {
     setErro('');
@@ -1065,6 +1079,15 @@ export default function Admin() {
           </button>
         ))}
       </nav>
+      <nav className="admin-lateral" aria-label="Navegação do admin">
+        <div className="admin-lateral-empresa">{perfil.nome_exibicao}</div>
+        {abasVisiveis.map((a) => (
+          <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
+            <span className="master-nav-icone">{ICONES_ABA[a]}</span>
+            <span>{{ agenda: 'Agenda', turmas: 'Turmas', alunos: 'Alunos', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+          </button>
+        ))}
+      </nav>
       {notificacoes.filter((n) => !n.lida).slice(0, 1).map((n) => (
         <div className="modal-fundo" key={n.id}>
           <div className="modal">
@@ -1123,16 +1146,88 @@ export default function Admin() {
           )}
           {subAbaAgenda === 'agenda' && (
             <div className="acoes" style={{ margin: '12px 0' }}>
-              <button className="btn" onClick={abrirNovoAgendamento}>＋ Novo agendamento</button>
+              <button className="btn" onClick={() => abrirNovoAgendamento()}>＋ Novo agendamento</button>
               {extraProdutos && (
                 <button className="btn btn-secundario" onClick={() => acao(async () => { setComanda(await api(`/api/admin/${slug}/comandas`, { method: 'POST', body: JSON.stringify({}) }, token)); }, 'Venda aberta. Adicione os produtos.')}>Vender produto</button>
               )}
             </div>
           )}
           {subAbaAgenda === 'agenda' && carregandoAgenda && <p className="muted"><span className="spinner" /> Carregando agendamentos…</p>}
+          {subAbaAgenda === 'agenda' && (
+            <div className="grade-agenda-wrap">
+              <div className="acoes" style={{ marginBottom: 8 }}>
+                <button className={`btn ${visaoAgenda === 'grade' ? '' : 'btn-secundario'}`} onClick={() => setVisaoAgenda('grade')}>Grade</button>
+                <button className={`btn ${visaoAgenda === 'lista' ? '' : 'btn-secundario'}`} onClick={() => setVisaoAgenda('lista')}>Lista</button>
+                <span className="muted">Clique num horário livre para agendar; clique num agendamento para ver as ações abaixo.</span>
+              </div>
+              {visaoAgenda === 'grade' && (() => {
+                const profsGrade = profissionais.filter((p) => !filtroProfissionalAgenda || p.id === filtroProfissionalAgenda);
+                const itens = agenda.filter((a) => a.status !== 'cancelado' && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda));
+                const diaSemana = new Date(`${dataAgenda}T12:00:00`).getDay();
+                const horariosDia = horarios.filter((h) => h.dia_semana === diaSemana);
+                const horaMin = horariosDia.length ? Math.min(...horariosDia.map((h) => Number(h.hora_inicio.slice(0, 2)))) : 8;
+                const horaMax = horariosDia.length ? Math.max(...horariosDia.map((h) => Number(h.hora_fim.slice(0, 2)) + (h.hora_fim.slice(3, 5) === '00' ? 0 : 1))) : 20;
+                const ALTURA = 54;
+                const CORES = ['#dbeafe', '#fce7f3', '#dcfce7', '#fef3c7', '#e0e7ff', '#ffe4e6', '#ccfbf1', '#f3e8ff'];
+                const corServico = (id?: string) => CORES[Math.abs([...(id ?? '')].reduce((acc, c) => acc + c.charCodeAt(0), 0)) % CORES.length];
+                const duracaoDe = (a: AgendaItem) => {
+                  const sv = servicos.find((x) => x.id === a.servico_id);
+                  const porProf = sv?.profissional_servicos?.find((x) => x.profissional_id === a.profissional_id);
+                  return porProf?.duracao_minutos ?? sv?.duracao_minutos ?? 30;
+                };
+                const agora = new Date();
+                const ehHoje = dataAgenda === hojeISO();
+                const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
+                return (
+                  <div className="grade-agenda">
+                    <div className="grade-horas" style={{ height: (horaMax - horaMin) * ALTURA }}>
+                      {Array.from({ length: horaMax - horaMin + 1 }, (_, i) => (
+                        <div key={i} className="grade-hora-rotulo" style={{ top: i * ALTURA }}>{String(horaMin + i).padStart(2, '0')}:00</div>
+                      ))}
+                    </div>
+                    {profsGrade.map((prof) => (
+                      <div key={prof.id} className="grade-coluna">
+                        <div className="grade-coluna-cabecalho">{prof.nome}</div>
+                        <div
+                          className="grade-coluna-corpo"
+                          style={{ height: (horaMax - horaMin) * ALTURA, backgroundSize: `100% ${ALTURA}px` }}
+                          onClick={(ev) => {
+                            const rect = (ev.currentTarget as HTMLDivElement).getBoundingClientRect();
+                            const minutos = horaMin * 60 + Math.floor(((ev.clientY - rect.top) / ALTURA) * 2) * 30;
+                            abrirNovoAgendamento(prof.id, `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`);
+                          }}
+                        >
+                          {ehHoje && minutosAgora >= horaMin * 60 && minutosAgora <= horaMax * 60 && (
+                            <div className="grade-agora" style={{ top: ((minutosAgora - horaMin * 60) / 60) * ALTURA }} />
+                          )}
+                          {itens.filter((a) => a.profissional_id === prof.id).map((a) => {
+                            const d = new Date(a.data_hora_inicio);
+                            const inicioMin = d.getHours() * 60 + d.getMinutes();
+                            const dur = duracaoDe(a);
+                            return (
+                              <button
+                                key={a.id}
+                                className={`grade-bloco${a.status === 'concluido' ? ' grade-bloco-concluido' : ''}${a.status === 'faltou' ? ' grade-bloco-faltou' : ''}`}
+                                style={{ top: ((inicioMin - horaMin * 60) / 60) * ALTURA, height: Math.max(22, (dur / 60) * ALTURA - 3), background: corServico(a.servico_id) }}
+                                onClick={(ev) => { ev.stopPropagation(); setAgendamentoDestaque(a.id); document.getElementById(`ag-${a.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
+                                title={`${a.clientes?.nome ?? ''} · ${a.servicos?.nome ?? ''}`}
+                              >
+                                <strong>{String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}</strong> {a.clientes?.nome}
+                                <span>{a.servicos?.nome}{a.presenca_confirmada ? ' ✓' : ''}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
           {subAbaAgenda === 'agenda' && !carregandoAgenda && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).length === 0 && <p className="muted">Nenhum agendamento neste dia.</p>}
           {subAbaAgenda === 'agenda' && agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).map((a) => (
-            <div className="linha" key={a.id}>
+            <div className={`linha${agendamentoDestaque === a.id ? ' linha-destaque' : ''}`} key={a.id} id={`ag-${a.id}`}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
                 {a.presenca_confirmada && a.status === 'agendado' && <> <span className="selo-status selo-ok" title="Confirmou presença" style={{ padding: '1px 8px' }}>✓</span></>}
