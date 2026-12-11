@@ -43,6 +43,10 @@ export async function vendasNoMeuNumeroAtivo(): Promise<boolean> {
   return usarMeuNumeroCache;
 }
 
+export function usarMeuNumeroSync(): boolean {
+  return usarMeuNumeroCache;
+}
+
 export function idNumeroPlataforma(): string {
   return process.env.PLATAFORMA_META_PHONE_NUMBER_ID ?? '1481971938332455';
 }
@@ -253,6 +257,11 @@ async function responderComIaFluxo(telefone: string, conversa: ConversaVendas, t
   if (!conexao) return;
   const { responderComIA } = await import('./salesBot');
   const resposta = await responderComIA(conversa, texto, instrucoesIa);
+  if (resposta === 'VISITA') {
+    conversa.motivoHandoff = `Cliente aceitou visita: ${texto.slice(0, 200)}`;
+    await seguirDestinoFluxo(telefone, conversa, (conversa.fluxoPasso ?? 'figurix:').split(':')[0], 'visita');
+    return;
+  }
   if (resposta) {
     conversa.iaUsos = (conversa.iaUsos ?? 0) + 1;
     conversa.iaSemAvanco = (conversa.iaSemAvanco ?? 0) + 1;
@@ -344,7 +353,7 @@ async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fl
     conversa.figurixEtapa = 'humano';
     conversa.figurixPausaDesde = new Date().toISOString();
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
-    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já avisei o vendedor. Ele continua contigo por aqui mesmo. 🙏').catch((err) => console.error('[fluxo] falha ao escalar', err));
+    await enviarTextoServicoMetaCloud(conexao, telefone, usarMeuNumeroCache ? 'Beleza! Sou eu mesmo por aqui — já te respondo. 🙏' : 'Perfeito! Já avisei o vendedor. Ele continua contigo por aqui mesmo. 🙏').catch((err) => console.error('[fluxo] falha ao escalar', err));
     await alertarChristopher(telefone, conversa).catch((err) => console.error('[fluxo] falha ao alertar', err));
     return;
   }
@@ -359,6 +368,36 @@ async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fl
     conversa.origemEscolhida = 'figurix';
     conversa.aguardandoEscolha = false;
     await enviarPassoFluxo(telefone, conversa, 'figurix', 'inicio');
+    return;
+  }
+  if (destino === 'visita') {
+    // Cliente topou uma visita: entra na aba Metas (aguardando agendamento).
+    const { criarCasoFila } = await import('./filaService');
+    let nomeVisita: string | null = null;
+    try {
+      const { data: ct } = await db().from('lia_contatos').select('nome, telefone').limit(200);
+      const alvo = telefone.replace(/\D/g, '');
+      const achado = (ct ?? []).find((c: { telefone?: string }) => {
+        const t = String(c.telefone ?? '').replace(/\D/g, '');
+        return t.endsWith(alvo.slice(-8)) || alvo.endsWith(t.slice(-8));
+      }) as { nome?: string } | undefined;
+      nomeVisita = achado?.nome ?? null;
+    } catch { /* sem nome, segue com o telefone */ }
+    await criarCasoFila({
+      telefone,
+      nome: nomeVisita,
+      origem: 'visita',
+      status: 'visita_pendente',
+      pergunta: conversa.motivoHandoff ?? 'Cliente aceitou uma visita para conhecer o produto pessoalmente.',
+      contexto: { fluxo: conversa.fluxoPasso ?? '', segmento: conversa.segmento ?? '' },
+    }).catch((err) => console.error('[fluxo] falha ao registrar visita', err));
+    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    const textoVisita = usarMeuNumeroCache
+      ? 'Combinado! 😊 Vou ver na minha agenda um dia pra ir aí te mostrar pessoalmente e te aviso por aqui quando eu puder. Sem compromisso, tá?'
+      : 'Combinado! 😊 O Christopher vai ver na agenda dele um dia pra ir aí te mostrar pessoalmente e te avisa por aqui. Sem compromisso, tá?';
+    await enviarTextoServicoMetaCloud(conexao, telefone, textoVisita).catch((err) => console.error('[fluxo] falha ao confirmar visita', err));
+    if (!usarMeuNumeroCache) await alertarChristopher(telefone, conversa).catch((err) => console.error('[fluxo] falha ao alertar visita', err));
     return;
   }
   if (destino === 'fim') {
@@ -436,6 +475,7 @@ async function processarFigurixVendas(telefone: string, texto: string, conversa:
       return;
     }
     if (/(foto|imagem|ver o álbum|ver o album|como é|como e)/.test(t)) { await enviarPassoFluxo(telefone, conversa, 'figurix', 'foto'); return; }
+    if (/(visita|pessoalmente|passa aqui|vem aqui|mostrar pessoalmente|pode vir|quero ver pessoalmente)/.test(t)) { await enviarPassoFluxo(telefone, conversa, 'figurix', 'oferta_visita'); return; }
     // Texto livre que o fluxo não entendeu: a IA tenta responder; se não der, Fila do Dovakin.
     await responderComIaFluxo(telefone, conversa, texto, fluxo.instrucoes_ia);
     return;
@@ -655,6 +695,10 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       followupEm = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
     } else if (acao === 'escalar_christopher') {
       await alertarChristopher(telefone, atualizada);
+    } else if (acao === 'registrar_visita') {
+      const { criarCasoFila } = await import('./filaService');
+      await criarCasoFila({ telefone, nome: null, origem: 'visita', status: 'visita_pendente', pergunta: atualizada.motivoHandoff ?? 'Cliente aceitou uma visita sem compromisso.', contexto: { segmento: atualizada.segmento ?? '' } }).catch((err) => console.error('[vendas] falha ao registrar visita', err));
+      atualizada.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
     } else if (acao === 'registrar_optout') {
       followupEm = null;
     }

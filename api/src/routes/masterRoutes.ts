@@ -1097,6 +1097,36 @@ router.get(
   }),
 );
 
+router.get(
+  '/visitas',
+  asyncHandler(async (_req, res) => {
+    const { listarVisitas } = await import('../services/filaService');
+    res.json(await listarVisitas());
+  }),
+);
+
+router.post(
+  '/visitas/:id/agendar',
+  asyncHandler(async (req, res) => {
+    const corpo = z.object({ data_hora: z.string().min(10) }).parse(req.body);
+    const { agendarVisita } = await import('../services/filaService');
+    const ok = await agendarVisita(String(req.params.id), new Date(corpo.data_hora).toISOString());
+    if (!ok) { res.status(404).json({ erro: 'Visita não encontrada.' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/visitas/:id/concluir',
+  asyncHandler(async (req, res) => {
+    const corpo = z.object({ status: z.enum(['visita_concluida', 'visita_cancelada']) }).parse(req.body);
+    const { concluirVisita } = await import('../services/filaService');
+    const ok = await concluirVisita(String(req.params.id), corpo.status);
+    if (!ok) { res.status(404).json({ erro: 'Visita não encontrada.' }); return; }
+    res.json({ ok: true });
+  }),
+);
+
 router.post(
   '/fila/:id/responder',
   asyncHandler(async (req, res) => {

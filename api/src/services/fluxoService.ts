@@ -110,6 +110,16 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
           { titulo: 'Quero esse valor', destino: 'qtd' },
           { titulo: 'Ver foto do álbum', destino: 'foto' },
           { titulo: 'Falar com o vendedor', destino: 'humano' },
+          { titulo: 'Quero uma visita', destino: 'oferta_visita' },
+        ],
+      },
+      {
+        id: 'oferta_visita',
+        nome: 'Oferta de visita (sem compromisso)',
+        texto: 'Posso passar aí um dia pra te mostrar o álbum pessoalmente, sem compromisso nenhum 😊 Vou ver na minha agenda e te aviso por aqui quando eu puder. Pode ser?',
+        botoes: [
+          { titulo: 'Pode ser', destino: 'visita' },
+          { titulo: 'Agora não', destino: 'fim' },
         ],
       },
       {

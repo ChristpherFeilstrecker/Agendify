@@ -125,7 +125,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'representantes' | 'config' | 'botmaster' | 'botempresas';
+type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'representantes' | 'config' | 'botmaster' | 'botempresas' | 'metas';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -211,6 +211,9 @@ export default function Master() {
   const [simHistorico, setSimHistorico] = useState<Array<{ de: 'lia' | 'cliente' | 'sistema'; texto: string }>>([]);
   const [simQtd, setSimQtd] = useState('');
   const [casosFila, setCasosFila] = useState<Array<{ id: string; telefone: string; nome?: string | null; origem: string; pergunta: string; criado_em: string }>>([]);
+  const [visitas, setVisitas] = useState<Array<{ id: string; telefone: string; nome?: string | null; pergunta: string; status: string; contexto?: { data_hora?: string } | null; criado_em: string }>>([]);
+  const [visitaData, setVisitaData] = useState<Record<string, string>>({});
+  const [modalVisitas, setModalVisitas] = useState(false);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -490,6 +493,14 @@ export default function Master() {
     if ((aba === 'botmaster' || aba === 'botempresas') && sessao) void api<typeof fluxos>('/api/master/fluxos', {}, sessao.token).then((f) => { setFluxos(f); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosFila>('/api/master/fila', {}, sessao.token).then(setCasosFila).catch(() => undefined);
+    if (sessao) void api<typeof visitas>('/api/master/visitas', {}, sessao.token).then((vs) => {
+      setVisitas(vs);
+      const pendentes = vs.filter((v) => v.status === 'visita_pendente');
+      if (pendentes.length > 0) {
+        const chave = `visitas-vistas-${pendentes.map((v) => v.id).join(',')}`;
+        if (!sessionStorage.getItem(chave)) { sessionStorage.setItem(chave, '1'); setModalVisitas(true); }
+      }
+    }).catch(() => undefined);
     if (aba === 'botmaster' && subAbaBotMaster === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
     if (aba === 'representantes' && sessao) void api<typeof representantes>('/api/master/representantes', {}, sessao.token).then(setRepresentantes).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -636,6 +647,7 @@ export default function Master() {
     { id: 'botmaster' as Aba, rotulo: 'Bot Master', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 12h.01M12 12h.01M16 12h.01" /><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'botempresas' as Aba, rotulo: 'Bot Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>) },
     { id: 'suporte' as Aba, rotulo: 'Suporte', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
+    { id: 'metas' as Aba, rotulo: 'Metas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
   ];
 
@@ -732,6 +744,46 @@ export default function Master() {
       )}
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
+
+      {modalVisitas && visitas.some((v) => v.status === 'visita_pendente') && (
+        <div className="modal-fundo" onClick={() => setModalVisitas(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>🚗 Visita pra agendar</h3>
+            {visitas.filter((v) => v.status === 'visita_pendente').map((v) => (
+              <p key={v.id}><strong>{v.nome ?? v.telefone}</strong> topou uma visita sem compromisso. {v.pergunta}</p>
+            ))}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={() => { setModalVisitas(false); setAba('metas'); }}>Agendar agora</button>
+              <button className="btn btn-secundario" onClick={() => setModalVisitas(false)}>Depois</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {aba === 'metas' && (
+        <section className="card">
+          <h2>Metas — visitas</h2>
+          <h3>Aguardando agendamento</h3>
+          {visitas.filter((v) => v.status === 'visita_pendente').length === 0 && <p className="muted">Nenhuma visita aguardando. Quando um cliente topar uma visita sem compromisso, ela aparece aqui.</p>}
+          {visitas.filter((v) => v.status === 'visita_pendente').map((v) => (
+            <div key={v.id} className="linha-lista" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ flex: 1 }}><strong>{v.nome ?? v.telefone}</strong> · {v.telefone}<br /><span className="muted">{v.pergunta}</span></span>
+              <input type="datetime-local" value={visitaData[v.id] ?? ''} onChange={(e) => setVisitaData({ ...visitaData, [v.id]: e.target.value })} />
+              <button className="btn" disabled={!visitaData[v.id]} onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/agendar`, { method: 'POST', body: JSON.stringify({ data_hora: visitaData[v.id] }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita agendada — o cliente foi avisado no WhatsApp.')}>Agendar</button>
+              <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_cancelada' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita cancelada.')}>Cancelar</button>
+            </div>
+          ))}
+          <h3>Visitas agendadas</h3>
+          {visitas.filter((v) => v.status === 'visita_agendada').length === 0 && <p className="muted">Nenhuma visita agendada.</p>}
+          {visitas.filter((v) => v.status === 'visita_agendada').map((v) => (
+            <div key={v.id} className="linha-lista" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ flex: 1 }}><strong>{v.nome ?? v.telefone}</strong> · {v.telefone}<br /><span className="muted">{v.contexto?.data_hora ? new Date(v.contexto.data_hora).toLocaleString('pt-BR') : ''}</span></span>
+              <button className="btn" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_concluida' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita marcada como feita. 💪')}>Visita feita</button>
+              <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_cancelada' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita cancelada.')}>Cancelar</button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {aba === 'empresas' && (
         <>
@@ -1514,7 +1566,7 @@ export default function Master() {
         const fluxo = fluxosGrupo[fluxoSel] ?? fluxosGrupo[0];
         if (!fluxo) return <section><div className="card"><p className="muted">Carregando conversas…</p></div></section>;
         const passo = fluxo.passos[passoSel] ?? fluxo.passos[0];
-        const destinos = [...fluxo.passos.map((p) => ({ valor: p.id, rotulo: `Passo: ${p.nome}` })), { valor: 'ia', rotulo: 'IA assume (sem botões)' }, { valor: 'humano', rotulo: 'Chamar o Christopher' }, { valor: 'vendas', rotulo: 'Roteiro de vendas (planos)' }, { valor: 'figurix', rotulo: 'Fluxo Figurix' }, { valor: 'agendar', rotulo: 'Agendar (escolher profissional/serviço)' }, { valor: 'duvida', rotulo: 'Tirar dúvida (IA)' }, { valor: 'equipe', rotulo: 'Falar com a equipe da empresa' }, { valor: 'qualificacao', rotulo: 'Qualificação (perguntas do roteiro)' }, { valor: 'fim', rotulo: 'Encerrar (silêncio)' }];
+        const destinos = [...fluxo.passos.map((p) => ({ valor: p.id, rotulo: `Passo: ${p.nome}` })), { valor: 'ia', rotulo: 'IA assume (sem botões)' }, { valor: 'humano', rotulo: 'Chamar o Christopher' }, { valor: 'vendas', rotulo: 'Roteiro de vendas (planos)' }, { valor: 'figurix', rotulo: 'Fluxo Figurix' }, { valor: 'agendar', rotulo: 'Agendar (escolher profissional/serviço)' }, { valor: 'duvida', rotulo: 'Tirar dúvida (IA)' }, { valor: 'equipe', rotulo: 'Falar com a equipe da empresa' }, { valor: 'qualificacao', rotulo: 'Qualificação (perguntas do roteiro)' }, { valor: 'visita', rotulo: 'Combinar visita sem compromisso (aba Metas)' }, { valor: 'fim', rotulo: 'Encerrar (silêncio)' }];
         const atualizarFluxo = (novo: typeof fluxo) => setFluxos(fluxos.map((f) => (f.chave === novo.chave ? novo : f)));
         const atualizarPasso = (novoPasso: typeof passo) => atualizarFluxo({ ...fluxo, passos: fluxo.passos.map((p, i) => (i === passoSel ? novoPasso : p)) });
         const nomeDestino = (d: string) => destinos.find((x) => x.valor === d)?.rotulo ?? d;

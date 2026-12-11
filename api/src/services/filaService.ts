@@ -26,6 +26,7 @@ export async function criarCasoFila(dados: {
   origem: string;
   pergunta: string;
   contexto?: Record<string, unknown> | null;
+  status?: string;
 }): Promise<CasoFila | null> {
   const { data, error } = await db()
     .from('fila_atendimento')
@@ -35,6 +36,7 @@ export async function criarCasoFila(dados: {
       origem: dados.origem,
       pergunta: dados.pergunta.slice(0, 2000),
       contexto: dados.contexto ?? null,
+      ...(dados.status ? { status: dados.status } : {}),
     })
     .select('*')
     .single();
@@ -102,4 +104,43 @@ export async function verificarSlaFila(): Promise<void> {
   for (const linha of data ?? []) {
     await escalarCasoFila((linha as { id: string }).id, 'Caso aguardando há mais de 1 hora na fila').catch(() => undefined);
   }
+}
+
+/** Visitas combinadas pela Lia/Dovakin (aba Metas do Master). */
+export async function listarVisitas(): Promise<CasoFila[]> {
+  const { data, error } = await db()
+    .from('fila_atendimento')
+    .select('*')
+    .eq('origem', 'visita')
+    .in('status', ['visita_pendente', 'visita_agendada'])
+    .order('criado_em', { ascending: true })
+    .limit(100);
+  if (error) return [];
+  return (data ?? []) as CasoFila[];
+}
+
+/** Christopher agenda a visita: grava o dia e avisa o cliente no WhatsApp. */
+export async function agendarVisita(id: string, dataHoraIso: string): Promise<boolean> {
+  const { data: caso } = await db().from('fila_atendimento').select('*').eq('id', id).maybeSingle();
+  if (!caso) return false;
+  const c = caso as CasoFila;
+  const contexto = { ...(c.contexto ?? {}), data_hora: dataHoraIso };
+  await db().from('fila_atendimento').update({ status: 'visita_agendada', contexto }).eq('id', id);
+  try {
+    const { conexaoVendasPublica } = await import('./vendasService');
+    const { enviarTextoServicoMetaCloud } = await import('./whatsappService');
+    const conexao = conexaoVendasPublica();
+    if (conexao) {
+      const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(dataHoraIso));
+      await enviarTextoServicoMetaCloud(conexao, c.telefone, `Oi! Consegui ver minha agenda 😊 Posso passar aí ${quando} pra te mostrar pessoalmente. Se esse dia não der pra ti, me avisa por aqui que a gente combina outro, tá?`);
+    }
+  } catch (err) {
+    console.error('[visita] falha ao avisar cliente', err);
+  }
+  return true;
+}
+
+export async function concluirVisita(id: string, status: 'visita_concluida' | 'visita_cancelada'): Promise<boolean> {
+  const { error } = await db().from('fila_atendimento').update({ status, resolvido_em: new Date().toISOString() }).eq('id', id);
+  return !error;
 }
