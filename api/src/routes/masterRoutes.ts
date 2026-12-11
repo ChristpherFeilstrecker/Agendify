@@ -224,6 +224,7 @@ router.get(
         slug: e.slug,
         nome_exibicao: e.nome_exibicao,
         plano: e.plano,
+        tipo: (e as { tipo?: string | null }).tipo ?? null,
         whatsapp_telefone: e.whatsapp_telefone,
         criado_em: e.criado_em,
         plano_nome: planoDe(e.plano).nome,

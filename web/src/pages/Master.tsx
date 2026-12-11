@@ -137,6 +137,7 @@ export default function Master() {
   const [aba, setAba] = useState<Aba>('empresas');
   const [excluirConfirmando, setExcluirConfirmando] = useState<string | null>(null);
   const [editandoWhats, setEditandoWhats] = useState<{ id: string; valor: string } | null>(null);
+  const [empresaAbertaId, setEmpresaAbertaId] = useState<string | null>(null);
   const [representantes, setRepresentantes] = useState<Array<{ id: string; nome: string; codigo: string; whatsapp: string | null; pix_chave: string | null; ativo: boolean; total_empresas: number; total_a_receber: number; total_pago: number }>>([]);
   const [novoRep, setNovoRep] = useState({ nome: '', codigo: '', whatsapp: '', pix_chave: '', senha: '' });
   const [repDetalhe, setRepDetalhe] = useState<null | { representante: { id: string; nome: string; codigo: string }; empresas: Array<{ id: string; nome_exibicao: string; situacao: string; base_mensal: number; comissao_mensal_prevista: number }>; financeiro: { total_a_receber: number; total_recebido: number; comissoes: Array<{ id: string; empresa_nome: string; competencia: string; tipo: string; valor: number; status: string }> } }>(null);
@@ -838,7 +839,21 @@ export default function Master() {
             {empresas
               .filter((e) => `${e.nome_exibicao} ${e.slug}`.toLowerCase().includes(buscaEmpresa.trim().toLowerCase()))
               .map((e) => (
-              <div className="card" key={e.id}>
+              <button key={e.id} className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', textAlign: 'left', cursor: 'pointer' }} onClick={() => setEmpresaAbertaId(e.id)}>
+                <span><strong>{e.nome_exibicao}</strong></span>
+                <span className="muted">{({ agendamento: 'Agendamento', turmas: 'Turmas', loja: 'Loja', comercio: 'Comércio' } as Record<string, string>)[(e as { tipo?: string | null }).tipo ?? ''] ?? 'Agendamento'} · {e.plano_nome ?? e.plano}</span>
+              </button>
+            ))}
+            {empresaAbertaId && (() => {
+              const e = empresas.find((x) => x.id === empresaAbertaId);
+              if (!e) return null;
+              return (
+              <div className="modal-fundo" onClick={() => setEmpresaAbertaId(null)}>
+              <div className="modal modal-largo" onClick={(ev) => ev.stopPropagation()}>
+              <div className="modal-cabecalho">
+                <h2>{e.nome_exibicao}</h2>
+                <button className="modal-fechar" aria-label="Fechar" onClick={() => setEmpresaAbertaId(null)}>×</button>
+              </div>
               <div className="linha" style={{ borderBottom: 'none', padding: 0 }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
@@ -1001,7 +1016,9 @@ export default function Master() {
                 </div>
               </div>
               </div>
-            ))}
+              </div>
+              );
+            })()}
           </>
           )}
         </>
