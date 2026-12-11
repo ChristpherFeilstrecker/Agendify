@@ -132,7 +132,7 @@ router.post('/webhook', async (req, res) => {
         if (change.field === 'smb_message_echoes') {
           const echoes = (value.message_echoes ?? []) as Array<Record<string, unknown>>;
           if (phoneNumberId && echoes.length > 0) {
-            const { buscarEmpresasDoNumero } = await import('../services/whatsappService');
+            const { buscarEmpresasDoNumero, pausarConversaCompartilhada } = await import('../services/whatsappService');
             const empresas = await buscarEmpresasDoNumero(phoneNumberId).catch(() => []);
             const { pausarIaHumano } = await import('../services/atendenteIaService');
             const { telefoneCanonicoMeta } = await import('../utils/phoneDates');
@@ -140,6 +140,7 @@ router.post('/webhook', async (req, res) => {
               const destinoBruto = String(echo.to ?? '').replace(/\D/g, '');
               if (!destinoBruto) continue;
               const destino = telefoneCanonicoMeta(destinoBruto) ?? destinoBruto;
+              await pausarConversaCompartilhada(phoneNumberId, destino).catch((err) => console.error('[whatsapp] falha ao pausar conversa compartilhada por echo', err));
               for (const emp of empresas) {
                 if (emp.atendente_ia_ativo) await pausarIaHumano(emp.id, destino).catch((err) => console.error('[atendente-ia] falha ao pausar por echo', err));
               }

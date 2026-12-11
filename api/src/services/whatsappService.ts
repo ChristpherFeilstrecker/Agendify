@@ -1244,6 +1244,26 @@ function tituloBotaoEmpresa(nome: string): string {
  * quer agendar. Botões: demo_empresa:<id>, demo_agendar:sim/nao, demo_trocar.
  * Cliques de confirmação de agendamento seguem para a empresa dona dele.
  */
+/**
+ * Coexistência: quando o dono do número responde pelo app (echo), a
+ * automação do número compartilhado pausa por 12h naquela conversa —
+ * quem atende é a pessoa, sem atropelo do roteiro.
+ */
+export async function pausarConversaCompartilhada(phoneNumberId: string, telefone: string): Promise<void> {
+  const agora = new Date();
+  await db()
+    .from('whatsapp_conversas_compartilhadas')
+    .upsert(
+      {
+        phone_number_id: phoneNumberId,
+        telefone_cliente: telefone,
+        estado: 'humano',
+        atualizado_em: agora.toISOString(),
+      },
+      { onConflict: 'phone_number_id,telefone_cliente' },
+    );
+}
+
 export async function processarMensagemPerguntar(
   phoneNumberId: string,
   telefone: string,
@@ -1297,6 +1317,12 @@ export async function processarMensagemPerguntar(
     .select('*')
     .single();
   const conv = conversaAtual ?? conversa;
+  // Humano assumiu pelo app: só registra a janela e não responde nada.
+  if (conv?.estado === 'humano' && conv?.atualizado_em && Date.now() - new Date(conv.atualizado_em).getTime() < 12 * 60 * 60_000) {
+    const dona = empresasReais.find((e) => e.id === conv.empresa_escolhida_id) ?? empresasReais[0];
+    if (dona) await registrarMensagemCliente(dona.id, telefone);
+    return true;
+  }
   const escolhida = empresasReais.find((e) => e.id === conv?.empresa_escolhida_id) ?? null;
   if (escolhida) await registrarMensagemCliente(escolhida.id, telefone);
 
@@ -1356,22 +1382,13 @@ export async function processarMensagemPerguntar(
   const ehAssuntoAlbum = (t: string) => /(álbum|album|figurinha|figurix|igreja|ebd|bíblia|biblia)/i.test(t);
 
   const alertarChristopherFigurix = async (resumo: string) => {
-    const destino = process.env.CHRISTOPHER_WHATSAPP ?? '5551989477910';
-    let enviado = await enviarTextoServicoMetaCloud(conexao, destino, resumo).then(() => true).catch(() => false);
-    if (!enviado) {
-      enviado = await enviarTemplateMetaCloud(conexao, destino, 'alerta_lead_lia', {
-        cliente: 'Figurix (álbum)',
-        servico: telefone,
-        profissional: 'quer fechar pedido de álbuns',
-      }).then(() => true).catch(() => false);
-    }
-    if (!enviado) {
-      try {
-        const { enviarEmail } = await import('./emailService');
-        await enviarEmail({ para: 'contato@pw.tec.br', assunto: `Figurix: igreja quer álbuns (${telefone})`, texto: resumo });
-      } catch (err) {
-        console.error('[figurix] falha ao alertar Christopher', err);
-      }
+    // O Christopher usa o mesmo número no app e vê a conversa lá; o
+    // e-mail é o aviso que garante que ele perceba o pedido.
+    try {
+      const { enviarEmail } = await import('./emailService');
+      await enviarEmail({ para: 'contato@pw.tec.br', assunto: `Figurix: igreja quer álbuns (${telefone})`, texto: resumo });
+    } catch (err) {
+      console.error('[figurix] falha ao alertar Christopher', err);
     }
   };
 
@@ -1414,9 +1431,9 @@ export async function processarMensagemPerguntar(
     if (!figurix) return;
     await salvar(figurix.id, 'figurix_humano');
     await alertarChristopherFigurix(
-      [`Figurix: uma igreja quer álbuns 📖`, `Telefone: ${telefone}`, `Mensagem: ${detalhe}`, `Chama por aqui: https://wa.me/${telefone.replace(/\D/g, '')}`].join('\n'),
+      [`Figurix: uma igreja quer álbuns 📖`, `Telefone: ${telefone}`, `Mensagem: ${detalhe}`, 'A conversa está no teu WhatsApp (número da plataforma) — responde por lá para fechar.'].join('\n'),
     );
-    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já passei para o Christopher, que faz os álbuns. Ele te chama em seguida para combinar a entrega. 🙏');
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito! Já avisei o Christopher, que faz os álbuns. Ele continua contigo por aqui mesmo para combinar a entrega. 🙏');
   };
 
   const processarFigurix = async (textoFig: string, payloadFig: string): Promise<boolean> => {
