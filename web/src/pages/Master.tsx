@@ -124,7 +124,7 @@ interface RelatorioWhatsapp {
   totais: { custo_meta_total: number; total_a_receber: number; margem_mensalidades: number };
 }
 
-type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'contatos' | 'representantes' | 'config' | 'conversas';
+type Aba = 'empresas' | 'pagamentos' | 'dominios' | 'tutoriais' | 'suporte' | 'representantes' | 'config' | 'botmaster' | 'botempresas';
 
 export default function Master() {
   const [sessao, setSessao] = useState<SessaoMaster | null>(() => {
@@ -242,6 +242,7 @@ export default function Master() {
   const [modalSenha, setModalSenha] = useState(false);
   const [subAbaEmpresas, setSubAbaEmpresas] = useState<'consulta' | 'cadastro'>('consulta');
   const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
+  const [subAbaBotMaster, setSubAbaBotMaster] = useState<'conversas' | 'modo' | 'contatos'>('conversas');
   const [linksCopiados, setLinksCopiados] = useState('');
   const [empresaLinks, setEmpresaLinks] = useState<EmpresaMaster | null>(null);
   const [buscaEmpresa, setBuscaEmpresa] = useState('');
@@ -478,10 +479,10 @@ export default function Master() {
   useEffect(() => {
     if (aba === 'tutoriais') void carregarTutoriais();
     if (aba === 'dominios' && sessao) void api<{ dominios: typeof dominios }>('/api/master/dominios', {}, sessao.token).then((r) => setDominios(r.dominios)).catch(() => undefined);
-    if (aba === 'conversas' && sessao) void api<typeof fluxos>('/api/master/fluxos', {}, sessao.token).then((f) => { setFluxos(f); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }).catch(() => undefined);
+    if ((aba === 'botmaster' || aba === 'botempresas') && sessao) void api<typeof fluxos>('/api/master/fluxos', {}, sessao.token).then((f) => { setFluxos(f); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosSuporte>('/api/master/suporte-casos', {}, sessao.token).then(setCasosSuporte).catch(() => undefined);
     if (aba === 'suporte' && sessao) void api<typeof casosFila>('/api/master/fila', {}, sessao.token).then(setCasosFila).catch(() => undefined);
-    if (aba === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
+    if (aba === 'botmaster' && subAbaBotMaster === 'contatos' && sessao) void api<ContatoLia[]>('/api/master/lia-contatos', {}, sessao.token).then(setContatosLia).catch(() => undefined);
     if (aba === 'representantes' && sessao) void api<typeof representantes>('/api/master/representantes', {}, sessao.token).then(setRepresentantes).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aba]);
@@ -624,8 +625,8 @@ export default function Master() {
     { id: 'dominios' as Aba, rotulo: 'Domínios', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 0 20 15.3 15.3 0 0 1 0-20z" /></svg>) },
     { id: 'tutoriais' as Aba, rotulo: 'Tutoriais', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="m10 9 5 3-5 3z" /></svg>) },
     { id: 'representantes' as Aba, rotulo: 'Representantes', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>) },
-    { id: 'contatos' as Aba, rotulo: 'Contatos da Lia', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>) },
-    { id: 'conversas' as Aba, rotulo: 'Conversas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 12h.01M12 12h.01M16 12h.01" /><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
+    { id: 'botmaster' as Aba, rotulo: 'Bot Master', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 12h.01M12 12h.01M16 12h.01" /><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
+    { id: 'botempresas' as Aba, rotulo: 'Bot Empresas', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>) },
     { id: 'suporte' as Aba, rotulo: 'Suporte', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" /></svg>) },
     { id: 'config' as Aba, rotulo: 'Configuração', icone: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>) },
   ];
@@ -1230,35 +1231,6 @@ export default function Master() {
           })()}
           {subAbaPagamentos === 'whatsapp' && (
             <div className="card" style={{ marginTop: 16 }}>
-              <h2>Modo da Lia (51) 99485-4143</h2>
-              <p className="muted">O que a Lia vende quando a conversa continua no número dela. Só um modo por vez: <strong>Figurix</strong> vende o Álbum Bíblia Kids; <strong>Agendamento</strong> vende os planos da PlinWeb; <strong>Desativado</strong> ela não responde nada. Vale tanto pra conversa que tu inicias quanto pra quem chama a Lia.</p>
-              <div className="linha" style={{ gap: 8, flexWrap: 'wrap' }}>
-                {([
-                  ['figurix', 'Figurix'],
-                  ['agendamento', 'Agendamento'],
-                  ['desativado', 'Desativado'],
-                ] as const).map(([modo, rotulo]) => (
-                  <button
-                    key={modo}
-                    className={(config.lia_modo ?? 'agendamento') === modo ? 'btn btn-primario' : 'btn'}
-                    onClick={() =>
-                      acao(
-                        async () => {
-                          await api('/api/master/config', { method: 'PUT', body: JSON.stringify({ lia_modo: modo }) }, token);
-                          setConfig({ ...config, lia_modo: modo });
-                        },
-                        `Modo da Lia: ${rotulo}.`,
-                      )
-                    }
-                  >
-                    {(config.lia_modo ?? 'agendamento') === modo ? `● ${rotulo}` : rotulo}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {subAbaPagamentos === 'whatsapp' && (
-            <div className="card" style={{ marginTop: 16 }}>
               <h2>Quem atende no meu número (51) 98947-7910</h2>
               <p className="muted">Empresas ligadas ao teu WhatsApp da plataforma. Desativar tira a empresa da conversa do número sem apagar nada — reativa quando quiser. A Figurix conversa pelo roteiro do álbum: quem fala de álbum ou igreja cai direto nela.</p>
               {numeroPlataforma.length === 0 && <p className="muted">Nenhuma empresa ligada ao número ainda.</p>}
@@ -1375,7 +1347,51 @@ export default function Master() {
         </section>
       )}
 
-      {aba === 'contatos' && (
+      {aba === 'botmaster' && (
+        <section>
+          <div className="card">
+            <h2>Bot Master</h2>
+            <p className="muted">Tudo da Lia num lugar só: as conversas dela, o modo de venda e os contatos que ela conhece.</p>
+            <div className="subabas">
+              <button className={subAbaBotMaster === 'conversas' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('conversas')}>Conversas da Lia</button>
+              <button className={subAbaBotMaster === 'modo' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('modo')}>Modo da Lia</button>
+              <button className={subAbaBotMaster === 'contatos' ? 'ativa' : ''} onClick={() => setSubAbaBotMaster('contatos')}>Contatos da Lia</button>
+            </div>
+          </div>
+          {subAbaBotMaster === 'modo' && (
+            <div className="card">
+              <h2>Modo da Lia (51) 99485-4143</h2>
+              <p className="muted">O que a Lia vende quando a conversa continua no número dela. Só um modo por vez: <strong>Figurix</strong> vende o Álbum Bíblia Kids; <strong>Agendamento</strong> vende os planos da PlinWeb; <strong>Desativado</strong> ela não responde nada. Vale tanto pra conversa que tu inicias quanto pra quem chama a Lia.</p>
+              <div className="linha" style={{ gap: 8, flexWrap: 'wrap' }}>
+                {([
+                  ['figurix', 'Figurix'],
+                  ['agendamento', 'Agendamento'],
+                  ['desativado', 'Desativado'],
+                ] as const).map(([modo, rotulo]) => (
+                  <button
+                    key={modo}
+                    className={(config.lia_modo ?? 'agendamento') === modo ? 'btn btn-primario' : 'btn'}
+                    onClick={() =>
+                      acao(
+                        async () => {
+                          await api('/api/master/config', { method: 'PUT', body: JSON.stringify({ lia_modo: modo }) }, token);
+                          setConfig({ ...config, lia_modo: modo });
+                        },
+                        `Modo da Lia: ${rotulo}.`,
+                      )
+                    }
+                  >
+                    {(config.lia_modo ?? 'agendamento') === modo ? `● ${rotulo}` : rotulo}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+          )}
+        </section>
+      )}
+
+      {aba === 'botmaster' && subAbaBotMaster === 'contatos' && (
         <section>
           <div className="card">
             <h2>Contatos da Lia</h2>
@@ -1493,12 +1509,14 @@ export default function Master() {
         </section>
       )}
 
-      {aba === 'conversas' && (() => {
-        const fluxo = fluxos[fluxoSel];
+      {((aba === 'botmaster' && subAbaBotMaster === 'conversas') || aba === 'botempresas') && (() => {
+        const grupoAtual = aba === 'botempresas' ? 'empresas' : 'master';
+        const fluxosGrupo = fluxos.filter((f) => (f.grupo ?? 'master') === grupoAtual);
+        const fluxo = fluxosGrupo[fluxoSel] ?? fluxosGrupo[0];
         if (!fluxo) return <section><div className="card"><p className="muted">Carregando conversas…</p></div></section>;
         const passo = fluxo.passos[passoSel] ?? fluxo.passos[0];
         const destinos = [...fluxo.passos.map((p) => ({ valor: p.id, rotulo: `Passo: ${p.nome}` })), { valor: 'ia', rotulo: 'IA assume (sem botões)' }, { valor: 'humano', rotulo: 'Chamar o Christopher' }, { valor: 'vendas', rotulo: 'Roteiro de vendas (planos)' }, { valor: 'figurix', rotulo: 'Fluxo Figurix' }, { valor: 'agendar', rotulo: 'Agendar (escolher profissional/serviço)' }, { valor: 'duvida', rotulo: 'Tirar dúvida (IA)' }, { valor: 'equipe', rotulo: 'Falar com a equipe da empresa' }, { valor: 'qualificacao', rotulo: 'Qualificação (perguntas do roteiro)' }, { valor: 'fim', rotulo: 'Encerrar (silêncio)' }];
-        const atualizarFluxo = (novo: typeof fluxo) => setFluxos(fluxos.map((f, i) => (i === fluxoSel ? novo : f)));
+        const atualizarFluxo = (novo: typeof fluxo) => setFluxos(fluxos.map((f) => (f.chave === novo.chave ? novo : f)));
         const atualizarPasso = (novoPasso: typeof passo) => atualizarFluxo({ ...fluxo, passos: fluxo.passos.map((p, i) => (i === passoSel ? novoPasso : p)) });
         const nomeDestino = (d: string) => destinos.find((x) => x.valor === d)?.rotulo ?? d;
         const simAtual = simPasso ? fluxo.passos.find((p) => p.id === simPasso) : null;
@@ -1515,21 +1533,12 @@ export default function Master() {
         return (
           <section>
             <div className="card">
-              <h2>Conversas dos bots</h2>
-              <p className="muted">Aqui tu vês e ajustas o caminho das conversas: cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.</p>
-              <h4>Bot Master — conversas da Lia</h4>
-              <p className="muted">Quando alguém chama a Lia e quando tu inicias a conversa e eles respondem.</p>
+              <h2>{grupoAtual === 'empresas' ? 'Bot Empresas — conversa de agendamento' : 'Conversas da Lia'}</h2>
+              <p className="muted">{grupoAtual === 'empresas' ? 'A conversa de quando os clientes chamam o telefone da empresa querendo agendar: saudação, botões e perguntas. Os serviços, profissionais e horários vêm de cada empresa automaticamente. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.' : 'As conversas da Lia: quando alguém chama ela e quando tu inicias a conversa e eles respondem. Cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.'}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {fluxos.map((f, i) => f.grupo !== 'empresas' ? (
+                {fluxosGrupo.map((f, i) => (
                   <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
-                ) : null)}
-              </div>
-              <h4 style={{ marginTop: 14 }}>Bot Empresas — agendamento dos clientes</h4>
-              <p className="muted">Quando os clientes chamam o telefone da empresa querendo agendar.</p>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {fluxos.map((f, i) => f.grupo === 'empresas' ? (
-                  <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
-                ) : null)}
+                ))}
               </div>
             </div>
             <div className="card">
