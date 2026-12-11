@@ -151,7 +151,7 @@ Inclua nome_cliente/servico/profissional/data/hora sempre que souber (mesmo em a
     body: JSON.stringify({ model: modelo, messages: mensagens, temperature: 0.4, response_format: { type: 'json_object' } }),
   });
   if (!resp.ok) {
-    console.error('[atendente-ia] IA respondeu', resp.status);
+    console.error('[atendente-ia] IA respondeu', resp.status, (await resp.text().catch(() => '')).slice(0, 300));
     return null;
   }
   const corpo = (await resp.json()) as {
@@ -454,8 +454,21 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
           servicoNome: servs.find((sv) => sv.id === fluxoAtual.servico_id)?.nome,
         };
       }
-      const resultado = await chamarIa(contexto, historico, mensagemIa, escolhas);
-      if (!resultado) return false;
+      const resultado = await chamarIa(contexto, historico, mensagemIa, escolhas).catch((err) => {
+        console.error('[atendente-ia] chamarIa lancou', err);
+        return null;
+      });
+      if (!resultado) {
+        // A IA falhou (rede/modelo): nunca deixa a cliente no vácuo —
+        // pede nome e horário em texto e mantém o fluxo na etapa IA.
+        console.error('[atendente-ia] IA sem resposta, usando texto de reserva');
+        const reserva = escolhas?.servicoNome
+          ? `Perfeito, ${escolhas.servicoNome}${escolhas.profissionalNome ? ` com ${escolhas.profissionalNome}` : ''}! Me conta teu nome e o dia e horário que tu prefere, que eu já verifico a agenda.`
+          : 'Me conta teu nome e o dia e horário que tu prefere, que eu já verifico a agenda para ti.';
+        await enviarTexto(empresa, telefone, reserva);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: reserva }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, atualizado_em: new Date().toISOString() });
+        return true;
+      }
       await registrarUso(empresa.id, resultado.tokensEntrada, resultado.tokensSaida);
       const ia = resultado.resposta;
       if (escolhas?.servicoNome) ia.servico = escolhas.servicoNome;
