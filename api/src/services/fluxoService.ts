@@ -95,7 +95,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
       {
         id: 'inicio',
         nome: 'Abertura',
-        texto: 'Oi! 😊 Eu sou a Lia, da Figurix. Nosso Álbum Bíblia Kids tem 198 figurinhas (Gênesis a Neemias) pras crianças aprenderem a Bíblia brincando — e parte do lucro ajuda crianças e projetos sociais. 🙏\n\nQuer ver preços e pacotes?',
+        texto: 'Que bom! 😊 Nosso Álbum Bíblia Kids tem 198 figurinhas (Gênesis a Neemias) pras crianças aprenderem a Bíblia brincando — e parte do lucro ajuda crianças e projetos sociais. 🙏\n\nQuer ver preços e pacotes?',
         botoes: [
           { titulo: 'Preços e pacotes', destino: 'precos' },
           { titulo: 'Quero p/ minha igreja', destino: 'qtd' },
@@ -158,7 +158,7 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
       {
         id: 'abertura',
         nome: 'Abertura (após o SIM)',
-        texto: 'Oi! Eu sou a Lia, da PlinWeb 😊 Que bom que tu topaste conhecer! Me conta rapidinho: hoje tu agendas teus clientes como — caderno, WhatsApp ou já usa algum sistema?',
+        texto: 'Que bom que tu topaste conhecer! 😊 Me conta rapidinho: hoje tu agendas teus clientes como — caderno, WhatsApp ou já usa algum sistema?',
         botoes: [
           { titulo: 'Caderno', destino: 'qualificacao' },
           { titulo: 'WhatsApp', destino: 'qualificacao' },
