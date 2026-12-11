@@ -645,3 +645,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .grade-bloco-concluido { opacity: .55; }
   .grade-bloco-faltou { opacity: .45; text-decoration: line-through; }
 }
+
+.master-topo-centro { flex: 1; text-align: center; color: #fff; font-size: 14px; padding: 0 12px; }
+@media (max-width: 640px) { .master-topo-centro { font-size: 12px; } }

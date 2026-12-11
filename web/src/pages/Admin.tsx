@@ -1018,6 +1018,9 @@ export default function Admin() {
             <p>{sessao.usuario.nome_usuario} ({sessao.usuario.papel})</p>
           </div>
         </div>
+        {assinaturaPronta && assinatura?.situacao === 'teste' && (
+          <div className="master-topo-centro">Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.</div>
+        )}
         <button className="master-sair" onClick={sair}>Sair</button>
       </header>
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
@@ -1054,11 +1057,7 @@ export default function Admin() {
               <strong>Demonstração pública da PlinWeb.</strong> Pode mexer à vontade — é um ambiente de teste. Só a senha, o Pix e o WhatsApp ficam fixos, para todo mundo conseguir entrar.
             </div>
           )}
-          {assinaturaPronta && assinatura?.situacao === 'teste' && (
-            <div className="card" style={{ borderColor: '#7C3AED', background: '#F5F3FF', margin: 0, padding: '10px 14px', textAlign: 'center' }}>
-              Você está no período de teste gratuito{assinatura.teste_ate ? `, que vai até ${formatarDataCurta(assinatura.teste_ate)}` : ''}.
-            </div>
-          )}
+
         </div>
       </div>
       <div className="abas abas-principal">
