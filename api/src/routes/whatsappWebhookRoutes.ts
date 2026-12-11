@@ -179,6 +179,33 @@ router.post('/webhook', async (req, res) => {
           }
           continue;
         }
+        // Número da plataforma (pessoal do Christopher): NUNCA conversa.
+        // Ele só envia avisos às empresas cadastradas (mensalidade, bloqueio,
+        // domínio). Mensagem recebida só registra a janela e processa clique
+        // de confirmação — nenhum robô responde. (Decisão 2026-12-11.)
+        const idPlataforma = process.env.PLATAFORMA_META_PHONE_NUMBER_ID ?? '1481971938332455';
+        if (phoneNumberId === idPlataforma) {
+          const { buscarEmpresasDoNumero, registrarMensagemCliente, processarCliqueBotao } = await import('../services/whatsappService');
+          const empresasPlataforma = await buscarEmpresasDoNumero(phoneNumberId).catch(() => []);
+          const { telefoneCanonicoMeta } = await import('../utils/phoneDates');
+          for (const message of messages) {
+            const telefoneBruto = String(message.from ?? '').replace(/\D/g, '');
+            if (!telefoneBruto) continue;
+            const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
+            for (const e of empresasPlataforma) await registrarMensagemCliente(e.id, telefone).catch(() => undefined);
+            const interactive = (message.interactive ?? {}) as Record<string, unknown>;
+            const buttonReply = (interactive.button_reply ?? {}) as Record<string, unknown>;
+            const button = (message.button ?? {}) as Record<string, unknown>;
+            const payloadBotao = message.type === 'interactive' ? String(buttonReply.id ?? '') : message.type === 'button' ? String(button.payload ?? '') : '';
+            if (payloadBotao && !payloadBotao.startsWith('demo_') && !payloadBotao.startsWith('figurix:')) {
+              const agendamentoId = payloadBotao.split(':')[1] ?? '';
+              const { data: ag } = await db().from('agendamentos').select('empresa_id').eq('id', agendamentoId).maybeSingle();
+              const dona = empresasPlataforma.find((e) => e.id === ag?.empresa_id) ?? empresasPlataforma[0];
+              if (dona) await processarCliqueBotao({ id: dona.id, nome_exibicao: dona.nome_exibicao }, telefone, payloadBotao).catch((err) => console.error('[whatsapp webhook] erro no clique (plataforma)', err));
+            }
+          }
+          continue;
+        }
         // Número compartilhado ou empresa no modo "perguntar": a conversa
         // pergunta qual empresa e se quer agendar, sem mandar o link direto.
         const { buscarEmpresasDoNumero, processarMensagemPerguntar } = await import('../services/whatsappService');
