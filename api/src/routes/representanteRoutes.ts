@@ -53,6 +53,7 @@ router.post(
         site_adicional: z.boolean().optional(),
         atendente_ia: z.boolean().optional(),
         tema_site: z.enum(['a', 'c', 'd', 'e']).optional(),
+        extras: z.object({ produtos: z.boolean().optional(), turmas: z.boolean().optional() }).optional(),
         master: z.object({
           nome_usuario: z.string().trim().min(3, 'Usuário do cliente: mínimo 3 caracteres'),
           email: z.string().trim().email('E-mail do cliente inválido'),

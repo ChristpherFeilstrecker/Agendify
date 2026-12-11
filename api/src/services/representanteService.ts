@@ -168,6 +168,7 @@ export async function cadastrarEmpresaPeloRepresentante(
     site_adicional?: boolean;
     atendente_ia?: boolean;
     tema_site?: 'a' | 'c' | 'd' | 'e';
+    extras?: { produtos?: boolean; turmas?: boolean };
     master: { nome_usuario: string; email: string; senha: string };
   },
 ) {
@@ -186,6 +187,7 @@ export async function cadastrarEmpresaPeloRepresentante(
     site_adicional: dados.site_adicional,
     atendente_ia: dados.atendente_ia,
     tema_site: dados.tema_site,
+    extras: dados.extras,
     master: dados.master,
   });
   const { error } = await db()

@@ -3328,9 +3328,39 @@ export default function Admin() {
                 <button onClick={() => setSuporteCategoria('problema')}>Problema: algo não funciona</button>
                 <button onClick={() => { setSuporteCategoria('painel'); setSuporteAba('pagamento'); setSuporteTopico(''); setSuporteResposta(''); }}>Pagamentos e mensalidade</button>
                 <button onClick={() => { setSuporteCategoria('painel'); setSuporteAba('whatsapp'); setSuporteTopico(''); setSuporteResposta(''); }}>WhatsApp e mensagens</button>
+                <button onClick={() => setSuporteCategoria('adicional')}>Adicionar serviço adicional</button>
                 <button onClick={() => setSuporteCategoria('tecnico')}>Falar com o técnico</button>
               </div>
             </>
+          )}
+          {suporteCategoria === 'adicional' && (
+            <div style={{ marginTop: 14 }}>
+              <p><strong>Adicionar serviço adicional</strong></p>
+              {perfil?.plano === 'basico' ? (
+                <>
+                  <p className="muted">No seu plano Básico entra só o serviço principal. Para adicionar produtos ou turmas, o Intermediário libera um serviço adicional e o Completo libera todos.</p>
+                  <div className="acoes">
+                    <button className="btn" onClick={() => setSuporteCategoria('tecnico')}>Falar com o técnico sobre o plano</button>
+                    <button className="btn btn-secundario" onClick={() => setSuporteCategoria('menu')}>Voltar</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="muted">{perfil?.plano === 'intermediario' ? 'No Intermediário você pode ter um serviço adicional além do principal. Ativar um desativa o outro.' : 'No Completo você pode ativar todos os serviços.'} A ativação é na hora, sem custo além do seu plano.</p>
+                  {perfil?.tipo !== 'turmas' && (
+                    <div className="linha">
+                      <div><strong>Turmas</strong><div className="muted">Aulas em turma, alunos, chamada e mensalidades</div></div>
+                      <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/extras`, { method: 'POST', body: JSON.stringify({ turmas: !moduloTurmas }) }, token); await carregarBase(); }, moduloTurmas ? 'Turmas desativado.' : 'Turmas ativado! A aba Turmas já está no seu painel.')}>{moduloTurmas ? 'Desativar' : 'Ativar'}</button>
+                    </div>
+                  )}
+                  <div className="linha">
+                    <div><strong>Produtos</strong><div className="muted">Estoque e venda de produtos</div></div>
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { await api(`/api/admin/${slug}/suporte/extras`, { method: 'POST', body: JSON.stringify({ produtos: !extraProdutos }) }, token); await carregarBase(); }, extraProdutos ? 'Produtos desativado.' : 'Produtos ativado! A aba Produtos já está no seu painel.')}>{extraProdutos ? 'Desativar' : 'Ativar'}</button>
+                  </div>
+                  <button className="btn btn-secundario" onClick={() => setSuporteCategoria('menu')}>Voltar</button>
+                </>
+              )}
+            </div>
           )}
           {(suporteCategoria === 'problema' || suporteCategoria === 'tecnico') && suporteTopico !== 'nenhum' && (
             <div style={{ marginTop: 14 }}>

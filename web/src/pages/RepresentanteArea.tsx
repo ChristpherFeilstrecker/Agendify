@@ -59,6 +59,7 @@ export default function RepresentanteArea() {
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [plano, setPlano] = useState<'basico' | 'intermediario' | 'completo'>('intermediario');
+  const [extras, setExtras] = useState<{ produtos: boolean; turmas: boolean }>({ produtos: false, turmas: false });
   const [site, setSite] = useState(false);
   const [temaSite, setTemaSite] = useState<'a' | 'c' | 'd' | 'e'>('a');
   const [cortesia, setCortesia] = useState<1 | 2>(1);
@@ -110,6 +111,7 @@ export default function RepresentanteArea() {
         body: JSON.stringify({
           nome_exibicao: nome,
           plano,
+          extras: plano === 'basico' ? {} : extras,
           whatsapp_telefone: whatsapp || null,
           cortesia_meses: cortesia,
           site_adicional: site,
@@ -205,6 +207,21 @@ export default function RepresentanteArea() {
               <option key={p.id} value={p.id}>{p.nome} — {formatarPreco(p.preco)}/mês</option>
             ))}
           </select>
+          {plano === 'basico' && <p className="muted">No Básico entra só o agendamento, sem serviços adicionais.</p>}
+          {plano !== 'basico' && (
+            <>
+              <label>Serviço adicional (opcional)</label>
+              <p className="muted">{plano === 'intermediario' ? 'No Intermediário, um serviço adicional além do agendamento:' : 'No Completo, pode ativar os dois:'} sem marcar nada, o cliente entra só com o agendamento e pode ativar depois pelo suporte.</p>
+              <label className="check-linha">
+                <input type="checkbox" checked={extras.turmas} onChange={(e) => setExtras(plano === 'intermediario' ? { produtos: false, turmas: e.target.checked } : { ...extras, turmas: e.target.checked })} />
+                Turmas — aulas em turma, alunos e mensalidades
+              </label>
+              <label className="check-linha">
+                <input type="checkbox" checked={extras.produtos} onChange={(e) => setExtras(plano === 'intermediario' ? { turmas: false, produtos: e.target.checked } : { ...extras, produtos: e.target.checked })} />
+                Produtos — estoque e venda de produtos
+              </label>
+            </>
+          )}
           <label className="check-linha">
             <input type="checkbox" checked={site} onChange={(e) => setSite(e.target.checked)} />
             Site da empresa (+ R$ 9,90/mês, entra na sua comissão)

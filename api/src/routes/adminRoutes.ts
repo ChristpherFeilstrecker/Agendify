@@ -3791,6 +3791,44 @@ Caso #${data.id} — responda pelo Master, aba Suporte.`,
   }),
 );
 
+
+router.post(
+  '/:slug/suporte/extras',
+  requireAba('suporte'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ produtos: z.boolean().optional(), turmas: z.boolean().optional() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const tipo = (empresa as { tipo?: string }).tipo ?? 'agendamento';
+    if (empresa.plano === 'basico') throw badRequest('No plano Básico entra só o serviço principal. Para adicionar um serviço adicional, fale com o técnico sobre o Intermediário.');
+    const atuais = ((empresa as { extras?: { produtos?: boolean; turmas?: boolean } }).extras ?? {}) as { produtos?: boolean; turmas?: boolean };
+    const novos: { produtos?: boolean; turmas?: boolean } = { ...atuais };
+    if (body.produtos !== undefined) novos.produtos = body.produtos;
+    if (body.turmas !== undefined) novos.turmas = body.turmas;
+    // Intermediário: principal + 1 adicional. Se pedir os dois, fica o recém-pedido.
+    if (empresa.plano === 'intermediario' && tipo !== 'turmas' && novos.produtos && novos.turmas) {
+      if (body.turmas) novos.produtos = false;
+      else novos.turmas = false;
+    }
+    const { error } = await db().from('empresas').update({ extras: novos }).eq('id', empresa.id);
+    if (error) throw error;
+    const ativados = [novos.turmas && !atuais.turmas ? 'Turmas' : null, novos.produtos && !atuais.produtos ? 'Produtos' : null].filter(Boolean);
+    const desativados = [!novos.turmas && atuais.turmas ? 'Turmas' : null, !novos.produtos && atuais.produtos ? 'Produtos' : null].filter(Boolean);
+    const resumo = [...ativados.map((a) => `ativou ${a}`), ...desativados.map((a) => `desativou ${a}`)].join('; ') || 'sem mudança';
+    await db().from('suporte_casos').insert({ empresa_id: empresa.id, usuario_admin_id: req.admin!.sub, aba: 'suporte', topico: 'Serviço adicional', duvida: `Ativação automática pelo suporte: ${resumo}.` }).then(() => undefined, () => undefined);
+    try {
+      const { enviarEmail } = await import('../services/emailService');
+      await enviarEmail({
+        para: 'contato@pw.tec.br',
+        assunto: `[PlinWeb] ${empresa.nome_exibicao} ${resumo} pelo suporte`,
+        texto: `Empresa: ${empresa.nome_exibicao} (${empresa.slug})\nPlano: ${empresa.plano}\nAção: ${resumo}\n\nAtivação automática pela aba Suporte, dentro da regra do plano. Nada a fazer.`,
+      });
+    } catch (err) {
+      console.error('[suporte/extras] falha no e-mail de aviso', err);
+    }
+    res.json({ ok: true, extras: novos, ativados, desativados });
+  }),
+);
+
 router.post(
   '/:slug/suporte',
   requireAba('suporte'),
