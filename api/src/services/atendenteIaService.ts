@@ -512,15 +512,19 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         };
         const slots = await calcularDisponibilidade({ empresaId: empresa.id, profissionalId: fluxoAtual.profissional_id, servicoId: fluxoAtual.servico_id, data: pend.data }).catch(() => []);
         const horas = slots.map((h) => dataHoraLocal(new Date(h.inicio)).hora);
-        const horaAlvo = pend.hora || '10:00';
         const maisCedo = /mais cedo|antes das/i.test(textoCliente);
+        // "Mais cedo" é antes do horário mais cedo já oferecido (não do pedido original).
+        const horasOferecidas = (pend.opcoes ?? []).map((o) => o.hora).sort();
+        const horaAlvo = pend.hora || (maisCedo ? horasOferecidas[0] : horasOferecidas[horasOferecidas.length - 1]) || '10:00';
         const candidatas = maisCedo ? horas.filter((h) => h < horaAlvo) : horas.filter((h) => h > horaAlvo);
         const escolhida = candidatas.length > 0 ? (maisCedo ? candidatas[candidatas.length - 1] : candidatas[0]) : null;
         const textoNovo = escolhida
           ? `Na próxima ${fmt(pend.data)}, ${maisCedo ? 'mais cedo' : 'mais tarde'} tenho ${escolhida}. Pode ser?`
-          : `Na próxima ${fmt(pend.data)} não tenho horário ${maisCedo ? 'mais cedo' : 'mais tarde'} livre. Quer que eu veja outro dia?`;
+          : maisCedo
+            ? `Na próxima ${fmt(pend.data)}, ${horaAlvo} é o horário mais cedo que tenho. Pode ser esse?`
+            : `Na próxima ${fmt(pend.data)} não tenho horário mais tarde livre. Quer que eu veja outro dia?`;
         await enviarTexto(empresa, telefone, textoNovo);
-        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoNovo }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, pendente: { ...pend, opcoes: escolhida ? [{ data: pend.data, hora: escolhida }] : [] }, atualizado_em: new Date().toISOString() });
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoNovo }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, pendente: { ...pend, hora: escolhida ?? horaAlvo, opcoes: escolhida ? [{ data: pend.data, hora: escolhida }] : [{ data: pend.data, hora: horaAlvo }] }, atualizado_em: new Date().toISOString() });
         return true;
       }
       const diaInsistido = dataDoDiaDaSemana(textoCliente);
