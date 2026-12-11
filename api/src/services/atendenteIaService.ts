@@ -704,9 +704,7 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12),
         agendou
           ? null
-          : ia.acao === 'escalar'
-            ? { etapa: 'humano', pausado_ate: new Date(Date.now() + PAUSA_HUMANO_HORAS * 60 * 60_000).toISOString(), atualizado_em: new Date().toISOString() }
-            : { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, atualizado_em: new Date().toISOString() },
+          : { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, atualizado_em: new Date().toISOString() },
       );
       return true;
     };
