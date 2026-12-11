@@ -123,7 +123,7 @@ export async function criarProduto(empresaId: string, dados: DadosProduto): Prom
 export async function atualizarProduto(
   empresaId: string,
   produtoId: string,
-  dados: Partial<DadosProduto> & { ativo?: boolean },
+  dados: Partial<DadosProduto> & { ativo?: boolean; destaque?: boolean },
 ): Promise<ProdutoComercio> {
   const patch: Record<string, unknown> = {};
   if (dados.nome !== undefined) patch.nome = dados.nome;
@@ -136,13 +136,25 @@ export async function atualizarProduto(
   if (dados.garrafas_estoque !== undefined) patch.garrafas_estoque = dados.garrafas_estoque;
   if (dados.ativo !== undefined) patch.ativo = dados.ativo;
   if (dados.imagem_url !== undefined) patch.imagem_url = dados.imagem_url;
-  const { data, error } = await db()
+  if (dados.destaque !== undefined) patch.destaque = dados.destaque;
+  let { data, error } = await db()
     .from('produtos_comercio')
     .update(patch)
     .eq('id', produtoId)
     .eq('empresa_id', empresaId)
     .select('*')
     .maybeSingle();
+  // Script 77 (coluna destaque) ainda não rodado: salva o resto sem o destaque.
+  if (error && (error.code === '42703' || error.code === 'PGRST204') && 'destaque' in patch) {
+    delete patch.destaque;
+    ({ data, error } = await db()
+      .from('produtos_comercio')
+      .update(patch)
+      .eq('id', produtoId)
+      .eq('empresa_id', empresaId)
+      .select('*')
+      .maybeSingle());
+  }
   if (error) throw error;
   if (!data) throw notFound('Produto não encontrado');
   return data as ProdutoComercio;

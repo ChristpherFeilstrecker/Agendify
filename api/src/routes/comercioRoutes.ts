@@ -128,6 +128,7 @@ router.put(
         garrafas_estoque: z.number().int().min(0).optional(),
         ativo: z.boolean().optional(),
         imagem_url: z.string().trim().max(2000).nullable().optional(),
+        destaque: z.boolean().optional(),
       })
       .parse(req.body);
     res.json(await atualizarProduto(empresa.id, String(req.params.id), body));

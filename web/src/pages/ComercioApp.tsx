@@ -18,6 +18,7 @@ interface Produto {
   garrafas_estoque: number;
   doses_restantes_garrafa: number;
   disponivel_venda?: boolean;
+  destaque?: boolean;
   imagem_url?: string | null;
 }
 
@@ -508,6 +509,10 @@ export default function ComercioApp() {
               <label className="check-linha">
                 <input type="checkbox" checked={Boolean(p.disponivel_venda)} onChange={(e) => void (async () => { try { await api(`/api/v2/${slug}/produtos/${p.id}/vitrine`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, disponivel_venda: e.target.checked } : x))); } catch (err) { setErro((err as Error).message); } })()} />
                 Vender no link
+              </label>
+              <label className="check-linha">
+                <input type="checkbox" checked={Boolean(p.destaque)} onChange={(e) => void (async () => { try { await api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ destaque: e.target.checked }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, destaque: e.target.checked } : x))); setAviso(e.target.checked ? 'Produto em destaque: aparece na seção Nossos produtos do site.' : 'Produto retirado do destaque do site.'); } catch (err) { setErro((err as Error).message); } })()} />
+                Destaque no site
               </label>
             </div>
           ))}

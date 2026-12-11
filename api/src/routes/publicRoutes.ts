@@ -718,11 +718,16 @@ router.get(
       const { data: planosDb, error: erroPlanos } = await db().from('planos_mensalidade').select('id, nome, valor').eq('empresa_id', empresa.id).eq('ativo', true).order('criado_em');
       if (!erroPlanos) planosMensalidade = (planosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, valor: Number(p.valor) }));
     } catch { /* mantém vazio */ }
-    // Produtos (empresas de comércio/loja): exibidos na seção Nossos produtos do site.
+    // Produtos (empresas de comércio/loja): seção Nossos produtos mostra os marcados
+    // como destaque (script 77); sem a coluna, mostra os disponíveis para venda.
     let produtosSite: unknown[] = [];
     if (empresa.tipo === 'comercio' || empresa.tipo === 'loja') {
       try {
-        const { data: produtosDb } = await db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true).order('criado_em');
+        const base = db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true);
+        let { data: produtosDb, error: erroDestaque } = await base.eq('destaque', true).order('criado_em');
+        if (erroDestaque && (erroDestaque.code === '42703' || erroDestaque.code === 'PGRST204')) {
+          ({ data: produtosDb } = await db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true).order('criado_em'));
+        }
         produtosSite = (produtosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco), imagem_url: p.imagem_url }));
       } catch { /* mantém vazio */ }
     }
