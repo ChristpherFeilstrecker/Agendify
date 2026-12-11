@@ -1108,7 +1108,7 @@ export default function Admin() {
               : a === 'profissionais'
                 ? [
                     { rotulo: `Profissionais (${profissionais.length})`, ativa: subAbaEquipe === 'profissionais', aoClicar: () => setSubAbaEquipe('profissionais') },
-                    ...(master ? [{ rotulo: 'Cadastrar profissional', ativa: subAbaEquipe === 'cadastro', aoClicar: () => setSubAbaEquipe('cadastro') }] : []),
+                    ...(master ? [{ rotulo: 'Cadastrar', ativa: subAbaEquipe === 'cadastro', aoClicar: () => setSubAbaEquipe('cadastro') }] : []),
                     { rotulo: 'Férias e folgas', ativa: subAbaEquipe === 'folgas', aoClicar: () => setSubAbaEquipe('folgas') },
                   ]
                 : a === 'servicos'
@@ -1753,7 +1753,7 @@ export default function Admin() {
         <>
           <div className="subabas subabas-conteudo">
             <button className={subAbaEquipe === 'profissionais' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('profissionais')}>Profissionais ({profissionais.length})</button>
-            {master && <button className={subAbaEquipe === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('cadastro')}>Cadastrar profissional</button>}
+            {master && <button className={subAbaEquipe === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('cadastro')} >Cadastrar</button>}
             <button className={subAbaEquipe === 'folgas' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('folgas')}>Férias e folgas</button>
           </div>
 
@@ -1761,7 +1761,7 @@ export default function Admin() {
             <>
               <div className="card">
                 <h2>Profissionais</h2>
-                {profissionais.length === 0 && <p className="muted">Nenhuma profissional cadastrada ainda.{master ? ' Use a aba Cadastrar profissional.' : ''}</p>}
+                {profissionais.length === 0 && <p className="muted">Nenhuma profissional cadastrada ainda.{master ? ' Use a aba Cadastrar.' : ''}</p>}
                 {profissionais.length > 1 && (
                   <>
                     <label>Profissional</label>
