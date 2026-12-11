@@ -276,6 +276,18 @@ router.post(
   }),
 );
 
+router.delete(
+  '/empresas/:id',
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const { data: empresa } = await db().from('empresas').select('id, slug, nome_exibicao').eq('id', id).maybeSingle();
+    if (!empresa) { res.status(404).json({ erro: 'Empresa não encontrada.' }); return; }
+    const { error } = await db().from('empresas').delete().eq('id', id);
+    if (error) throw error;
+    res.json({ ok: true, excluida: empresa.slug });
+  }),
+);
+
 router.put(
   '/empresas/:id/plano',
   asyncHandler(async (req, res) => {

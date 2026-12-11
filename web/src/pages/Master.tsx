@@ -826,6 +826,18 @@ export default function Master() {
                     </button>
                     <button
                       className="btn btn-secundario"
+                      onClick={() => {
+                        if (!window.confirm(`Excluir a empresa ${e.nome_exibicao} (${e.slug}) e todos os dados dela? Não tem volta.`)) return;
+                        void acao(
+                          () => api(`/api/master/empresas/${e.id}`, { method: 'DELETE' }, token).then(() => undefined),
+                          `Empresa ${e.nome_exibicao} excluída.`,
+                        );
+                      }}
+                    >
+                      Excluir
+                    </button>
+                    <button
+                      className="btn btn-secundario"
                       onClick={() =>
                         void acao(
                           () => api(`/api/master/empresas/${e.id}/atendente-ia`, { method: 'PUT', body: JSON.stringify({ ativo: !(e as { atendente_ia_ativo?: boolean }).atendente_ia_ativo }) }, token).then(() => undefined),
