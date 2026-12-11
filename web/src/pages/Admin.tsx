@@ -536,7 +536,7 @@ export default function Admin() {
   const profsGradeCount = profissionais.filter((p) => !filtroProfissionalAgenda || p.id === filtroProfissionalAgenda).length;
   useEffect(() => {
     if (!token || profsGradeCount !== 1) return;
-    api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}&dias=15`, {}, token).then(setAgenda15).catch(() => undefined);
+    api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}&dias=16`, {}, token).then(setAgenda15).catch(() => undefined);
   }, [token, slug, dataAgenda, profsGradeCount, agenda]);
 
   useEffect(() => {
@@ -1242,7 +1242,7 @@ export default function Admin() {
                 const horariosBase = modoDias ? horarios : horariosDia;
                 const horaMin = horariosBase.length ? Math.min(...horariosBase.map((h) => Number(h.hora_inicio.slice(0, 2)))) : 8;
                 const horaMax = horariosBase.length ? Math.max(...horariosBase.map((h) => Number(h.hora_fim.slice(0, 2)) + (h.hora_fim.slice(3, 5) === '00' ? 0 : 1))) : 20;
-                const diasGrade = modoDias ? Array.from({ length: 15 }, (_, i) => { const d = new Date(`${dataAgenda}T12:00:00`); d.setDate(d.getDate() + i); return d; }) : [];
+                const diasGrade = modoDias ? Array.from({ length: 16 }, (_, i) => { const d = new Date(`${dataAgenda}T12:00:00`); d.setDate(d.getDate() + i); return d; }) : [];
                 const isoDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                 const rotuloDia = (d: Date) => `${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
                 const ALTURA = 54;
