@@ -824,6 +824,23 @@ export default function Master() {
                     >
                       {e.site_adicional_ativo ? 'Site: ligado' : 'Site: desligado'}
                     </button>
+                    {(['produtos', 'mensalidades', 'turmas'] as const).map((extra) => {
+                      const ativo = Boolean((e as { extras?: Record<string, boolean> }).extras?.[extra]);
+                      return (
+                        <button
+                          key={extra}
+                          className="btn btn-secundario"
+                          onClick={() =>
+                            void acao(
+                              () => api(`/api/master/empresas/${e.id}/extras`, { method: 'PUT', body: JSON.stringify({ [extra]: !ativo }) }, token).then(() => undefined),
+                              ativo ? `Extra ${extra} desligado em ${e.nome_exibicao}.` : `Extra ${extra} ligado em ${e.nome_exibicao}.`,
+                            )
+                          }
+                        >
+                          {extra === 'produtos' ? 'Produtos' : extra === 'mensalidades' ? 'Mensalidades' : 'Turmas'}: {ativo ? 'ligado' : 'desligado'}
+                        </button>
+                      );
+                    })}
                     <button
                       className="btn btn-secundario"
                       onClick={() => {

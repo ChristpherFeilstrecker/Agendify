@@ -58,19 +58,19 @@ interface MensagemSuporte { id: string; mensagem: string; resposta: string | nul
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-type Aba = 'agenda' | 'profissionais' | 'servicos' | 'folgas' | 'produtos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
+type Aba = 'agenda' | 'clientes' | 'profissionais' | 'servicos' | 'produtos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
 /** Abas que o master pode liberar para um profissional (Pagamento e Equipe são só do master). */
 const ABAS_PROFISSIONAL: { chave: Aba; rotulo: string }[] = [
   { chave: 'agenda', rotulo: 'Agenda' },
   { chave: 'servicos', rotulo: 'Serviços (só leitura)' },
-  { chave: 'folgas', rotulo: 'Férias e folgas (só leitura)' },
+  { chave: 'clientes', rotulo: 'Clientes (só leitura)' },
   { chave: 'financeiro', rotulo: 'Financeiro (só o dele)' },
   { chave: 'whatsapp', rotulo: 'WhatsApp (só leitura)' },
   { chave: 'site', rotulo: 'Site (só leitura)' },
   { chave: 'perfil', rotulo: 'Perfil (só o dele)' },
   { chave: 'suporte', rotulo: 'Suporte' },
 ];
-const ABAS_PADRAO_PROFISSIONAL = ['agenda', 'folgas', 'perfil', 'suporte'];
+const ABAS_PADRAO_PROFISSIONAL = ['agenda', 'clientes', 'perfil', 'suporte'];
 type Folga = { id: string; profissional_id: string | null; data_inicio: string; data_fim: string; hora_inicio: string | null; hora_fim: string | null; motivo: string; profissionais?: { nome: string } | null };
 
 function hojeISO(): string {
@@ -111,7 +111,7 @@ export default function Admin() {
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
   const [listaEspera, setListaEspera] = useState<EntradaEspera[]>([]);
   const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
-  const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados' | 'clientes'>('agenda');
+  const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados'>('agenda');
   const [formListaEspera, setFormListaEspera] = useState({ nome: '', telefone: '', profissional_id: '', servico_id: '', data: hojeISO() });
   const [profissionais, setProfissionais] = useState<Profissional[]>([]);
   const [servicos, setServicos] = useState<Servico[]>([]);
@@ -264,10 +264,10 @@ export default function Admin() {
     adicionarProduto: false,
   });
   const [produtoParaAdicionar, setProdutoParaAdicionar] = useState('');
-  const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '' });
+  const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '', preco_venda: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
-  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'estoque' | 'mensalidades' | 'vales'>('consulta');
-  const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro'>('profissionais');
+  const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'mensalidades' | 'vales'>('consulta');
+  const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro' | 'folgas'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
   const [filtroProfissionalServico, setFiltroProfissionalServico] = useState('');
@@ -407,7 +407,7 @@ export default function Admin() {
   }, [slug, token, sessao?.usuario.papel]);
 
   useEffect(() => {
-    if (aba === 'folgas' && token) {
+    if (aba === 'profissionais' && subAbaEquipe === 'folgas' && token) {
       api<{ folgas: Folga[] }>(`/api/admin/${slug}/folgas`, {}, token)
         .then((r) => { setFolgas(r.folgas); setFolgasErro(''); })
         .catch((err: Error) => setFolgasErro(err.message));
@@ -425,6 +425,9 @@ export default function Admin() {
   }, [aba, slug, token, master]);
 
   useEffect(() => {
+    if (aba === 'clientes' && token) {
+      void api(`/api/admin/${slug}/clientes/resumo`, {}, token).then((r) => setResumoClientes(r as typeof resumoClientes)).catch(() => undefined);
+    }
     if (aba === 'produtos' && token) {
       api(`/api/admin/${slug}/produto-reservas`, {}, token)
         .then((r) => setReservasProdutos(r as typeof reservasProdutos))
@@ -672,12 +675,15 @@ export default function Admin() {
   }
 
   const ehLoja = perfil?.tipo === 'loja';
+  const extrasEmpresa = (perfil as { extras?: { produtos?: boolean; mensalidades?: boolean; turmas?: boolean } })?.extras;
+  const extraProdutos = extrasEmpresa?.produtos ?? (perfil?.plano !== 'basico');
+  const extraMensalidades = extrasEmpresa?.mensalidades ?? (perfil?.plano !== 'basico');
   const abasVisiveis = (bloqueada
     ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
       ? (ehLoja
         ? (['produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
-        : ((['agenda', 'profissionais', 'servicos', 'folgas', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || perfil?.plano !== 'basico'))))
+        : ((['agenda', 'clientes', 'profissionais', 'servicos', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos))))
       : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
   useEffect(() => {
     if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
@@ -694,7 +700,7 @@ export default function Admin() {
     perfil: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></svg>),
     suporte: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>),
     produtos: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>),
-    folgas: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>),
+    clientes: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>),
   };
 
   // ---- Preview das seções do site (mesmo padrão da Capa e do Sobre nós) ----
@@ -1016,7 +1022,7 @@ export default function Admin() {
       <div className="abas abas-principal">
         {abasVisiveis.map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ agenda: 'Agenda', profissionais: 'Profissionais', servicos: 'Serviços', folgas: 'Férias e folgas', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+            {{ agenda: 'Agenda', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
@@ -1027,7 +1033,7 @@ export default function Admin() {
               {ICONES_ABA[a]}
               {a === 'pagamento' && assinatura?.situacao === 'pendente' && <span className="master-nav-badge">!</span>}
             </span>
-            <span>{{ agenda: 'Agenda', profissionais: 'Equipe', servicos: 'Serviços', folgas: 'Folgas', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+            <span>{{ agenda: 'Agenda', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
           </button>
         ))}
       </nav>
@@ -1060,7 +1066,6 @@ export default function Admin() {
               <button className={`btn ${subAbaAgenda === 'espera' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('espera')}>Lista de espera{listaEspera.length > 0 ? ` (${listaEspera.length})` : ''}</button>
             )}
             <button className={`btn ${subAbaAgenda === 'cancelados' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('cancelados')}>Cancelados</button>
-            <button className={`btn ${subAbaAgenda === 'clientes' ? '' : 'btn-secundario'}`} onClick={() => { setSubAbaAgenda('clientes'); void acao(async () => { setResumoClientes(await api(`/api/admin/${slug}/clientes/resumo`, {}, token)); }, 'Clientes carregadas.'); }}>Clientes</button>
           </div>
           {subAbaAgenda !== 'espera' && (
           <div className="grade-campos grade-2">
@@ -1210,136 +1215,6 @@ export default function Admin() {
               ))}
             </>
           )}
-          {subAbaAgenda === 'clientes' && (
-            <div>
-              <h2>Aniversariantes do mês</h2>
-              {!resumoClientes && <p className="muted">Carregando…</p>}
-              {resumoClientes && resumoClientes.aniversariantes.length === 0 && <p className="muted">Nenhuma aniversariante cadastrada neste mês. Cadastre o aniversário no botão Ficha de cada cliente.</p>}
-              {resumoClientes?.aniversariantes.map((c) => (
-                <div className="linha" key={c.id}>
-                  <div><strong>{c.nome}</strong> ({c.telefone})<div className="muted">Aniversário dia {c.dia}</div></div>
-                  <div className="acoes">
-                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
-                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: '', data_nascimento: '' })}>Ficha</button>
-                  </div>
-                </div>
-              ))}
-              <h2 style={{ marginTop: 24 }}>Clientes que sumiram (45+ dias sem atender)</h2>
-              {resumoClientes && resumoClientes.sumidas.length === 0 && <p className="muted">Nenhuma cliente sumida. Agenda em dia!</p>}
-              {resumoClientes?.sumidas.map((c) => (
-                <div className="linha" key={c.id}>
-                  <div><strong>{c.nome}</strong> ({c.telefone})<div className="muted">Último atendimento: {c.ultimo_atendimento ? new Date(c.ultimo_atendimento).toLocaleDateString('pt-BR') : '—'}{c.ultimo_servico ? ` · ${c.ultimo_servico}` : ''}</div></div>
-                  <div className="acoes">
-                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
-                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: '', data_nascimento: '' })}>Ficha</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {comanda && (
-            <div className="modal-fundo" onClick={() => setComanda(null)}>
-              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
-                <h2>Comanda{comanda.cliente_nome ? ` — ${comanda.cliente_nome}` : ''}</h2>
-                {comanda.itens.map((item) => (
-                  <div className="linha" key={item.id}>
-                    <span>{item.descricao} ×{item.quantidade}</span>
-                    <span>R$ {(Number(item.quantidade) * Number(item.valor_unitario)).toFixed(2).replace('.', ',')}
-                      <button className="btn btn-perigo" style={{ marginLeft: 8 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/comandas/${comanda.id}/itens/${item.id}`, { method: 'DELETE' }, token); setComanda({ ...comanda, itens: comanda.itens.filter((i) => i.id !== item.id), total: Math.max(0, comanda.itens.filter((i) => i.id !== item.id).reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item removido.')}>Remover</button>
-                    </span>
-                  </div>
-                ))}
-                <label>Adicionar produto vendido</label>
-                <div className="linha">
-                  <select id="comanda-produto" style={{ flex: 1 }}>
-                    {produtos.map((prod) => <option key={prod.id} value={prod.id}>{prod.nome} — R$ {Number(prod.preco_venda ?? prod.custo).toFixed(2).replace('.', ',')}</option>)}
-                  </select>
-                  <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('comanda-produto') as HTMLSelectElement; const prod = produtos.find((x) => x.id === sel.value); if (!prod) return; const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'produto', descricao: prod.nome, quantidade: 1, valor_unitario: Number(prod.preco_venda ?? prod.custo), produto_id: prod.id }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Produto adicionado.')}>Adicionar</button>
-                </div>
-                <label>Item avulso</label>
-                <div className="linha">
-                  <input id="comanda-avulso-nome" placeholder="Ex.: Escova extra" style={{ flex: 1 }} />
-                  <input id="comanda-avulso-valor" type="number" step="0.01" min={0} placeholder="R$" style={{ width: 90 }} />
-                  <button className="btn btn-secundario" onClick={() => acao(async () => { const nome = (document.getElementById('comanda-avulso-nome') as HTMLInputElement).value; const valor = Number((document.getElementById('comanda-avulso-valor') as HTMLInputElement).value); const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'outro', descricao: nome, quantidade: 1, valor_unitario: valor }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item adicionado.')}>Adicionar</button>
-                </div>
-                <label>Desconto (R$)</label>
-                <input id="comanda-desconto" type="number" step="0.01" min={0} defaultValue={comanda.desconto} />
-                <label>Forma de pagamento</label>
-                <select id="comanda-forma">
-                  <option value="pix">Pix</option>
-                  <option value="cartao">Cartão</option>
-                  <option value="dinheiro">Dinheiro</option>
-                  {perfil?.plano === 'completo' && <option value="vale">Vale-presente</option>}
-                  <option value="outro">Outro</option>
-                </select>
-                {perfil?.plano === 'completo' && (<><label>Código do vale (se pagar com vale)</label><input id="comanda-vale" placeholder="VALE-XXXX0000" /></>)}
-                <p style={{ fontSize: 18 }}><strong>Total: R$ {Number(comanda.total).toFixed(2).replace('.', ',')}</strong></p>
-                <div className="acoes">
-                  <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Comanda fechada. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}. Reponha na aba Estoque.` : 'Comanda fechada!'); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Fechar comanda</button>
-                  <button className="btn btn-secundario" onClick={() => setComanda(null)}>Voltar</button>
-                </div>
-              </div>
-            </div>
-          )}
-          {fichaCliente && (
-            <div className="modal-fundo" onClick={() => setFichaCliente(null)}>
-              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
-                <h2>Ficha de {fichaCliente.nome}</h2>
-                {gastosCliente && <p className="muted">Já gastou {formatarPreco(gastosCliente.total_gasto)} · {gastosCliente.visitas} {gastosCliente.visitas === 1 ? 'visita' : 'visitas'}{gastosCliente.ultima_visita ? ` · última visita em ${new Date(gastosCliente.ultima_visita).toLocaleDateString('pt-BR')}` : ''}</p>}
-                <label>Observações (preferências, alergias, recados)</label>
-                <textarea value={fichaCliente.observacoes} onChange={(e) => setFichaCliente({ ...fichaCliente, observacoes: e.target.value })} placeholder="Ex.: alérgica a esmalte X, prefere a Maria, café sem açúcar" />
-                <label>Aniversário</label>
-                <input type="date" value={fichaCliente.data_nascimento} onChange={(e) => setFichaCliente({ ...fichaCliente, data_nascimento: e.target.value })} />
-                {(pacotes.length > 0 || pacotesCliente.length > 0) && (
-                  <>
-                    <h3 style={{ marginTop: 20 }}>Pacotes</h3>
-                    {pacotesCliente.length === 0 && <p className="muted">Nenhum pacote comprado.</p>}
-                    {pacotesCliente.map((pc) => (
-                      <div className="linha" key={pc.id}>
-                        <span>{pc.pacotes?.nome ?? 'Pacote'} — {pc.sessoes_restantes} de {pc.pacotes?.sessoes_total ?? '?'} sessões{pc.expira_em ? ` · vence ${new Date(pc.expira_em).toLocaleDateString('pt-BR')}` : ''}</span>
-                        <span className={pc.status === 'ativo' ? 'pill pill-ok' : 'muted'}>{pc.status}</span>
-                      </div>
-                    ))}
-                    {pacotes.length > 0 && <><label>Vender pacote</label>
-                    <div className="linha">
-                      <select id="vender-pacote-select" style={{ flex: 1 }}>
-                        {pacotes.filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome} — {p.sessoes_total} sessões · R$ {Number(p.preco).toFixed(2).replace('.', ',')}</option>)}
-                      </select>
-                      <button className="btn" onClick={() => acao(async () => { const sel = document.getElementById('vender-pacote-select') as HTMLSelectElement; await api(`/api/admin/${slug}/pacotes/${sel.value}/vender`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); setPacotesCliente(await api(`/api/admin/${slug}/clientes/${fichaCliente.id}/pacotes`, {}, token)); await carregarAgenda(); }, 'Pacote vendido! A receita já entrou no Financeiro.')}>Vender</button>
-                    </div></>}
-                  </>
-                )}
-                {perfil?.plano !== 'basico' && (
-                  <>
-                    <h3>Mensalidade</h3>
-                    <div className="linha">
-                      <select id="assinar-mensalidade-select" style={{ flex: 1 }} onFocus={() => { if (!mensalidades) void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined); }}>
-                        {(mensalidades?.planos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome} — R$ {Number(p.valor).toFixed(2).replace('.', ',')}/mês</option>)}
-                      </select>
-                      <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('assinar-mensalidade-select') as HTMLSelectElement; await api(`/api/admin/${slug}/mensalidades/planos/${sel.value}/assinar`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); }, 'Mensalidade assinada! A cobrança chega no WhatsApp da cliente.')}>Assinar</button>
-                    </div>
-                  </>
-                )}
-                <h3>Fotos (antes/depois)</h3>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {(fichaCliente.fotos ?? []).map((foto) => (
-                    <div key={foto} style={{ position: 'relative' }}>
-                      <img src={foto} alt="Foto da cliente" style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 10 }} />
-                      <button className="btn btn-perigo" style={{ position: 'absolute', top: 2, right: 2, padding: '2px 7px' }} onClick={() => acao(async () => { const fotos = (fichaCliente.fotos ?? []).filter((f) => f !== foto); await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ fotos }) }, token); setFichaCliente({ ...fichaCliente, fotos }); }, 'Foto removida.')}>×</button>
-                    </div>
-                  ))}
-                </div>
-                <label className="btn btn-secundario" style={{ marginTop: 8, display: 'inline-block', cursor: 'pointer' }}>
-                  Adicionar foto
-                  <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => { const arquivo = e.target.files?.[0]; if (!arquivo) return; void acao(async () => { const url = await enviarImagem(arquivo); const fotos = [...(fichaCliente.fotos ?? []), url]; await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ fotos }) }, token); setFichaCliente({ ...fichaCliente, fotos }); }, 'Foto adicionada à ficha.'); }} />
-                </label>
-                <div className="acoes" style={{ marginTop: 16 }}>
-                  <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ observacoes: fichaCliente.observacoes || null, data_nascimento: fichaCliente.data_nascimento || null }) }, token); setFichaCliente(null); await carregarAgenda(); }, 'Ficha salva.')}>Salvar ficha</button>
-                  <button className="btn btn-secundario" onClick={() => setFichaCliente(null)}>Voltar</button>
-                </div>
-              </div>
-            </div>
-          )}
           {subAbaAgenda === 'espera' && perfil?.plano === 'completo' && (
             <div>
               <div className="linha">
@@ -1454,6 +1329,140 @@ export default function Admin() {
         </div>
       )}
 
+          {aba === 'clientes' && (
+        <div className="card">
+          <h2>Clientes</h2>
+            <div>
+              <h2>Aniversariantes do mês</h2>
+              {!resumoClientes && <p className="muted">Carregando…</p>}
+              {resumoClientes && resumoClientes.aniversariantes.length === 0 && <p className="muted">Nenhuma aniversariante cadastrada neste mês. Cadastre o aniversário no botão Ficha de cada cliente.</p>}
+              {resumoClientes?.aniversariantes.map((c) => (
+                <div className="linha" key={c.id}>
+                  <div><strong>{c.nome}</strong> ({c.telefone})<div className="muted">Aniversário dia {c.dia}</div></div>
+                  <div className="acoes">
+                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: '', data_nascimento: '' })}>Ficha</button>
+                  </div>
+                </div>
+              ))}
+              <h2 style={{ marginTop: 24 }}>Clientes que sumiram (45+ dias sem atender)</h2>
+              {resumoClientes && resumoClientes.sumidas.length === 0 && <p className="muted">Nenhuma cliente sumida. Agenda em dia!</p>}
+              {resumoClientes?.sumidas.map((c) => (
+                <div className="linha" key={c.id}>
+                  <div><strong>{c.nome}</strong> ({c.telefone})<div className="muted">Último atendimento: {c.ultimo_atendimento ? new Date(c.ultimo_atendimento).toLocaleDateString('pt-BR') : '—'}{c.ultimo_servico ? ` · ${c.ultimo_servico}` : ''}</div></div>
+                  <div className="acoes">
+                    <a className="btn btn-secundario" href={`https://wa.me/${c.telefone.startsWith('55') ? c.telefone : `55${c.telefone}`}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                    <button className="btn btn-secundario" onClick={() => setFichaCliente({ id: c.id, nome: c.nome, observacoes: '', data_nascimento: '' })}>Ficha</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+        </div>
+          )}
+          {comanda && (
+            <div className="modal-fundo" onClick={() => setComanda(null)}>
+              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+                <h2>Comanda{comanda.cliente_nome ? ` — ${comanda.cliente_nome}` : ''}</h2>
+                {comanda.itens.map((item) => (
+                  <div className="linha" key={item.id}>
+                    <span>{item.descricao} ×{item.quantidade}</span>
+                    <span>R$ {(Number(item.quantidade) * Number(item.valor_unitario)).toFixed(2).replace('.', ',')}
+                      <button className="btn btn-perigo" style={{ marginLeft: 8 }} onClick={() => acao(async () => { await api(`/api/admin/${slug}/comandas/${comanda.id}/itens/${item.id}`, { method: 'DELETE' }, token); setComanda({ ...comanda, itens: comanda.itens.filter((i) => i.id !== item.id), total: Math.max(0, comanda.itens.filter((i) => i.id !== item.id).reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item removido.')}>Remover</button>
+                    </span>
+                  </div>
+                ))}
+                <label>Adicionar produto vendido</label>
+                <div className="linha">
+                  <select id="comanda-produto" style={{ flex: 1 }}>
+                    {produtos.map((prod) => <option key={prod.id} value={prod.id}>{prod.nome} — R$ {Number(prod.preco_venda ?? prod.custo).toFixed(2).replace('.', ',')}</option>)}
+                  </select>
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('comanda-produto') as HTMLSelectElement; const prod = produtos.find((x) => x.id === sel.value); if (!prod) return; const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'produto', descricao: prod.nome, quantidade: 1, valor_unitario: Number(prod.preco_venda ?? prod.custo), produto_id: prod.id }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Produto adicionado.')}>Adicionar</button>
+                </div>
+                <label>Item avulso</label>
+                <div className="linha">
+                  <input id="comanda-avulso-nome" placeholder="Ex.: Escova extra" style={{ flex: 1 }} />
+                  <input id="comanda-avulso-valor" type="number" step="0.01" min={0} placeholder="R$" style={{ width: 90 }} />
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const nome = (document.getElementById('comanda-avulso-nome') as HTMLInputElement).value; const valor = Number((document.getElementById('comanda-avulso-valor') as HTMLInputElement).value); const item = await api<ComandaItem>(`/api/admin/${slug}/comandas/${comanda.id}/itens`, { method: 'POST', body: JSON.stringify({ tipo: 'outro', descricao: nome, quantidade: 1, valor_unitario: valor }) }, token); const itens = [...comanda.itens, item]; setComanda({ ...comanda, itens, total: Math.max(0, itens.reduce((soma, i) => soma + Number(i.quantidade) * Number(i.valor_unitario), 0) - Number(comanda.desconto)) }); }, 'Item adicionado.')}>Adicionar</button>
+                </div>
+                <label>Desconto (R$)</label>
+                <input id="comanda-desconto" type="number" step="0.01" min={0} defaultValue={comanda.desconto} />
+                <label>Forma de pagamento</label>
+                <select id="comanda-forma">
+                  <option value="pix">Pix</option>
+                  <option value="cartao">Cartão</option>
+                  <option value="dinheiro">Dinheiro</option>
+                  {perfil?.plano === 'completo' && <option value="vale">Vale-presente</option>}
+                  <option value="outro">Outro</option>
+                </select>
+                {perfil?.plano === 'completo' && (<><label>Código do vale (se pagar com vale)</label><input id="comanda-vale" placeholder="VALE-XXXX0000" /></>)}
+                <p style={{ fontSize: 18 }}><strong>Total: R$ {Number(comanda.total).toFixed(2).replace('.', ',')}</strong></p>
+                <div className="acoes">
+                  <button className="btn" onClick={async () => { setErro(''); setAviso(''); setOcupado(true); try { const forma = (document.getElementById('comanda-forma') as HTMLSelectElement).value; const desconto = Number((document.getElementById('comanda-desconto') as HTMLInputElement).value) || 0; const r = await api<{ avisos_estoque?: Array<{ nome: string; necessario: number; disponivel: number }> }>(`/api/admin/${slug}/comandas/${comanda.id}/fechar`, { method: 'POST', body: JSON.stringify({ forma_pagamento: forma, desconto, vale_codigo: (document.getElementById('comanda-vale') as HTMLInputElement | null)?.value || undefined }) }, token); setComanda(null); const avisos = r.avisos_estoque ?? []; setAviso(avisos.length > 0 ? `Comanda fechada. Atenção: estoque insuficiente — ${avisos.map((v) => `${v.nome} (precisa ${v.necessario}, tem ${v.disponivel})`).join('; ')}. Reponha na aba Estoque.` : 'Comanda fechada!'); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Fechar comanda</button>
+                  <button className="btn btn-secundario" onClick={() => setComanda(null)}>Voltar</button>
+                </div>
+              </div>
+            </div>
+          )}
+          {fichaCliente && (
+            <div className="modal-fundo" onClick={() => setFichaCliente(null)}>
+              <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+                <h2>Ficha de {fichaCliente.nome}</h2>
+                {gastosCliente && <p className="muted">Já gastou {formatarPreco(gastosCliente.total_gasto)} · {gastosCliente.visitas} {gastosCliente.visitas === 1 ? 'visita' : 'visitas'}{gastosCliente.ultima_visita ? ` · última visita em ${new Date(gastosCliente.ultima_visita).toLocaleDateString('pt-BR')}` : ''}</p>}
+                <label>Observações (preferências, alergias, recados)</label>
+                <textarea value={fichaCliente.observacoes} onChange={(e) => setFichaCliente({ ...fichaCliente, observacoes: e.target.value })} placeholder="Ex.: alérgica a esmalte X, prefere a Maria, café sem açúcar" />
+                <label>Aniversário</label>
+                <input type="date" value={fichaCliente.data_nascimento} onChange={(e) => setFichaCliente({ ...fichaCliente, data_nascimento: e.target.value })} />
+                {(pacotes.length > 0 || pacotesCliente.length > 0) && (
+                  <>
+                    <h3 style={{ marginTop: 20 }}>Pacotes</h3>
+                    {pacotesCliente.length === 0 && <p className="muted">Nenhum pacote comprado.</p>}
+                    {pacotesCliente.map((pc) => (
+                      <div className="linha" key={pc.id}>
+                        <span>{pc.pacotes?.nome ?? 'Pacote'} — {pc.sessoes_restantes} de {pc.pacotes?.sessoes_total ?? '?'} sessões{pc.expira_em ? ` · vence ${new Date(pc.expira_em).toLocaleDateString('pt-BR')}` : ''}</span>
+                        <span className={pc.status === 'ativo' ? 'pill pill-ok' : 'muted'}>{pc.status}</span>
+                      </div>
+                    ))}
+                    {pacotes.length > 0 && <><label>Vender pacote</label>
+                    <div className="linha">
+                      <select id="vender-pacote-select" style={{ flex: 1 }}>
+                        {pacotes.filter((p) => p.ativo).map((p) => <option key={p.id} value={p.id}>{p.nome} — {p.sessoes_total} sessões · R$ {Number(p.preco).toFixed(2).replace('.', ',')}</option>)}
+                      </select>
+                      <button className="btn" onClick={() => acao(async () => { const sel = document.getElementById('vender-pacote-select') as HTMLSelectElement; await api(`/api/admin/${slug}/pacotes/${sel.value}/vender`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); setPacotesCliente(await api(`/api/admin/${slug}/clientes/${fichaCliente.id}/pacotes`, {}, token)); await carregarAgenda(); }, 'Pacote vendido! A receita já entrou no Financeiro.')}>Vender</button>
+                    </div></>}
+                  </>
+                )}
+                {perfil?.plano !== 'basico' && (
+                  <>
+                    <h3>Mensalidade</h3>
+                    <div className="linha">
+                      <select id="assinar-mensalidade-select" style={{ flex: 1 }} onFocus={() => { if (!mensalidades) void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined); }}>
+                        {(mensalidades?.planos ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome} — R$ {Number(p.valor).toFixed(2).replace('.', ',')}/mês</option>)}
+                      </select>
+                      <button className="btn btn-secundario" onClick={() => acao(async () => { const sel = document.getElementById('assinar-mensalidade-select') as HTMLSelectElement; await api(`/api/admin/${slug}/mensalidades/planos/${sel.value}/assinar`, { method: 'POST', body: JSON.stringify({ cliente_id: fichaCliente.id }) }, token); }, 'Mensalidade assinada! A cobrança chega no WhatsApp da cliente.')}>Assinar</button>
+                    </div>
+                  </>
+                )}
+                <h3>Fotos (antes/depois)</h3>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {(fichaCliente.fotos ?? []).map((foto) => (
+                    <div key={foto} style={{ position: 'relative' }}>
+                      <img src={foto} alt="Foto da cliente" style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 10 }} />
+                      <button className="btn btn-perigo" style={{ position: 'absolute', top: 2, right: 2, padding: '2px 7px' }} onClick={() => acao(async () => { const fotos = (fichaCliente.fotos ?? []).filter((f) => f !== foto); await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ fotos }) }, token); setFichaCliente({ ...fichaCliente, fotos }); }, 'Foto removida.')}>×</button>
+                    </div>
+                  ))}
+                </div>
+                <label className="btn btn-secundario" style={{ marginTop: 8, display: 'inline-block', cursor: 'pointer' }}>
+                  Adicionar foto
+                  <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => { const arquivo = e.target.files?.[0]; if (!arquivo) return; void acao(async () => { const url = await enviarImagem(arquivo); const fotos = [...(fichaCliente.fotos ?? []), url]; await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ fotos }) }, token); setFichaCliente({ ...fichaCliente, fotos }); }, 'Foto adicionada à ficha.'); }} />
+                </label>
+                <div className="acoes" style={{ marginTop: 16 }}>
+                  <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/clientes/${fichaCliente.id}`, { method: 'PUT', body: JSON.stringify({ observacoes: fichaCliente.observacoes || null, data_nascimento: fichaCliente.data_nascimento || null }) }, token); setFichaCliente(null); await carregarAgenda(); }, 'Ficha salva.')}>Salvar ficha</button>
+                  <button className="btn btn-secundario" onClick={() => setFichaCliente(null)}>Voltar</button>
+                </div>
+              </div>
+            </div>
+      )}
+
       {aba === 'profissionais' && (() => {
         const limiteProfissionais = perfil.plano === 'completo' ? null : perfil.plano === 'intermediario' ? 3 : 1;
         const noLimite = limiteProfissionais !== null && profissionais.length >= limiteProfissionais;
@@ -1463,6 +1472,7 @@ export default function Admin() {
           <div className="subabas">
             <button className={subAbaEquipe === 'profissionais' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('profissionais')}>Profissionais ({profissionais.length})</button>
             {master && <button className={subAbaEquipe === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('cadastro')}>Cadastrar profissional</button>}
+            <button className={subAbaEquipe === 'folgas' ? 'ativa' : ''} onClick={() => setSubAbaEquipe('folgas')}>Férias e folgas</button>
           </div>
 
           {subAbaEquipe === 'profissionais' && (
@@ -1598,6 +1608,88 @@ export default function Admin() {
               )}
             </div>
           )}
+          {subAbaEquipe === 'folgas' && (
+        <div>
+          <div className="card">
+            <h2>Férias e folgas</h2>
+            <p className="muted">Marque os dias ou horários em que não quer receber agendamentos: férias, folga, sair mais cedo um dia. Nesses períodos, os horários somem da página de agendamento, sem precisar mexer nos horários de trabalho.</p>
+            {folgasErro && <p className="erro">{folgasErro}</p>}
+            {master && (
+              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => {
+                const r = await api<{ agendamentos_no_periodo: number }>(`/api/admin/${slug}/folgas`, { method: 'POST', body: JSON.stringify({
+                  profissional_id: formFolga.profissional_id || null,
+                  data_inicio: formFolga.data_inicio,
+                  data_fim: formFolga.parcial ? formFolga.data_inicio : formFolga.data_fim,
+                  hora_inicio: formFolga.parcial ? formFolga.hora_inicio : null,
+                  hora_fim: formFolga.parcial ? formFolga.hora_fim : null,
+                  motivo: formFolga.motivo,
+                }) }, token);
+                const lista = await api<{ folgas: Folga[] }>(`/api/admin/${slug}/folgas`, {}, token);
+                setFolgas(lista.folgas);
+                if (r.agendamentos_no_periodo > 0) alert(`Folga marcada. Atenção: já existem ${r.agendamentos_no_periodo} agendamento(s) nesse período — eles não foram cancelados. Confira na Agenda e avise os clientes se precisar.`);
+              }, 'Folga marcada.'); }}>
+                <label>Para quem</label>
+                <select value={formFolga.profissional_id} onChange={(e) => setFormFolga({ ...formFolga, profissional_id: e.target.value })}>
+                  <option value="">Empresa inteira (ninguém atende)</option>
+                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+                <label>Tipo</label>
+                <select value={formFolga.parcial ? 'parcial' : 'dias'} onChange={(e) => setFormFolga({ ...formFolga, parcial: e.target.value === 'parcial' })}>
+                  <option value="dias">Dias inteiros (férias / folga do dia todo)</option>
+                  <option value="parcial">Um dia, só alguns horários (ex.: sair mais cedo)</option>
+                </select>
+                <div className="grade-2">
+                  <div>
+                    <label>{formFolga.parcial ? 'Dia' : 'Primeiro dia'}</label>
+                    <input type="date" value={formFolga.data_inicio} onChange={(e) => setFormFolga({ ...formFolga, data_inicio: e.target.value, data_fim: formFolga.parcial ? e.target.value : formFolga.data_fim })} required />
+                  </div>
+                  {!formFolga.parcial && (
+                    <div>
+                      <label>Último dia</label>
+                      <input type="date" value={formFolga.data_fim} min={formFolga.data_inicio} onChange={(e) => setFormFolga({ ...formFolga, data_fim: e.target.value })} required />
+                    </div>
+                  )}
+                  {formFolga.parcial && (
+                    <>
+                      <div>
+                        <label>Das</label>
+                        <input type="time" value={formFolga.hora_inicio} onChange={(e) => setFormFolga({ ...formFolga, hora_inicio: e.target.value })} required />
+                      </div>
+                      <div>
+                        <label>Até</label>
+                        <input type="time" value={formFolga.hora_fim} onChange={(e) => setFormFolga({ ...formFolga, hora_fim: e.target.value })} required />
+                      </div>
+                    </>
+                  )}
+                </div>
+                <label>Motivo (opcional)</label>
+                <input value={formFolga.motivo} onChange={(e) => setFormFolga({ ...formFolga, motivo: e.target.value })} placeholder="Ex.: férias, folga, compromisso" />
+                <button className="btn" type="submit">Marcar folga</button>
+              </form>
+            )}
+          </div>
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Folgas marcadas</h3>
+            {folgas.length === 0 && <p className="muted">Nenhuma folga marcada.</p>}
+            {folgas.map((f) => (
+              <div className="linha" key={f.id}>
+                <div>
+                  <div><strong>{f.profissionais?.nome ?? 'Empresa inteira'}</strong>{f.motivo ? ` — ${f.motivo}` : ''}</div>
+                  <div className="muted">
+                    {f.hora_inicio
+                      ? `${new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')} · das ${String(f.hora_inicio).slice(0, 5)} às ${String(f.hora_fim).slice(0, 5)}`
+                      : f.data_inicio === f.data_fim
+                        ? new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')
+                        : `${new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')} até ${new Date(`${f.data_fim}T12:00:00`).toLocaleDateString('pt-BR')}`}
+                  </div>
+                </div>
+                {master && <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/folgas/${f.id}`, { method: 'DELETE' }, token); setFolgas(folgas.filter((x) => x.id !== f.id)); }, 'Folga removida.')}>Remover</button>}
+              </div>
+            ))}
+          </div>
+        </div>
+
+      )}
         </>
         );
       })()}
@@ -1694,7 +1786,7 @@ export default function Admin() {
                           produtoId = criado.id;
                         }
                         setFormServ({ ...formServ, produtos: { ...formServ.produtos, [produtoId]: '1' } });
-                        setNovoProduto({ nome: '', custo: '' });
+                        setNovoProduto({ nome: '', custo: '', preco_venda: '' });
                       }, 'Produto cadastrado no serviço.')}
                     >
                       Cadastrar
@@ -1742,8 +1834,7 @@ export default function Admin() {
             <button className={subAbaServicos === 'consulta' ? 'ativa' : ''} onClick={() => setSubAbaServicos('consulta')}>Consulta ({servicos.length})</button>
             {master && <button className={subAbaServicos === 'cadastro' ? 'ativa' : ''} onClick={() => setSubAbaServicos('cadastro')}>Cadastrar serviço</button>}
             {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'pacotes' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('pacotes'); void api(`/api/admin/${slug}/pacotes`, {}, token).then((p) => setPacotes(p as typeof pacotes)).catch(() => undefined); }}>Pacotes ({pacotes.length})</button>}
-            {master && (perfil?.plano === 'completo' || perfil?.plano === 'intermediario') && <button className={subAbaServicos === 'estoque' ? 'ativa' : ''} onClick={() => setSubAbaServicos('estoque')}>Estoque</button>}
-            {master && perfil?.plano !== 'basico' && <button className={subAbaServicos === 'mensalidades' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('mensalidades'); void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined); }}>Mensalidades</button>}
+            {master && extraMensalidades && <button className={subAbaServicos === 'mensalidades' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('mensalidades'); void api(`/api/admin/${slug}/mensalidades`, {}, token).then((r) => setMensalidades(r as typeof mensalidades)).catch(() => undefined); }}>Mensalidades</button>}
             {master && perfil?.plano === 'completo' && <button className={subAbaServicos === 'vales' ? 'ativa' : ''} onClick={() => { setSubAbaServicos('vales'); void api(`/api/admin/${slug}/vales`, {}, token).then((r) => setVales(r as typeof vales)).catch(() => undefined); }}>Vale-presente</button>}
           </div>
           {subAbaServicos === 'mensalidades' && (
@@ -1789,38 +1880,6 @@ export default function Admin() {
               <div><label>Para quem (opcional)</label><input value={formVale.presenteado_nome} onChange={(e) => setFormVale({ ...formVale, presenteado_nome: e.target.value })} /></div>
             </div>
             <button className="btn" style={{ marginTop: 12 }} onClick={() => acao(async () => { const v = await api<{ codigo: string }>(`/api/admin/${slug}/vales`, { method: 'POST', body: JSON.stringify({ valor: Number(formVale.valor), presenteado_nome: formVale.presenteado_nome || undefined }) }, token); setFormVale({ valor: '', presenteado_nome: '' }); setVales(await api(`/api/admin/${slug}/vales`, {}, token)); void v; }, 'Vale criado! Passe o código para a cliente.')}>Criar vale</button>
-          </div>
-          )}
-          {subAbaServicos === 'estoque' && (
-          <div className="card">
-            <h2>Estoque de produtos</h2>
-            <p className="muted">Informe a quantidade em estoque de cada produto. Ao concluir um atendimento, o sistema abate automaticamente a quantidade usada no serviço. Produto sem quantidade não é controlado.</p>
-            {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre produtos dentro de um serviço (Adicionar produto).</p>}
-            {produtos.map((prod) => {
-              const baixo = prod.estoque_qtd !== null && prod.estoque_qtd !== undefined && Number(prod.estoque_qtd) <= Number(prod.estoque_minimo ?? 0);
-              return (
-              <div className="linha" key={prod.id}>
-                <div>
-                  <strong>{prod.nome}</strong>
-                  <div className="muted">Custo R$ {Number(prod.custo).toFixed(2).replace('.', ',')}{prod.preco_venda !== null && prod.preco_venda !== undefined ? ` · venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : ''}{prod.estoque_qtd === null || prod.estoque_qtd === undefined ? ' · sem controle de estoque' : ` · ${prod.estoque_qtd} em estoque`}</div>
-                  {baixo && <span className="pill" style={{ background: '#b91c1c', color: '#fff' }}>Estoque baixo</span>}
-                  <label className="check-linha">
-                    <input type="checkbox" checked={Boolean(prod.disponivel_venda)} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto disponível para venda no link.' : 'Produto retirado da venda no link.')} />
-                    Vender no link de agendamento
-                  </label>
-                  <div className="acoes">
-                    <input type="number" step="0.01" min={0} style={{ width: 110 }} placeholder="Preço de venda" defaultValue={prod.preco_venda ?? ''} id={`estoque-preco-${prod.id}`} />
-                    <button className="btn btn-secundario" onClick={() => acao(async () => { const preco = (document.getElementById(`estoque-preco-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ preco_venda: preco === '' ? null : Number(preco) }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, 'Preço de venda salvo.')}>Salvar preço</button>
-                  </div>
-                </div>
-                <div className="acoes">
-                  <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Qtd" defaultValue={prod.estoque_qtd ?? ''} id={`estoque-qtd-${prod.id}`} />
-                  <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Mínimo" defaultValue={prod.estoque_minimo ?? 0} id={`estoque-min-${prod.id}`} />
-                  <button className="btn btn-secundario" onClick={() => acao(async () => { const qtd = (document.getElementById(`estoque-qtd-${prod.id}`) as HTMLInputElement).value; const min = (document.getElementById(`estoque-min-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ estoque_qtd: qtd === '' ? null : Number(qtd), estoque_minimo: Number(min) || 0 }) }, token); setProdutos(await api(`/api/admin/${slug}/produtos`, {}, token)); }, 'Estoque atualizado.')}>Salvar</button>
-                </div>
-              </div>
-              );
-            })}
           </div>
           )}
           {subAbaServicos === 'pacotes' && (
@@ -1947,30 +2006,57 @@ export default function Admin() {
       {aba === 'produtos' && (
         <div className="card">
           <h2>Produtos</h2>
-          <p className="muted">Venda de produtos pelo link de agendamento: a cliente reserva, escolhe como pagar e retira no salão. Marque quais produtos aparecem para venda na aba Serviços → Estoque.</p>
-          <SecaoSite titulo="Formas de pagamento aceitas" aberta={secaoProdutosAberta === 'formas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'formas' ? null : 'formas')}>
-          <label className="check-linha"><input type="checkbox" checked={formasVenda.pix} onChange={(e) => setFormasVenda({ ...formasVenda, pix: e.target.checked })} /> Pix (a cliente recebe o código para pagar)</label>
-          <label className="check-linha"><input type="checkbox" checked={formasVenda.cartao} onChange={(e) => setFormasVenda({ ...formasVenda, cartao: e.target.checked })} /> Cartão na retirada</label>
-          <label className="check-linha"><input type="checkbox" checked={formasVenda.dinheiro} onChange={(e) => setFormasVenda({ ...formasVenda, dinheiro: e.target.checked })} /> Dinheiro na retirada</label>
-          <label className="check-linha"><input type="checkbox" checked={formasVenda.crediario} onChange={(e) => setFormasVenda({ ...formasVenda, crediario: e.target.checked })} /> Crediário (parcelado direto com você, sem cartão)</label>
-          {formasVenda.crediario && (
-            <>
-              <label>Máximo de parcelas no crediário</label>
-              <input type="number" min={1} max={24} value={formasVenda.max_parcelas} onChange={(e) => setFormasVenda({ ...formasVenda, max_parcelas: Number(e.target.value) || 1 })} />
-              <p className="muted">A cliente escolhe as parcelas e a entrada (opcional). Um dia antes de cada vencimento, o sistema manda o Pix da parcela no WhatsApp dela.</p>
-            </>
-          )}
+          <p className="muted">Cadastre os produtos, controle o estoque e marque quais aparecem para venda no link de agendamento. As formas de pagamento ficam na aba Financeiro.</p>
+          <SecaoSite titulo="Cadastrar produto" aberta={secaoProdutosAberta === 'cadastro'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'cadastro' ? null : 'cadastro')}>
+          <label>Nome do produto</label>
+          <input value={novoProduto.nome} onChange={(e) => setNovoProduto({ ...novoProduto, nome: e.target.value })} placeholder="Ex.: Shampoo 300ml" />
+          <label>Custo (R$)</label>
+          <input type="number" step="0.01" min={0} value={novoProduto.custo} onChange={(e) => setNovoProduto({ ...novoProduto, custo: e.target.value })} placeholder="0,00" />
+          <label>Preço de venda (R$)</label>
+          <input type="number" step="0.01" min={0} value={novoProduto.preco_venda} onChange={(e) => setNovoProduto({ ...novoProduto, preco_venda: e.target.value })} placeholder="0,00" />
           <div className="acoes">
-            <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Formas de pagamento salvas.')}>Salvar formas de pagamento</button>
+            <button className="btn" disabled={!novoProduto.nome.trim()} onClick={() => acao(async () => { await api(`/api/admin/${slug}/produtos`, { method: 'POST', body: JSON.stringify({ nome: novoProduto.nome.trim(), custo: Number(novoProduto.custo.replace(',', '.')) || 0, preco_venda: novoProduto.preco_venda ? Number(novoProduto.preco_venda.replace(',', '.')) : null }) }, token); setNovoProduto({ nome: '', custo: '', preco_venda: '' }); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, 'Produto cadastrado.')}>Cadastrar produto</button>
           </div>
           </SecaoSite>
+          <SecaoSite titulo="Estoque e preços" aberta={secaoProdutosAberta === 'estoque'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'estoque' ? null : 'estoque')}>
+          <div className="card">
+            <h2>Estoque de produtos</h2>
+            <p className="muted">Informe a quantidade em estoque de cada produto. Ao concluir um atendimento, o sistema abate automaticamente a quantidade usada no serviço. Produto sem quantidade não é controlado.</p>
+            {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre produtos dentro de um serviço (Adicionar produto).</p>}
+            {produtos.map((prod) => {
+              const baixo = prod.estoque_qtd !== null && prod.estoque_qtd !== undefined && Number(prod.estoque_qtd) <= Number(prod.estoque_minimo ?? 0);
+              return (
+              <div className="linha" key={prod.id}>
+                <div>
+                  <strong>{prod.nome}</strong>
+                  <div className="muted">Custo R$ {Number(prod.custo).toFixed(2).replace('.', ',')}{prod.preco_venda !== null && prod.preco_venda !== undefined ? ` · venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : ''}{prod.estoque_qtd === null || prod.estoque_qtd === undefined ? ' · sem controle de estoque' : ` · ${prod.estoque_qtd} em estoque`}</div>
+                  {baixo && <span className="pill" style={{ background: '#b91c1c', color: '#fff' }}>Estoque baixo</span>}
+                  <label className="check-linha">
+                    <input type="checkbox" checked={Boolean(prod.disponivel_venda)} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto disponível para venda no link.' : 'Produto retirado da venda no link.')} />
+                    Vender no link de agendamento
+                  </label>
+                  <div className="acoes">
+                    <input type="number" step="0.01" min={0} style={{ width: 110 }} placeholder="Preço de venda" defaultValue={prod.preco_venda ?? ''} id={`estoque-preco-${prod.id}`} />
+                    <button className="btn btn-secundario" onClick={() => acao(async () => { const preco = (document.getElementById(`estoque-preco-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ preco_venda: preco === '' ? null : Number(preco) }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, 'Preço de venda salvo.')}>Salvar preço</button>
+                  </div>
+                </div>
+                <div className="acoes">
+                  <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Qtd" defaultValue={prod.estoque_qtd ?? ''} id={`estoque-qtd-${prod.id}`} />
+                  <input type="number" step="0.01" min={0} style={{ width: 90 }} placeholder="Mínimo" defaultValue={prod.estoque_minimo ?? 0} id={`estoque-min-${prod.id}`} />
+                  <button className="btn btn-secundario" onClick={() => acao(async () => { const qtd = (document.getElementById(`estoque-qtd-${prod.id}`) as HTMLInputElement).value; const min = (document.getElementById(`estoque-min-${prod.id}`) as HTMLInputElement).value; await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ estoque_qtd: qtd === '' ? null : Number(qtd), estoque_minimo: Number(min) || 0 }) }, token); setProdutos(await api(`/api/admin/${slug}/produtos`, {}, token)); }, 'Estoque atualizado.')}>Salvar</button>
+                </div>
+              </div>
+              );
+            })}
+          </div>
+                    </SecaoSite>
           <SecaoSite titulo="Produtos à venda no link" aberta={secaoProdutosAberta === 'venda-link'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'venda-link' ? null : 'venda-link')}>
-          {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre em Serviços, no campo Adicionar produto, ou na aba Estoque.</p>}
+          {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre na seção Cadastrar produto, aqui em cima.</p>}
           {produtos.map((prod) => (
             <div className="linha" key={prod.id}>
               <div>
                 <strong>{prod.nome}</strong>
-                <div className="muted">{prod.preco_venda !== null && prod.preco_venda !== undefined ? `Venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : 'Sem preço de venda — informe em Serviços → Estoque'}{prod.estoque_qtd !== null && prod.estoque_qtd !== undefined ? ` · ${prod.estoque_qtd} em estoque` : ''}</div>
+                <div className="muted">{prod.preco_venda !== null && prod.preco_venda !== undefined ? `Venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : 'Sem preço de venda — informe em Estoque e preços'}{prod.estoque_qtd !== null && prod.estoque_qtd !== undefined ? ` · ${prod.estoque_qtd} em estoque` : ''}</div>
               </div>
               <label className="check-linha">
                 <input type="checkbox" checked={Boolean(prod.disponivel_venda)} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto disponível para venda no link.' : 'Produto retirado da venda no link.')} />
@@ -2021,91 +2107,26 @@ export default function Admin() {
         </div>
       )}
 
-      {aba === 'folgas' && (
-        <div>
-          <div className="card">
-            <h2>Férias e folgas</h2>
-            <p className="muted">Marque os dias ou horários em que não quer receber agendamentos: férias, folga, sair mais cedo um dia. Nesses períodos, os horários somem da página de agendamento, sem precisar mexer nos horários de trabalho.</p>
-            {folgasErro && <p className="erro">{folgasErro}</p>}
-            {master && (
-              <form onSubmit={(e) => { e.preventDefault(); void acao(async () => {
-                const r = await api<{ agendamentos_no_periodo: number }>(`/api/admin/${slug}/folgas`, { method: 'POST', body: JSON.stringify({
-                  profissional_id: formFolga.profissional_id || null,
-                  data_inicio: formFolga.data_inicio,
-                  data_fim: formFolga.parcial ? formFolga.data_inicio : formFolga.data_fim,
-                  hora_inicio: formFolga.parcial ? formFolga.hora_inicio : null,
-                  hora_fim: formFolga.parcial ? formFolga.hora_fim : null,
-                  motivo: formFolga.motivo,
-                }) }, token);
-                const lista = await api<{ folgas: Folga[] }>(`/api/admin/${slug}/folgas`, {}, token);
-                setFolgas(lista.folgas);
-                if (r.agendamentos_no_periodo > 0) alert(`Folga marcada. Atenção: já existem ${r.agendamentos_no_periodo} agendamento(s) nesse período — eles não foram cancelados. Confira na Agenda e avise os clientes se precisar.`);
-              }, 'Folga marcada.'); }}>
-                <label>Para quem</label>
-                <select value={formFolga.profissional_id} onChange={(e) => setFormFolga({ ...formFolga, profissional_id: e.target.value })}>
-                  <option value="">Empresa inteira (ninguém atende)</option>
-                  {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                </select>
-                <label>Tipo</label>
-                <select value={formFolga.parcial ? 'parcial' : 'dias'} onChange={(e) => setFormFolga({ ...formFolga, parcial: e.target.value === 'parcial' })}>
-                  <option value="dias">Dias inteiros (férias / folga do dia todo)</option>
-                  <option value="parcial">Um dia, só alguns horários (ex.: sair mais cedo)</option>
-                </select>
-                <div className="grade-2">
-                  <div>
-                    <label>{formFolga.parcial ? 'Dia' : 'Primeiro dia'}</label>
-                    <input type="date" value={formFolga.data_inicio} onChange={(e) => setFormFolga({ ...formFolga, data_inicio: e.target.value, data_fim: formFolga.parcial ? e.target.value : formFolga.data_fim })} required />
-                  </div>
-                  {!formFolga.parcial && (
-                    <div>
-                      <label>Último dia</label>
-                      <input type="date" value={formFolga.data_fim} min={formFolga.data_inicio} onChange={(e) => setFormFolga({ ...formFolga, data_fim: e.target.value })} required />
-                    </div>
-                  )}
-                  {formFolga.parcial && (
-                    <>
-                      <div>
-                        <label>Das</label>
-                        <input type="time" value={formFolga.hora_inicio} onChange={(e) => setFormFolga({ ...formFolga, hora_inicio: e.target.value })} required />
-                      </div>
-                      <div>
-                        <label>Até</label>
-                        <input type="time" value={formFolga.hora_fim} onChange={(e) => setFormFolga({ ...formFolga, hora_fim: e.target.value })} required />
-                      </div>
-                    </>
-                  )}
-                </div>
-                <label>Motivo (opcional)</label>
-                <input value={formFolga.motivo} onChange={(e) => setFormFolga({ ...formFolga, motivo: e.target.value })} placeholder="Ex.: férias, folga, compromisso" />
-                <button className="btn" type="submit">Marcar folga</button>
-              </form>
-            )}
-          </div>
-          <div className="card">
-            <h3 style={{ marginTop: 0 }}>Folgas marcadas</h3>
-            {folgas.length === 0 && <p className="muted">Nenhuma folga marcada.</p>}
-            {folgas.map((f) => (
-              <div className="linha" key={f.id}>
-                <div>
-                  <div><strong>{f.profissionais?.nome ?? 'Empresa inteira'}</strong>{f.motivo ? ` — ${f.motivo}` : ''}</div>
-                  <div className="muted">
-                    {f.hora_inicio
-                      ? `${new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')} · das ${String(f.hora_inicio).slice(0, 5)} às ${String(f.hora_fim).slice(0, 5)}`
-                      : f.data_inicio === f.data_fim
-                        ? new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')
-                        : `${new Date(`${f.data_inicio}T12:00:00`).toLocaleDateString('pt-BR')} até ${new Date(`${f.data_fim}T12:00:00`).toLocaleDateString('pt-BR')}`}
-                  </div>
-                </div>
-                {master && <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/admin/${slug}/folgas/${f.id}`, { method: 'DELETE' }, token); setFolgas(folgas.filter((x) => x.id !== f.id)); }, 'Folga removida.')}>Remover</button>}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       {aba === 'financeiro' && (
         <div className="card">
           <h2>Financeiro (só serviços concluídos)</h2>
+          <SecaoSite titulo="Formas de pagamento aceitas" aberta={secaoProdutosAberta === 'formas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'formas' ? null : 'formas')}>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.pix} onChange={(e) => setFormasVenda({ ...formasVenda, pix: e.target.checked })} /> Pix (a cliente recebe o código para pagar)</label>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.cartao} onChange={(e) => setFormasVenda({ ...formasVenda, cartao: e.target.checked })} /> Cartão na retirada</label>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.dinheiro} onChange={(e) => setFormasVenda({ ...formasVenda, dinheiro: e.target.checked })} /> Dinheiro na retirada</label>
+          <label className="check-linha"><input type="checkbox" checked={formasVenda.crediario} onChange={(e) => setFormasVenda({ ...formasVenda, crediario: e.target.checked })} /> Crediário (parcelado direto com você, sem cartão)</label>
+          {formasVenda.crediario && (
+            <>
+              <label>Máximo de parcelas no crediário</label>
+              <input type="number" min={1} max={24} value={formasVenda.max_parcelas} onChange={(e) => setFormasVenda({ ...formasVenda, max_parcelas: Number(e.target.value) || 1 })} />
+              <p className="muted">A cliente escolhe as parcelas e a entrada (opcional). Um dia antes de cada vencimento, o sistema manda o Pix da parcela no WhatsApp dela.</p>
+            </>
+          )}
+          <div className="acoes">
+            <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/venda-config`, { method: 'PUT', body: JSON.stringify(formasVenda) }, token); }, 'Formas de pagamento salvas.')}>Salvar formas de pagamento</button>
+          </div>
+          </SecaoSite>
+
           <label>De</label><input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
           <label>Até</label><input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
           <button className="btn" onClick={() => acao(async () => { setFinanceiro(await api<Financeiro>(`/api/admin/${slug}/financeiro?de=${de}&ate=${ate}`, {}, token)); }, 'Financeiro carregado.')}>Consultar</button>

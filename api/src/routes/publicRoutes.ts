@@ -146,6 +146,11 @@ router.get(
   '/:slug/produtos',
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(String(req.params.slug));
+    // Tipo agendamento sem o extra Produtos: a página da cliente é só agendamento.
+    if ((empresa as { extras?: { produtos?: boolean } }).extras?.produtos === false && empresa.tipo !== 'loja' && empresa.tipo !== 'comercio') {
+      res.json({ produtos: [], formas: { pix: true, cartao: true, dinheiro: true, crediario: false }, max_parcelas: 1, tipo: empresa.tipo });
+      return;
+    }
     res.json(await listarProdutosVenda(empresa as never));
   }),
 );

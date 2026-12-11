@@ -289,6 +289,20 @@ router.delete(
 );
 
 router.put(
+  '/empresas/:id/extras',
+  asyncHandler(async (req, res) => {
+    const body = z.object({ produtos: z.boolean().optional(), mensalidades: z.boolean().optional(), turmas: z.boolean().optional() }).parse(req.body ?? {});
+    const id = String(req.params.id);
+    const { data: empresa } = await db().from('empresas').select('id, extras').eq('id', id).maybeSingle();
+    if (!empresa) { res.status(404).json({ erro: 'Empresa não encontrada.' }); return; }
+    const extras = { ...((empresa as { extras?: Record<string, boolean> }).extras ?? {}), ...body };
+    const { error } = await db().from('empresas').update({ extras }).eq('id', id);
+    if (error) throw error;
+    res.json({ ok: true, extras });
+  }),
+);
+
+router.put(
   '/empresas/:id/plano',
   asyncHandler(async (req, res) => {
     const body = z.object({ plano: z.enum(['basico', 'intermediario', 'completo']) }).parse(req.body);
