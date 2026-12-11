@@ -632,6 +632,11 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
   .admin-lateral button:hover { background: #f5f3ff; }
   .admin-lateral button.ativa { color: var(--cor-primaria); font-weight: 700; background: #f5f3ff; }
 }
+.agenda-filtros { display: flex; gap: 8px; }
+.agenda-filtros > div { flex: 1 1 0; min-width: 0; }
+.agenda-filtros label { font-size: 12px; }
+.agenda-filtros input, .agenda-filtros select { width: 100%; min-width: 0; font-size: 14px; padding: 8px 6px; }
+@media (min-width: 1024px) { .agenda-filtros { max-width: 720px; } }
 .grade-agenda-wrap { display: block; }
 .grade-agenda { display: flex; gap: 0; border: 1px solid var(--borda); border-radius: 12px; overflow-x: auto; background: #fff; margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
 .grade-horas { position: sticky; left: 0; z-index: 4; background: #fff; flex: 0 0 46px; margin-top: 37px; }

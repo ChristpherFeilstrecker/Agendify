@@ -1183,7 +1183,7 @@ export default function Admin() {
             <button className={`btn ${subAbaAgenda === 'cancelados' ? '' : 'btn-secundario'}`} onClick={() => setSubAbaAgenda('cancelados')}>Cancelados</button>
           </div>
           {subAbaAgenda !== 'espera' && (
-          <div className="grade-campos grade-2">
+          <div className="agenda-filtros">
             <div>
               <label>Dia</label>
               <input type="date" value={dataAgenda} onChange={(e) => setDataAgenda(e.target.value)} />
@@ -1191,7 +1191,7 @@ export default function Admin() {
             <div>
               <label>Serviço</label>
               <select value={filtroServicoAgenda} onChange={(e) => setFiltroServicoAgenda(e.target.value)}>
-                <option value="">Todos os serviços</option>
+                <option value="">Todos</option>
                 {servicos.map((sv) => <option key={sv.id} value={sv.id}>{sv.nome}</option>)}
               </select>
             </div>
@@ -1199,7 +1199,7 @@ export default function Admin() {
               <div>
                 <label>Profissional</label>
                 <select value={filtroProfissionalAgenda} onChange={(e) => setFiltroProfissionalAgenda(e.target.value)}>
-                  <option value="">Todas as profissionais</option>
+                  <option value="">Todas</option>
                   {profissionais.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                 </select>
               </div>
