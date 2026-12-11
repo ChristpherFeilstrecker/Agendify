@@ -40,6 +40,8 @@ interface Props {
   token: string;
   profissionais: Array<{ id: string; nome: string }>;
   lembreteDias: number | null;
+  subAbaExterna?: 'turmas' | 'cadastrar';
+  aoMudarSubAba?: (sub: 'turmas' | 'cadastrar') => void;
 }
 
 function formatarData(iso: string | null): string {
@@ -51,8 +53,10 @@ function hojeISO(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-export function TurmasTab({ slug, token, profissionais }: Props) {
-  const [subAba, setSubAba] = useState<'turmas' | 'cadastrar'>('turmas');
+export function TurmasTab({ slug, token, profissionais, subAbaExterna, aoMudarSubAba }: Props) {
+  const [subAbaInterna, setSubAbaInterna] = useState<'turmas' | 'cadastrar'>('turmas');
+  const subAba = subAbaExterna ?? subAbaInterna;
+  const setSubAba = (sub: 'turmas' | 'cadastrar') => { setSubAbaInterna(sub); aoMudarSubAba?.(sub); };
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');

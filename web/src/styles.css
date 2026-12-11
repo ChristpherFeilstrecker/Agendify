@@ -648,3 +648,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--bord
 
 .master-topo-centro { flex: 1; text-align: center; color: #fff; font-size: 14px; padding: 0 12px; }
 @media (max-width: 640px) { .master-topo-centro { font-size: 12px; } }
+
+.admin-lateral-seta { margin-left: auto; font-size: 11px; }
+.admin-lateral-sub { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 38px; border-left: 2px solid #ede9fe; padding-left: 8px; }
+.admin-lateral-sub button { font-size: 13px; padding: 6px 8px; }

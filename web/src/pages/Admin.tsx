@@ -275,6 +275,7 @@ export default function Admin() {
   const [novoProduto, setNovoProduto] = useState({ nome: '', custo: '', preco_venda: '' });
   const [editandoServico, setEditandoServico] = useState<string | null>(null);
   const [subAbaServicos, setSubAbaServicos] = useState<'consulta' | 'cadastro' | 'pacotes' | 'mensalidades' | 'vales'>('consulta');
+  const [subAbaTurmas, setSubAbaTurmas] = useState<'turmas' | 'cadastrar'>('turmas');
   const [subAbaEquipe, setSubAbaEquipe] = useState<'profissionais' | 'cadastro' | 'folgas'>('profissionais');
   const [profSelecionadoId, setProfSelecionadoId] = useState('');
   const [formEdicaoProf, setFormEdicaoProf] = useState({ nome: '', especialidade: '', descricao: '', foto_url: '' });
@@ -1080,12 +1081,51 @@ export default function Admin() {
       </nav>
       <nav className="admin-lateral" aria-label="Navegação do admin">
         <div className="admin-lateral-empresa">{perfil.nome_exibicao}</div>
-        {abasVisiveis.map((a) => (
-          <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            <span className="master-nav-icone">{ICONES_ABA[a]}</span>
-            <span>{{ agenda: 'Agenda', turmas: 'Turmas', alunos: 'Alunos', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
-          </button>
-        ))}
+        {abasVisiveis.map((a) => {
+          const subItens: Array<{ rotulo: string; ativa: boolean; aoClicar: () => void }> =
+            a === 'agenda'
+              ? [
+                  { rotulo: 'Agenda', ativa: subAbaAgenda === 'agenda', aoClicar: () => setSubAbaAgenda('agenda') },
+                  ...(perfil?.plano === 'completo' ? [{ rotulo: `Lista de espera${listaEspera.length > 0 ? ` (${listaEspera.length})` : ''}`, ativa: subAbaAgenda === 'espera', aoClicar: () => setSubAbaAgenda('espera') }] : []),
+                  { rotulo: 'Cancelados', ativa: subAbaAgenda === 'cancelados', aoClicar: () => setSubAbaAgenda('cancelados') },
+                ]
+              : a === 'profissionais'
+                ? [
+                    { rotulo: `Profissionais (${profissionais.length})`, ativa: subAbaEquipe === 'profissionais', aoClicar: () => setSubAbaEquipe('profissionais') },
+                    ...(master ? [{ rotulo: 'Cadastrar profissional', ativa: subAbaEquipe === 'cadastro', aoClicar: () => setSubAbaEquipe('cadastro') }] : []),
+                    { rotulo: 'Férias e folgas', ativa: subAbaEquipe === 'folgas', aoClicar: () => setSubAbaEquipe('folgas') },
+                  ]
+                : a === 'servicos'
+                  ? [
+                      { rotulo: `Consulta (${servicos.length})`, ativa: subAbaServicos === 'consulta', aoClicar: () => setSubAbaServicos('consulta') },
+                      { rotulo: 'Cadastrar serviço', ativa: subAbaServicos === 'cadastro', aoClicar: () => setSubAbaServicos('cadastro') },
+                      { rotulo: 'Pacotes', ativa: subAbaServicos === 'pacotes', aoClicar: () => setSubAbaServicos('pacotes') },
+                      ...(extraMensalidades ? [{ rotulo: 'Mensalidades', ativa: subAbaServicos === 'mensalidades', aoClicar: () => setSubAbaServicos('mensalidades') }] : []),
+                      { rotulo: 'Vale-presente', ativa: subAbaServicos === 'vales', aoClicar: () => setSubAbaServicos('vales') },
+                    ]
+                  : a === 'turmas'
+                    ? [
+                        { rotulo: 'Turmas cadastradas', ativa: subAbaTurmas === 'turmas', aoClicar: () => setSubAbaTurmas('turmas') },
+                        { rotulo: 'Cadastrar turma', ativa: subAbaTurmas === 'cadastrar', aoClicar: () => setSubAbaTurmas('cadastrar') },
+                      ]
+                    : [];
+          return (
+            <div key={a}>
+              <button className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
+                <span className="master-nav-icone">{ICONES_ABA[a]}</span>
+                <span>{{ agenda: 'Agenda', turmas: 'Turmas', alunos: 'Alunos', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+                {subItens.length > 0 && <span className="admin-lateral-seta">{aba === a ? '▾' : '▸'}</span>}
+              </button>
+              {aba === a && subItens.length > 0 && (
+                <div className="admin-lateral-sub">
+                  {subItens.map((sub) => (
+                    <button key={sub.rotulo} className={sub.ativa ? 'ativa' : ''} onClick={sub.aoClicar}>{sub.rotulo}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
       {notificacoes.filter((n) => !n.lida).slice(0, 1).map((n) => (
         <div className="modal-fundo" key={n.id}>
@@ -1108,7 +1148,7 @@ export default function Admin() {
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
 
-      {aba === 'turmas' && <TurmasTab slug={slug ?? ''} token={token ?? ''} profissionais={profissionais} lembreteDias={(perfil as unknown as { lembrete_mensalidade_dias?: number | null })?.lembrete_mensalidade_dias ?? null} />}
+      {aba === 'turmas' && <TurmasTab slug={slug ?? ''} token={token ?? ''} profissionais={profissionais} lembreteDias={(perfil as unknown as { lembrete_mensalidade_dias?: number | null })?.lembrete_mensalidade_dias ?? null} subAbaExterna={subAbaTurmas} aoMudarSubAba={setSubAbaTurmas} />}
       {aba === 'alunos' && <AlunosTab slug={slug ?? ''} token={token ?? ''} profissionais={profissionais} lembreteDias={(perfil as unknown as { lembrete_mensalidade_dias?: number | null })?.lembrete_mensalidade_dias ?? null} />}
       {aba === 'agenda' && (
         <div className="card">
