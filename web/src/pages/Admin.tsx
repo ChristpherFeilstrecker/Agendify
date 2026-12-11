@@ -1112,7 +1112,6 @@ export default function Admin() {
                       ? [
                           { rotulo: 'Cadastrar produto', ativa: secaoProdutosAberta === 'cadastro', aoClicar: () => setSecaoProdutosAberta('cadastro') },
                           { rotulo: 'Estoque e preços', ativa: secaoProdutosAberta === 'estoque', aoClicar: () => setSecaoProdutosAberta('estoque') },
-                          { rotulo: 'Produtos à venda no link', ativa: secaoProdutosAberta === 'venda-link', aoClicar: () => setSecaoProdutosAberta('venda-link') },
                           { rotulo: 'Reservas de produtos', ativa: secaoProdutosAberta === 'reservas', aoClicar: () => setSecaoProdutosAberta('reservas') },
                           { rotulo: 'Vendas no balcão', ativa: secaoProdutosAberta === 'balcao', aoClicar: () => setSecaoProdutosAberta('balcao') },
                         ]
@@ -2235,21 +2234,7 @@ export default function Admin() {
             })}
           </div>
                     </SecaoSite>
-          <SecaoSite titulo="Produtos à venda no link" aberta={secaoProdutosAberta === 'venda-link'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'venda-link' ? null : 'venda-link')}>
-          {produtos.length === 0 && <p className="muted">Nenhum produto cadastrado. Cadastre na seção Cadastrar produto, aqui em cima.</p>}
-          {produtos.map((prod) => (
-            <div className="linha" key={prod.id}>
-              <div>
-                <strong>{prod.nome}</strong>
-                <div className="muted">{prod.preco_venda !== null && prod.preco_venda !== undefined ? `Venda R$ ${Number(prod.preco_venda).toFixed(2).replace('.', ',')}` : 'Sem preço de venda — informe em Estoque e preços'}{prod.estoque_qtd !== null && prod.estoque_qtd !== undefined ? ` · ${prod.estoque_qtd} em estoque` : ''}</div>
-              </div>
-              <label className="check-linha">
-                <input type="checkbox" checked={Boolean(prod.disponivel_venda)} onChange={(e) => acao(async () => { await api(`/api/admin/${slug}/produtos/${prod.id}`, { method: 'PUT', body: JSON.stringify({ disponivel_venda: e.target.checked }) }, token); setProdutos(await api<Produto[]>(`/api/admin/${slug}/produtos`, {}, token)); }, e.target.checked ? 'Produto disponível para venda no link.' : 'Produto retirado da venda no link.')} />
-                Vender no link
-              </label>
-            </div>
-          ))}
-          </SecaoSite>
+          
           <SecaoSite titulo="Reservas de produtos" aberta={secaoProdutosAberta === 'reservas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'reservas' ? null : 'reservas')}>
           {!reservasProdutos && <p className="muted">Carregando…</p>}
           {reservasProdutos && reservasProdutos.reservas.length === 0 && <p className="muted">Nenhuma reserva ainda. Quando uma cliente reservar um produto pelo link, aparece aqui.</p>}
