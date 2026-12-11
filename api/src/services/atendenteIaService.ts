@@ -687,17 +687,15 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
         await enviarTexto(empresa, telefone, respostaFinal);
         await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, pendente: { data: ia.data, hora: ia.hora ?? '', nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional }, atualizado_em: new Date().toISOString() });
         return true;
-      } else if (ia.acao === 'escalar' && fluxoAtual?.pendente?.opcoes?.length) {
-        // No meio de uma negociação de horário, não escala: reapresenta as opções.
-        const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-        const fmtOp = (o: { data: string; hora: string }) => {
-          const [ano, mes, dia] = o.data.split('-').map(Number);
-          return `${nomesDias[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')} às ${o.hora}`;
-        };
-        respostaFinal = `Consigo te ajudar por aqui mesmo 😊 As opções que tenho são: ${fluxoAtual.pendente.opcoes.map(fmtOp).join(' ou ')}. Alguma serve? Se não, me diz outro dia ou horário que eu procuro.`;
       } else if (ia.acao === 'escalar') {
-        await avisarEquipeIa(empresa, telefone, mensagemIa);
-        respostaFinal = `${ia.resposta}\n\nCerto! Aguarde alguns minutos que logo uma pessoa da equipe vai te atender por aqui. 😊`;
+        // Antes de chamar um humano, ela pergunta: agendar ou atendente?
+        const textoPergunta = 'Desculpe, não entendi direito. Você quer agendar um horário ou prefere falar com um atendente?';
+        await enviarBotoesIa(empresa, telefone, textoPergunta, [
+          { id: 'ia_agendar', titulo: 'Quero agendar' },
+          { id: 'ia_equipe', titulo: 'Falar com atendente' },
+        ]);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: textoPergunta }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, pendente: fluxoAtual?.pendente, atualizado_em: new Date().toISOString() });
+        return true;
       }
       await enviarTexto(empresa, telefone, respostaFinal);
       await salvarConversaIa(
@@ -715,6 +713,17 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
 
     // Botões do fluxo guiado.
     if (payloadBotao === 'ia_agendar') {
+      if (fluxo?.pendente?.opcoes?.length) {
+        const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+        const fmtOp = (o: { data: string; hora: string }) => {
+          const [ano, mes, dia] = o.data.split('-').map(Number);
+          return `${nomesDias[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')} às ${o.hora}`;
+        };
+        const resposta = `Perfeito! As opções que tenho são: ${fluxo.pendente.opcoes.map(fmtOp).join(' ou ')}. Alguma serve? Se não, me diz outro dia ou horário que eu procuro.`;
+        await enviarTexto(empresa, telefone, resposta);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: resposta }].slice(-12), fluxo);
+        return true;
+      }
       await enviarProfissionaisIa(empresa, telefone, historico);
       return true;
     }
