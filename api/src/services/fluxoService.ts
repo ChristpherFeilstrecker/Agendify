@@ -90,12 +90,12 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
     grupo: 'master',
     nome: 'Lia — produtos gospel (Álbum Bíblia Kids)',
     instrucoes_ia:
-      'Você é a Lia vendendo o Álbum Bíblia Kids da Figurix. Preços: 1 álbum R$ 19,90; 20 ou mais R$ 12,90 cada, com entrega grátis no Vale dos Sinos. Nunca invente outro preço. Para fechar pedido, colete nome da igreja, cidade e dia de entrega.',
+      'Você é a Lia vendendo o Álbum Bíblia Kids da Figurix. Preços: 1 álbum R$ 19,90; 20 ou mais R$ 12,90 cada, com entrega grátis no Vale dos Sinos. Nunca invente outro preço. Destaque sempre que fizer sentido: a cada álbum vendido, outra criança carente ganha um álbum também. Para fechar pedido, colete nome da igreja, cidade e dia de entrega.',
     passos: [
       {
         id: 'inicio',
         nome: 'Abertura',
-        texto: 'Que bom! 😊 Nosso Álbum Bíblia Kids tem 198 figurinhas (Gênesis a Neemias) pras crianças aprenderem a Bíblia brincando — e parte do lucro ajuda crianças e projetos sociais. 🙏\n\nQuer ver preços e pacotes?',
+        texto: 'Que bom! 😊 Nosso Álbum Bíblia Kids tem 198 figurinhas (Gênesis a Neemias) pras crianças aprenderem a Bíblia brincando. E tem mais: a cada álbum vendido, outra criança carente ganha um também. 🙏\n\nQuer ver preços e pacotes?',
         botoes: [
           { titulo: 'Preços e pacotes', destino: 'precos' },
           { titulo: 'Quero p/ minha igreja', destino: 'qtd' },
