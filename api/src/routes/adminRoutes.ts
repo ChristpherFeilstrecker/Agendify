@@ -1092,8 +1092,10 @@ router.get(
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw badRequest('Informe data=YYYY-MM-DD');
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     const profissionalId = filtroProfissional(req as never);
+    // dias=15: grade de 15 dias de um profissional (colunas por dia).
+    const dias = Math.min(31, Math.max(1, Number(req.query.dias ?? 1) || 1));
     const inicio = instanteDeDataHora(data, '00:00');
-    const fim = adicionarMinutos(inicio, 24 * 60);
+    const fim = adicionarMinutos(inicio, dias * 24 * 60);
     const colunasBase = 'id, cliente_id, servico_id, pacote_cliente_id, data_hora_inicio, data_hora_fim, status, preco_cobrado, comissao_valor, profissional_id, presenca_confirmada, confirmado_em, cancelado_motivo, cancelado_em, pago, sinal_valor, sinal_status, sinal_expira_em, clientes(nome, telefone, observacoes, data_nascimento), profissionais(nome), servicos(nome, duracao_minutos, vagas, aula_regular)';
     const montarQuery = (colunas: string) => {
       let query = db()

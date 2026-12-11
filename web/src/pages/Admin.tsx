@@ -397,6 +397,7 @@ export default function Admin() {
     if (subAbaServicos === 'vales') void api(`/api/admin/${slug}/vales`, {}, token).then((r) => setVales(r as typeof vales)).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subAbaServicos, slug, token]);
+  const [agenda15, setAgenda15] = useState<AgendaItem[]>([]);
   const carregarAgenda = useCallback(async () => {
     setCarregandoAgenda(true);
     if (!token) return;
@@ -523,12 +524,20 @@ export default function Admin() {
       .finally(() => setCarregandoHorarios(false));
   }, [mostrarNovoAgendamento, formNovoAgendamento.profissional_id, formNovoAgendamento.servico_id, formNovoAgendamento.data, slug]);
 
-  function abrirNovoAgendamento(profissionalId?: string, hora?: string) {
+  function abrirNovoAgendamento(profissionalId?: string, hora?: string, data?: string) {
     const profissionalPadrao = profissionalId || (master ? (profissionais.length === 1 ? profissionais[0].id : '') : (sessao?.usuario.profissional_id ?? ''));
     setHoraDesejada(hora ?? '');
-    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: dataAgenda, horario: '', enviar_confirmacao: true, repeticao: '', data_nascimento: '' });
+    setFormNovoAgendamento({ nome: '', telefone: '', profissional_id: profissionalPadrao, servico_id: '', data: data ?? dataAgenda, horario: '', enviar_confirmacao: true, repeticao: '', data_nascimento: '' });
     setMostrarNovoAgendamento(true);
   }
+
+  // Grade de 15 dias: empresa com 1 profissional (ou filtro em 1) mostra
+  // colunas por dia em vez de colunas por profissional.
+  const profsGradeCount = profissionais.filter((p) => !filtroProfissionalAgenda || p.id === filtroProfissionalAgenda).length;
+  useEffect(() => {
+    if (!token || profsGradeCount !== 1) return;
+    api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}&dias=15`, {}, token).then(setAgenda15).catch(() => undefined);
+  }, [token, slug, dataAgenda, profsGradeCount, agenda]);
 
   useEffect(() => {
     if (!horaDesejada || formNovoAgendamento.horario || horariosLivres.length === 0) return;
@@ -1226,11 +1235,16 @@ export default function Admin() {
               <p className="muted" style={{ margin: '0 0 8px' }}>Toque num horário livre para agendar; toque num agendamento para ver as ações.</p>
               {visaoAgenda === 'grade' && (() => {
                 const profsGrade = profissionais.filter((p) => !filtroProfissionalAgenda || p.id === filtroProfissionalAgenda);
-                const itens = agenda.filter((a) => a.status !== 'cancelado' && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda));
+                const modoDias = profsGrade.length === 1;
+                const itens = (modoDias ? agenda15 : agenda).filter((a) => a.status !== 'cancelado' && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda));
                 const diaSemana = new Date(`${dataAgenda}T12:00:00`).getDay();
                 const horariosDia = horarios.filter((h) => h.dia_semana === diaSemana);
-                const horaMin = horariosDia.length ? Math.min(...horariosDia.map((h) => Number(h.hora_inicio.slice(0, 2)))) : 8;
-                const horaMax = horariosDia.length ? Math.max(...horariosDia.map((h) => Number(h.hora_fim.slice(0, 2)) + (h.hora_fim.slice(3, 5) === '00' ? 0 : 1))) : 20;
+                const horariosBase = modoDias ? horarios : horariosDia;
+                const horaMin = horariosBase.length ? Math.min(...horariosBase.map((h) => Number(h.hora_inicio.slice(0, 2)))) : 8;
+                const horaMax = horariosBase.length ? Math.max(...horariosBase.map((h) => Number(h.hora_fim.slice(0, 2)) + (h.hora_fim.slice(3, 5) === '00' ? 0 : 1))) : 20;
+                const diasGrade = modoDias ? Array.from({ length: 15 }, (_, i) => { const d = new Date(`${dataAgenda}T12:00:00`); d.setDate(d.getDate() + i); return d; }) : [];
+                const isoDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const rotuloDia = (d: Date) => `${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()]} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
                 const ALTURA = 54;
                 const CORES = ['#dbeafe', '#fce7f3', '#dcfce7', '#fef3c7', '#e0e7ff', '#ffe4e6', '#ccfbf1', '#f3e8ff'];
                 const corServico = (id?: string) => CORES[Math.abs([...(id ?? '')].reduce((acc, c) => acc + c.charCodeAt(0), 0)) % CORES.length];
@@ -1249,22 +1263,22 @@ export default function Admin() {
                         <div key={i} className="grade-hora-rotulo" style={{ top: i * ALTURA }}>{String(horaMin + i).padStart(2, '0')}:00</div>
                       ))}
                     </div>
-                    {profsGrade.map((prof) => (
-                      <div key={prof.id} className="grade-coluna">
-                        <div className="grade-coluna-cabecalho">{prof.nome}</div>
+                    {(modoDias ? diasGrade.map((d) => ({ chave: isoDia(d), cabecalho: rotuloDia(d), prof: profsGrade[0], dia: d })) : profsGrade.map((prof) => ({ chave: prof.id, cabecalho: prof.nome, prof, dia: null as Date | null }))).map(({ chave, cabecalho, prof, dia }) => (
+                      <div key={chave} className="grade-coluna">
+                        <div className={`grade-coluna-cabecalho${dia && isoDia(dia) === hojeISO() ? ' grade-hoje' : ''}`}>{cabecalho}{dia && !horarios.some((h) => h.dia_semana === dia.getDay()) ? ' · fechado' : ''}</div>
                         <div
                           className="grade-coluna-corpo"
                           style={{ height: (horaMax - horaMin) * ALTURA, backgroundSize: `100% ${ALTURA}px` }}
                           onClick={(ev) => {
                             const rect = (ev.currentTarget as HTMLDivElement).getBoundingClientRect();
                             const minutos = horaMin * 60 + Math.floor(((ev.clientY - rect.top) / ALTURA) * 2) * 30;
-                            abrirNovoAgendamento(prof.id, `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`);
+                            abrirNovoAgendamento(prof.id, `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`, dia ? isoDia(dia) : undefined);
                           }}
                         >
-                          {ehHoje && minutosAgora >= horaMin * 60 && minutosAgora <= horaMax * 60 && (
+                          {(dia ? isoDia(dia) === hojeISO() : ehHoje) && minutosAgora >= horaMin * 60 && minutosAgora <= horaMax * 60 && (
                             <div className="grade-agora" style={{ top: ((minutosAgora - horaMin * 60) / 60) * ALTURA }} />
                           )}
-                          {itens.filter((a) => a.profissional_id === prof.id).map((a) => {
+                          {itens.filter((a) => a.profissional_id === prof.id && (!dia || new Date(a.data_hora_inicio).toDateString() === dia.toDateString())).map((a) => {
                             const d = new Date(a.data_hora_inicio);
                             const inicioMin = d.getHours() * 60 + d.getMinutes();
                             const dur = duracaoDe(a);
