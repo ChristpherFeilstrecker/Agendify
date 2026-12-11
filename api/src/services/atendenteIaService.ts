@@ -167,7 +167,7 @@ ${contexto}
 Você pode: responder dúvidas (preços, horários, endereço, serviços), ajudar a agendar e escalar para a equipe quando não souber ou quando a cliente pedir para falar com uma pessoa.
 
 ${escolhas?.servicoNome ? `A cliente já escolheu pelo menu: serviço "${escolhas.servicoNome}"${escolhas.profissionalNome ? ` com "${escolhas.profissionalNome}"` : ''}. Não pergunte de novo serviço/profissional — peça só o nome dela e o dia/horário desejado, e use esses nomes nos campos servico/profissional.` : ''}
-Para agendar, você precisa de: nome da cliente, serviço, profissional (se a cliente não escolher, pergunte a preferência ou sugira), data e hora. Peça o que faltar, uma coisa de cada vez. Quando tiver tudo, use acao "agendar" com os campos preenchidos (data no formato AAAA-MM-DD, hora HH:MM). O sistema confirma se o horário está livre; não prometa o horário antes da confirmação — diga que vai verificar.
+Para agendar, você precisa de: nome da cliente, serviço, profissional (se a cliente não escolher, pergunte a preferência ou sugira), data e hora. Peça o que faltar, uma coisa de cada vez. Quando tiver tudo, use acao "agendar" com os campos preenchidos (data no formato AAAA-MM-DD, hora HH:MM). O sistema vai mostrar a data exata para a cliente confirmar antes de agendar de verdade — nunca diga que já agendou.
 
 Responda SEMPRE em JSON válido, sem markdown:
 {"resposta": "texto para a cliente", "acao": "nenhuma"|"agendar"|"escalar", "nome_cliente": "...", "servico": "...", "profissional": "...", "data": "AAAA-MM-DD", "hora": "HH:MM"}
@@ -287,6 +287,8 @@ interface FluxoIa {
   pausado_ate?: string;
   profissional_id?: string;
   servico_id?: string;
+  /** Agendamento proposto aguardando o "sim" da cliente (confirmação da data). */
+  pendente?: { data: string; hora: string; nome_cliente?: string; servico?: string; profissional?: string };
   atualizado_em: string;
 }
 
@@ -477,6 +479,15 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
     }
 
     const irParaIa = async (mensagemIa: string, fluxoAtual: FluxoIa | null): Promise<boolean> => {
+      // A cliente confirmou a data proposta: agenda direto, sem nova chamada à IA.
+      if (fluxoAtual?.pendente && /\b(sim|pode|confirmo|confirma|isso|ok|perfeito|fechado|agendar)\b/i.test(textoCliente) && !dataDoDiaDaSemana(textoCliente)) {
+        const pend = fluxoAtual.pendente;
+        const respostaFinal = await tentarAgendar(empresa, telefone, { resposta: '', acao: 'agendar', nome_cliente: pend.nome_cliente, servico: pend.servico, profissional: pend.profissional, data: pend.data, hora: pend.hora });
+        const agendou = respostaFinal.startsWith('Prontinho!');
+        await enviarTexto(empresa, telefone, respostaFinal);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), agendou ? null : { etapa: 'ia', profissional_id: fluxoAtual.profissional_id, servico_id: fluxoAtual.servico_id, atualizado_em: new Date().toISOString() });
+        return true;
+      }
       const contexto = await contextoSalao(empresa);
       let escolhas: { profissionalNome?: string; servicoNome?: string } | undefined;
       if (fluxoAtual?.servico_id || fluxoAtual?.profissional_id) {
@@ -510,8 +521,15 @@ export async function processarMensagemAtendenteIa(empresa: Empresa, telefone: s
       const dataCitada = dataDoDiaDaSemana(mensagemIa) ?? dataDoDiaDaSemana(historico.filter((h) => h.papel === 'cliente').map((h) => h.texto).join(' '));
       if (dataCitada && ia.data && ia.data !== dataCitada) ia.data = dataCitada;
       if (ia.acao === 'agendar' && ia.servico && ia.data && ia.hora) {
-        respostaFinal = await tentarAgendar(empresa, telefone, ia);
-        agendou = respostaFinal.startsWith('Prontinho!');
+        // Nunca agenda sem a cliente confirmar a data exata:
+        // propõe "quarta-feira, dia 16/12 às 10h" e espera o sim.
+        const [ano, mes, dia] = ia.data.split('-').map(Number);
+        const diaSemana = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+        const nomesDias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+        respostaFinal = `Só confirmando para não errar o dia: ${ia.servico}${ia.profissional ? ` com ${ia.profissional}` : ''}, ${nomesDias[diaSemana]}, dia ${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')} às ${ia.hora}. Posso agendar?`;
+        await enviarTexto(empresa, telefone, respostaFinal);
+        await salvarConversaIa(empresa.id, telefone, [...historico, { papel: 'atendente', texto: respostaFinal }].slice(-12), { etapa: 'ia', profissional_id: fluxoAtual?.profissional_id, servico_id: fluxoAtual?.servico_id, pendente: { data: ia.data, hora: ia.hora, nome_cliente: ia.nome_cliente, servico: ia.servico, profissional: ia.profissional }, atualizado_em: new Date().toISOString() });
+        return true;
       } else if (ia.acao === 'escalar') {
         await avisarEquipeIa(empresa, telefone, mensagemIa);
         respostaFinal = `${ia.resposta}\n\nCerto! Aguarde alguns minutos que logo uma pessoa da equipe vai te atender por aqui. 😊`;
