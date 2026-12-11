@@ -174,8 +174,7 @@ router.post('/webhook', async (req, res) => {
         // Número compartilhado ou empresa no modo "perguntar": a conversa
         // pergunta qual empresa e se quer agendar, sem mandar o link direto.
         const { buscarEmpresasDoNumero, processarMensagemPerguntar } = await import('../services/whatsappService');
-        const empresasDoNumero = await buscarEmpresasDoNumero(phoneNumberId).catch((err) => { console.error('[webhook-diag] buscarEmpresasDoNumero falhou', err); return []; });
-        console.log('[webhook-diag] numero', phoneNumberId, 'empresas:', empresasDoNumero.map((e) => `${e.slug}(modo=${e.whatsapp_modo},demo=${e.demo},ia=${e.atendente_ia_ativo})`).join(',') || 'nenhuma');
+        const empresasDoNumero = await buscarEmpresasDoNumero(phoneNumberId).catch(() => []);
         if (empresasDoNumero.length > 1 || empresasDoNumero[0]?.whatsapp_modo === 'perguntar') {
           for (const message of messages) {
             const telefoneBruto = String(message.from ?? '').replace(/\D/g, '');
@@ -232,7 +231,6 @@ router.post('/webhook', async (req, res) => {
             }
           }
         }
-        console.log('[webhook-diag] ramo empresa unica, empresaId:', empresaId ?? 'nenhum');
         if (!empresaId) continue;
         const { data: empresa } = await db()
           .from('empresas')

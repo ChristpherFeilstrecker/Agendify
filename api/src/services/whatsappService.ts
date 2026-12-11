@@ -1185,13 +1185,14 @@ export async function buscarEmpresasDoNumero(phoneNumberId: string): Promise<Emp
     .in('id', ids)
     .order('criado_em', { ascending: true });
   if (eError) {
-    // Script 66 ainda não rodado: busca sem vitrine_ativa.
+    // Scripts 51/66 ainda não rodados: busca sem as colunas novas.
     const retry = await db()
       .from('empresas')
-      .select('id, slug, nome_exibicao, whatsapp_modo, demo, atendente_ia_ativo, tipo')
+      .select('id, slug, nome_exibicao, demo, atendente_ia_ativo, tipo')
       .in('id', ids)
       .order('criado_em', { ascending: true });
-    empresas = retry.data as never; eError = retry.error;
+    empresas = (retry.data ?? []).map((e) => ({ whatsapp_modo: 'link', vitrine_ativa: false, ...e })) as never;
+    eError = retry.error;
   }
   if (eError) throw eError;
   return (empresas ?? []) as EmpresaDoNumero[];
@@ -1221,7 +1222,6 @@ export async function processarMensagemPerguntar(
   // exceto demo com o Atendente IA ligado no Master (teste da IA):
   // ela entra na conversa e a IA responde/agenda.
   const empresasReais = empresas.filter((e) => !e.demo || e.atendente_ia_ativo);
-  console.log('[perguntar] empresas do numero:', empresas.map((e) => `${e.slug}(demo=${e.demo},ia=${e.atendente_ia_ativo})`).join(','), '| reais:', empresasReais.length, '| tel:', telefone);
   if (empresasReais.length === 0) {
     for (const e of empresas) await registrarMensagemCliente(e.id, telefone);
     if (payloadBotao && !payloadBotao.startsWith('demo_')) {
