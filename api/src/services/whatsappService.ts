@@ -1221,6 +1221,7 @@ export async function processarMensagemPerguntar(
   // exceto demo com o Atendente IA ligado no Master (teste da IA):
   // ela entra na conversa e a IA responde/agenda.
   const empresasReais = empresas.filter((e) => !e.demo || e.atendente_ia_ativo);
+  console.log('[perguntar] empresas do numero:', empresas.map((e) => `${e.slug}(demo=${e.demo},ia=${e.atendente_ia_ativo})`).join(','), '| reais:', empresasReais.length, '| tel:', telefone);
   if (empresasReais.length === 0) {
     for (const e of empresas) await registrarMensagemCliente(e.id, telefone);
     if (payloadBotao && !payloadBotao.startsWith('demo_')) {
