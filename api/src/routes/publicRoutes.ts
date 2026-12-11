@@ -724,9 +724,9 @@ router.get(
     if ((empresa.tipo === 'comercio' || empresa.tipo === 'loja') && conteudo?.produtos_ativo !== false) {
       try {
         const base = db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true);
-        let { data: produtosDb, error: erroDestaque } = await base.eq('destaque', true).order('criado_em');
+        let { data: produtosDb, error: erroDestaque } = await base.eq('destaque', true).order('preco', { ascending: true });
         if (erroDestaque && (erroDestaque.code === '42703' || erroDestaque.code === 'PGRST204')) {
-          ({ data: produtosDb } = await db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true).order('criado_em'));
+          ({ data: produtosDb } = await db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true).order('preco', { ascending: true }));
         }
         produtosSite = (produtosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco), imagem_url: p.imagem_url }));
       } catch { /* mantém vazio */ }
