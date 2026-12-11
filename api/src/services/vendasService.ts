@@ -191,11 +191,16 @@ async function alertarChristopher(telefone: string, conversa: ConversaVendas): P
   }
 }
 
-/** Humano respondeu pelo app no número da Lia (echo): pausa 8h. */
+/** Humano respondeu pelo app no número da Lia (echo).
+ * Abertura do dono (antes de qualquer engajamento): marca a conversa como
+ * iniciada por ele — o Modo da Lia continua a venda quando o cliente
+ * responder. Resposta no meio de uma conversa do robô: pausa 8h. */
 export async function pausarVendasHumano(telefoneBruto: string): Promise<void> {
   const telefone = telefoneCanonicoMeta(telefoneBruto) ?? telefoneBruto;
   const { conversa } = await carregarConversa(telefone);
-  conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+  const semEngajamento = conversa.estado === 'inicio' && !conversa.figurixEtapa && !conversa.origemEscolhida && !conversa.aguardandoEscolha;
+  if (semEngajamento) conversa.iniciadaPorDono = true;
+  else conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
   await salvarConversa(telefone, conversa);
 }
 
@@ -281,17 +286,58 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
+  // Cliente chamou a Lia primeiro: ela ainda não sabe o que ele quer —
+  // saúda e pergunta: sistema de agendamento ou produtos gospel?
+  if (!conversa.iniciadaPorDono) {
+    if (conversa.origemEscolhida === 'figurix') {
+      await processarFigurixVendas(telefone, texto, conversa);
+      return;
+    }
+    if (!conversa.origemEscolhida) {
+      const t = texto.trim().toLowerCase();
+      const querGospel = t === 'produtos gospel' || /(gospel|álbum|album|figurinha|figurix|bíblia|biblia|igreja|ebd)/.test(t);
+      const querAgendamento = t === 'sistema de agendamento' || /(agendamento|sistema|plano|aplicativo)/.test(t);
+      if (querGospel) {
+        conversa.origemEscolhida = 'figurix';
+        conversa.aguardandoEscolha = false;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await processarFigurixVendas(telefone, texto, conversa);
+        return;
+      }
+      if (querAgendamento) {
+        conversa.origemEscolhida = 'agendamento';
+        conversa.aguardandoEscolha = false;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+      } else if (!conversa.aguardandoEscolha) {
+        conversa.aguardandoEscolha = true;
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        await enviarInterativoMetaCloud(conexao, telefone,
+          'Oi! Eu sou a Lia, da PlinWeb 😊\n\nVocê gostaria de contratar o nosso sistema de agendamento ou adquirir um dos nossos produtos gospel?',
+          [
+            { id: 'lia:agendamento', titulo: 'Sistema de agendamento' },
+            { id: 'lia:gospel', titulo: 'Produtos gospel' },
+          ]).catch((err) => console.error('[vendas] falha na saudação de escolha', err));
+        return;
+      } else {
+        // Respondeu fora das opções: quer falar com o Christopher — silêncio e pausa 8h.
+        conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        return;
+      }
+    }
+  }
   // Modo da Lia (Master): desativado | figurix | agendamento.
+  // Vale para conversa iniciada pelo dono; quem escolheu agendamento segue o roteiro de planos.
   let liaModo = 'agendamento';
   try {
     const { data: cfgModo } = await db().from('plataforma_config').select('lia_modo').eq('id', 1).maybeSingle();
     liaModo = (cfgModo as { lia_modo?: string | null } | null)?.lia_modo ?? 'agendamento';
   } catch { /* coluna ainda não criada: segue agendamento */ }
-  if (liaModo === 'desativado') {
+  if (conversa.iniciadaPorDono && liaModo === 'desativado') {
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
-  if (liaModo === 'figurix') {
+  if (conversa.iniciadaPorDono && liaModo === 'figurix') {
     await processarFigurixVendas(telefone, texto, conversa);
     return;
   }

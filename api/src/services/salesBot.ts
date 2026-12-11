@@ -70,6 +70,12 @@ export interface ConversaVendas {
   figurixEtapa?: 'menu' | 'qtd' | 'humano' | null;
   /** Modo Figurix: instante em que a pausa humana começou. */
   figurixPausaDesde?: string | null;
+  /** Conversa aberta pelo dono (echo antes de qualquer resposta): vale o Modo da Lia. */
+  iniciadaPorDono?: boolean;
+  /** Cliente chamou primeiro: Lia perguntou agendamento ou produtos gospel. */
+  aguardandoEscolha?: boolean;
+  /** Escolha do cliente que chamou primeiro. */
+  origemEscolhida?: 'figurix' | 'agendamento' | null;
 }
 
 export interface BotaoResposta {
