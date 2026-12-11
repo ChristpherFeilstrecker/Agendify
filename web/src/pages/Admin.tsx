@@ -186,7 +186,7 @@ export default function Admin() {
   const [suporteResposta, setSuporteResposta] = useState('');
   const [suporteDuvida, setSuporteDuvida] = useState('');
   const [horariosPico, setHorariosPico] = useState<Array<{ dia_semana: string; hora: string; total: number }> | null>(null);
-  const [caixaDia, setCaixaDia] = useState<{ total: number; total_servicos?: number; total_produtos?: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; servicos?: number; produtos?: number; forma_pagamento?: string }> } | null>(null);
+  const [caixaDia, setCaixaDia] = useState<{ total: number; total_servicos?: number; total_produtos?: number; por_forma: Record<string, number>; comandas: Array<{ id: string; cliente_nome?: string | null; total: number; servicos?: number; produtos?: number; forma_pagamento?: string }>; vendas_dia?: { total: number; servicos: number; produtos: number; detalhes: { comandas_servicos: number; comandas_produtos: number; agendamentos_pagos: number; produtos_link: number; crediario: number } } } | null>(null);
   const [fichaCliente, setFichaCliente] = useState<{ id: string; nome: string; telefone?: string; observacoes: string; data_nascimento: string; fotos?: string[] } | null>(null);
   useEffect(() => {
     if (!fichaCliente?.id) { setGastosCliente(null); return; }
@@ -2382,13 +2382,25 @@ export default function Admin() {
             <div className="linha" key={`${h.dia_semana}-${h.hora}`}><span>{i + 1}. {h.dia_semana} às {h.hora}</span><span>{h.total} agendamentos</span></div>
           ))}
           </SecaoSite>
-          <h3 style={{ marginTop: 24 }}>Caixa do dia (comandas)</h3>
+          <h3 style={{ marginTop: 24 }}>Vendas do dia</h3>
           <div className="acoes">
             <button className="btn btn-secundario" onClick={() => acao(async () => { const hoje = new Date(Date.now() - 3 * 60 * 60_000).toISOString().slice(0, 10); setCaixaDia(await api(`/api/admin/${slug}/financeiro/caixa?data=${hoje}`, {}, token)); }, 'Caixa carregado.')}>Ver caixa de hoje</button>
           </div>
           {caixaDia && (
             <div>
-              <p><strong>Total de hoje: R$ {Number(caixaDia.total).toFixed(2).replace('.', ',')}</strong> ({caixaDia.comandas.length} comandas)</p>
+              {caixaDia.vendas_dia && (
+                <div>
+                  <p style={{ fontSize: 20 }}><strong>Total geral de hoje: R$ {Number(caixaDia.vendas_dia.total).toFixed(2).replace('.', ',')}</strong></p>
+                  <p className="muted">Serviços: R$ {Number(caixaDia.vendas_dia.servicos).toFixed(2).replace('.', ',')} · Produtos: R$ {Number(caixaDia.vendas_dia.produtos).toFixed(2).replace('.', ',')}</p>
+                  <div className="linha"><span>Serviços nas comandas</span><span>R$ {Number(caixaDia.vendas_dia.detalhes.comandas_servicos).toFixed(2).replace('.', ',')}</span></div>
+                  <div className="linha"><span>Agendamentos pagos (sem comanda)</span><span>R$ {Number(caixaDia.vendas_dia.detalhes.agendamentos_pagos).toFixed(2).replace('.', ',')}</span></div>
+                  <div className="linha"><span>Produtos nas comandas (balcão)</span><span>R$ {Number(caixaDia.vendas_dia.detalhes.comandas_produtos).toFixed(2).replace('.', ',')}</span></div>
+                  <div className="linha"><span>Produtos pelo link</span><span>R$ {Number(caixaDia.vendas_dia.detalhes.produtos_link).toFixed(2).replace('.', ',')}</span></div>
+                  <div className="linha"><span>Crediário recebido hoje</span><span>R$ {Number(caixaDia.vendas_dia.detalhes.crediario).toFixed(2).replace('.', ',')}</span></div>
+                </div>
+              )}
+              <h4 style={{ marginTop: 16 }}>Caixa do dia (comandas)</h4>
+              <p><strong>Total em comandas: R$ {Number(caixaDia.total).toFixed(2).replace('.', ',')}</strong> ({caixaDia.comandas.length} comandas)</p>
               <p className="muted">Serviços: R$ {Number(caixaDia.total_servicos ?? 0).toFixed(2).replace('.', ',')} · Produtos: R$ {Number(caixaDia.total_produtos ?? 0).toFixed(2).replace('.', ',')}</p>
               {Object.entries(caixaDia.por_forma).map(([forma, valor]) => (
                 <div className="linha" key={forma}><span>{forma === 'pix' ? 'Pix' : forma === 'cartao' ? 'Cartão' : forma === 'dinheiro' ? 'Dinheiro' : forma}</span><span>R$ {Number(valor).toFixed(2).replace('.', ',')}</span></div>

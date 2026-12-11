@@ -1889,7 +1889,44 @@ router.get(
       porForma[c.forma_pagamento ?? 'outro'] = (porForma[c.forma_pagamento ?? 'outro'] ?? 0) + Number(c.total);
       total += Number(c.total);
     }
-    res.json({ data, total, total_servicos: totalServicos, total_produtos: totalProdutos, por_forma: porForma, comandas: comandasDivididas });
+    // Vendas do dia (geral): comandas + agendamentos pagos + produtos pelo link + crediário.
+    let agendamentosPagos = 0;
+    let reservasPagas = 0;
+    let parcelasPagas = 0;
+    try {
+      const { data: ags } = await db().from('agendamentos').select('preco_cobrado').eq('empresa_id', empresa.id).eq('pago', true).gte('pago_em', inicio.toISOString()).lt('pago_em', fim.toISOString());
+      agendamentosPagos = (ags ?? []).reduce((soma, a) => soma + Number(a.preco_cobrado ?? 0), 0);
+    } catch { /* sem agendamentos pagos */ }
+    try {
+      const { data: reservas } = await db().from('produto_reservas').select('total').eq('empresa_id', empresa.id).in('status', ['pago', 'entregue']).neq('forma_pagamento', 'crediario').gte('pago_em', inicio.toISOString()).lt('pago_em', fim.toISOString());
+      reservasPagas = (reservas ?? []).reduce((soma, r) => soma + Number(r.total ?? 0), 0);
+    } catch { /* sem reservas */ }
+    try {
+      const { data: parcelas } = await db().from('produto_parcelas').select('valor, produto_reservas!inner(empresa_id)').eq('produto_reservas.empresa_id', empresa.id).eq('status', 'pago').gte('pago_em', inicio.toISOString()).lt('pago_em', fim.toISOString());
+      parcelasPagas = (parcelas ?? []).reduce((soma, p) => soma + Number(p.valor ?? 0), 0);
+    } catch { /* sem crediário */ }
+    const vendasServicos = totalServicos + agendamentosPagos;
+    const vendasProdutos = totalProdutos + reservasPagas + parcelasPagas;
+    res.json({
+      data,
+      total,
+      total_servicos: totalServicos,
+      total_produtos: totalProdutos,
+      por_forma: porForma,
+      comandas: comandasDivididas,
+      vendas_dia: {
+        total: vendasServicos + vendasProdutos,
+        servicos: vendasServicos,
+        produtos: vendasProdutos,
+        detalhes: {
+          comandas_servicos: totalServicos,
+          comandas_produtos: totalProdutos,
+          agendamentos_pagos: agendamentosPagos,
+          produtos_link: reservasPagas,
+          crediario: parcelasPagas,
+        },
+      },
+    });
   }),
 );
 
