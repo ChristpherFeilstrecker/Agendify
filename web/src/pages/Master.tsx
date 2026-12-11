@@ -244,6 +244,7 @@ export default function Master() {
   const [subAbaPagamentos, setSubAbaPagamentos] = useState<'comprovantes' | 'mensalidades' | 'historico' | 'whatsapp'>('mensalidades');
   const [subAbaBotMaster, setSubAbaBotMaster] = useState<'conversas' | 'modo' | 'contatos'>('contatos');
   const [subAbaBotEmpresas, setSubAbaBotEmpresas] = useState<'inicio' | 'cliente'>('cliente');
+  const [subAbaEditorMaster, setSubAbaEditorMaster] = useState<'prospeccao' | 'cliente'>('prospeccao');
   const [segmentoContatos, setSegmentoContatos] = useState<'igrejas' | 'agendamento' | 'turmas' | 'comercios'>('agendamento');
   const [linksCopiados, setLinksCopiados] = useState('');
   const [empresaLinks, setEmpresaLinks] = useState<EmpresaMaster | null>(null);
@@ -1518,7 +1519,7 @@ export default function Master() {
 
       {((aba === 'botmaster' && subAbaBotMaster === 'conversas') || aba === 'botempresas') && (() => {
         const grupoAtual = aba === 'botempresas' ? 'empresas' : 'master';
-        const fluxosGrupo = fluxos.filter((f) => (f.grupo ?? 'master') === grupoAtual && (grupoAtual !== 'empresas' || (subAbaBotEmpresas === 'inicio' ? f.chave === 'empresas_inicio' : f.chave === 'empresas')));
+        const fluxosGrupo = fluxos.filter((f) => (f.grupo ?? 'master') === grupoAtual && (grupoAtual === 'empresas' ? (subAbaBotEmpresas === 'inicio' ? f.chave === 'empresas_inicio' : f.chave === 'empresas') : (subAbaEditorMaster === 'prospeccao' ? ['vendas', 'figurix'].includes(f.chave) : ['saudacao', 'figurix'].includes(f.chave))));
         const fluxo = fluxosGrupo[fluxoSel] ?? fluxosGrupo[0];
         if (!fluxo) return <section><div className="card"><p className="muted">Carregando conversas…</p></div></section>;
         const passo = fluxo.passos[passoSel] ?? fluxo.passos[0];
@@ -1541,13 +1542,19 @@ export default function Master() {
           <section>
             <div className="card">
               <h2>{grupoAtual === 'empresas' ? 'Bot Empresas' : 'Conversas da Lia'}</h2>
+              {grupoAtual === 'master' && (
+                <div className="subabas">
+                  <button className={subAbaEditorMaster === 'prospeccao' ? 'ativa' : ''} onClick={() => { setSubAbaEditorMaster('prospeccao'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Prospecção (eu inicio)</button>
+                  <button className={subAbaEditorMaster === 'cliente' ? 'ativa' : ''} onClick={() => { setSubAbaEditorMaster('cliente'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Cliente chama a Lia</button>
+                </div>
+              )}
               {grupoAtual === 'empresas' && (
                 <div className="subabas">
                   <button className={subAbaBotEmpresas === 'inicio' ? 'ativa' : ''} onClick={() => { setSubAbaBotEmpresas('inicio'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Empresa inicia</button>
                   <button className={subAbaBotEmpresas === 'cliente' ? 'ativa' : ''} onClick={() => { setSubAbaBotEmpresas('cliente'); setFluxoSel(0); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>Cliente chama</button>
                 </div>
               )}
-              <p className="muted">{grupoAtual === 'empresas' ? (subAbaBotEmpresas === 'inicio' ? 'Quando a empresa chama a cliente primeiro e ela responde, o bot continua a conversa por aqui: a abertura traz o comando de segmento (agendamento, turmas ou produtos) que define como ele segue respondendo. Se a equipe responder no meio de uma conversa, o bot silencia por 8h como sempre. Salvou, já vale.' : 'A conversa de quando os clientes chamam o telefone da empresa querendo agendar: saudação, botões e perguntas. Os serviços, profissionais e horários vêm de cada empresa automaticamente. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.') : 'As conversas da Lia: quando alguém chama ela e quando tu inicias a conversa e eles respondem. Cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando o caminho chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.'}</p>
+              <p className="muted">{grupoAtual === 'empresas' ? (subAbaBotEmpresas === 'inicio' ? 'Quando a empresa chama a cliente primeiro e ela responde, o bot continua a conversa por aqui: a abertura traz o comando de segmento (agendamento, turmas ou produtos) que define como ele segue respondendo. Se a equipe responder no meio de uma conversa, o bot silencia por 8h como sempre. Salvou, já vale.' : 'A conversa de quando os clientes chamam o telefone da empresa querendo agendar: saudação, botões e perguntas. Os serviços, profissionais e horários vêm de cada empresa automaticamente. A ordem é sempre: botões primeiro, IA depois, Dovakin revisa o que a IA não resolve, e só então o Christopher. Salvou, já vale.') : (subAbaEditorMaster === 'prospeccao' ? 'Prospecção: tu mandas a primeira mensagem pros contatos e, quando eles respondem, a Lia continua a conversa vendendo. Aqui tu defines como ela fala nessa continuação — abertura, apresentação e fechamento. O Modo Lia define o segmento (Figurix ou Agendamento). Salvou, já vale.' : 'Quando alguém chama a Lia primeiro: ela saúda, pergunta o que a pessoa quer (sistema, produtos gospel ou outros assuntos) e segue o caminho. Cada passo é uma mensagem, e cada botão leva a um próximo passo. Quando chega em "IA assume", não há mais botões — a IA conversa em texto livre seguindo as instruções que tu defines. Salvou, já vale.')}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {fluxosGrupo.map((f, i) => (
                   <button key={f.chave} className={i === fluxoSel ? 'btn' : 'btn btn-secundario'} onClick={() => { setFluxoSel(i); setPassoSel(0); setSimPasso(null); setSimHistorico([]); }}>{f.nome}</button>
