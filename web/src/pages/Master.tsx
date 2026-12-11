@@ -1470,6 +1470,7 @@ export default function Master() {
                     <a className="btn btn-secundario" href={`https://www.google.com/maps/dir/?api=1&destination=${destinoMaps}`} target="_blank" rel="noreferrer" aria-label={`Ver caminho até ${ct.nome} no Maps`} title="Ver caminho no Maps">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ verticalAlign: '-3px' }}><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg> Maps
                     </a>
+                    <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/vendas/conversas/${ct.telefone}/resetar`, { method: 'POST' }, token); }, 'Conversa reiniciada — a Lia trata a próxima mensagem como conversa nova.')}>Reiniciar conversa</button>
                     <button className="btn btn-secundario" onClick={() => { setEditandoContato(ct.id); setNovoContato({ nome: ct.nome, telefone: ct.telefone, tipo: ct.tipo, roteiro: ct.roteiro, cidade: ct.cidade ?? '', endereco: ct.endereco ?? '', observacoes: ct.observacoes ?? '' }); setSubAbaContatos('cadastro'); }}>Editar</button>
                     <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'DELETE' }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Contato excluído.')}>Excluir</button>
                   </div>
@@ -1632,6 +1633,7 @@ export default function Master() {
                   <select value={passo.tipo ?? 'normal'} onChange={(e) => atualizarPasso({ ...passo, tipo: e.target.value })}>
                     <option value="normal">Normal (botões ou texto)</option>
                     <option value="pergunta_qtd">Pergunta quantidade (espera um número)</option>
+                    <option value="foto">Foto do álbum (envia a foto + botões)</option>
                   </select>
                 </label>
                 <h4>Botões deste passo</h4>

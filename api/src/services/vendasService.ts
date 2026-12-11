@@ -1,6 +1,6 @@
 import { db } from './empresaService';
 import { telefoneCanonicoMeta } from '../utils/phoneDates';
-import { enviarTextoServicoMetaCloud, enviarInterativoMetaCloud, enviarListaMetaCloud, enviarVideoMetaCloud, type ConexaoWhatsapp } from './whatsappService';
+import { enviarTextoServicoMetaCloud, enviarInterativoMetaCloud, enviarListaMetaCloud, enviarVideoMetaCloud, enviarImagemMetaCloud, type ConexaoWhatsapp } from './whatsappService';
 import {
   criarConversa,
   gerarFollowUp,
@@ -226,6 +226,48 @@ export async function pausarVendasHumano(telefoneBruto: string): Promise<void> {
 }
 
 /** Motor de fluxos editáveis (Master → Conversas): envia passos, segue botões. */
+/** Foto real do Álbum Bíblia Kids (produto da empresa Figurix). */
+async function fotoFigurix(): Promise<string | null> {
+  try {
+    const { data: empresa } = await db().from('empresas').select('id').eq('slug', 'figurix').maybeSingle();
+    if (!empresa) return null;
+    const { data: produto } = await db()
+      .from('produtos_comercio')
+      .select('imagem_url')
+      .eq('empresa_id', (empresa as { id: string }).id)
+      .not('imagem_url', 'is', null)
+      .limit(1)
+      .maybeSingle();
+    return (produto as { imagem_url?: string | null } | null)?.imagem_url ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Texto livre que o fluxo não entendeu: a IA tenta responder (fatos travados).
+ * Se não conseguir, o caso entra na Fila do Dovakin — nunca silêncio seco.
+ */
+async function responderComIaFluxo(telefone: string, conversa: ConversaVendas, texto: string, instrucoesIa?: string | null): Promise<void> {
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  const { responderComIA } = await import('./salesBot');
+  const resposta = await responderComIA(conversa, texto, instrucoesIa);
+  if (resposta) {
+    conversa.iaUsos = (conversa.iaUsos ?? 0) + 1;
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarTextoServicoMetaCloud(conexao, telefone, resposta).catch((err) => console.error('[fluxo] falha ao enviar resposta IA', err));
+    return;
+  }
+  // IA não resolveu: Fila do Dovakin revisa e responde.
+  const { criarCasoFila } = await import('./filaService');
+  await criarCasoFila({ telefone, origem: 'lia_fluxo', pergunta: texto, contexto: { fluxo: conversa.fluxoPasso ?? '', segmento: conversa.segmento ?? '' } }).catch((err) => console.error('[fluxo] falha ao criar caso na fila', err));
+  conversa.filaPendente = true;
+  conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+  await salvarConversa(telefone, conversa, { marcarMensagem: true });
+  await enviarTextoServicoMetaCloud(conexao, telefone, 'Boa pergunta! 😊 Vou verificar aqui e já te retorno, tá?').catch((err) => console.error('[fluxo] falha ao avisar fila', err));
+}
+
 async function enviarPassoFluxo(
   telefone: string,
   conversa: ConversaVendas,
@@ -243,6 +285,17 @@ async function enviarPassoFluxo(
   await salvarConversa(telefone, conversa, { marcarMensagem: true });
   const texto = aplicarVariaveis(passo.texto, variaveis);
   const botoes = passo.botoes.filter((b) => b.titulo.trim());
+  if (passo.tipo === 'foto') {
+    const foto = await fotoFigurix();
+    if (foto) {
+      await enviarImagemMetaCloud(conexao, telefone, foto, texto).catch((err) => console.error('[fluxo] falha ao enviar foto', err));
+      if (botoes.length > 0) {
+        await enviarInterativoMetaCloud(conexao, telefone, 'O que achou? 😊', botoes.map((b, i) => ({ id: `fluxo:${i}`, titulo: b.titulo.slice(0, 20) }))).catch((err) => console.error('[fluxo] falha ao enviar botões da foto', err));
+      }
+      return;
+    }
+    // Sem foto cadastrada: segue com o texto normal.
+  }
   if (botoes.length === 0) {
     await enviarTextoServicoMetaCloud(conexao, telefone, texto).catch((err) => console.error('[fluxo] falha ao enviar passo', err));
   } else if (botoes.length <= 3) {
@@ -361,8 +414,9 @@ async function processarFigurixVendas(telefone: string, texto: string, conversa:
       await seguirDestinoFluxo(telefone, conversa, 'figurix', 'humano');
       return;
     }
-    // Texto livre sem intenção clara depois do menu: quer o vendedor — silêncio + pausa.
-    await pausarSilencioso();
+    if (/(foto|imagem|ver o álbum|ver o album|como é|como e)/.test(t)) { await enviarPassoFluxo(telefone, conversa, 'figurix', 'foto'); return; }
+    // Texto livre que o fluxo não entendeu: a IA tenta responder; se não der, Fila do Dovakin.
+    await responderComIaFluxo(telefone, conversa, texto, fluxo.instrucoes_ia);
     return;
   }
 
@@ -523,9 +577,8 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
         await enviarPassoFluxo(telefone, conversa, 'saudacao', 'inicio');
         return;
       } else {
-        // Respondeu fora das opções: quer falar com o Christopher — silêncio e pausa 8h.
-        conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
-        await salvarConversa(telefone, conversa, { marcarMensagem: true });
+        // Respondeu fora das opções: a IA tenta responder a dúvida; se não der, Fila do Dovakin.
+        await responderComIaFluxo(telefone, conversa, texto, fluxo.instrucoes_ia);
         return;
       }
     }

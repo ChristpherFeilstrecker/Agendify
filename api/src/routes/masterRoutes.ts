@@ -739,6 +739,17 @@ router.get(
   }),
 );
 
+router.post(
+  '/vendas/conversas/:telefone/resetar',
+  asyncHandler(async (req, res) => {
+    const telefone = String(req.params.telefone ?? '').replace(/\D/g, '');
+    if (!telefone) { res.status(400).json({ erro: 'Telefone inválido.' }); return; }
+    const variantes = [...new Set([telefone, telefone.startsWith('55') ? telefone.slice(2) : `55${telefone}`])];
+    await db().from('vendas_conversas').delete().in('telefone', variantes);
+    res.json({ ok: true });
+  }),
+);
+
 router.get(
   '/dominios',
   asyncHandler(async (_req, res) => {

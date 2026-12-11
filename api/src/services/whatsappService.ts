@@ -375,6 +375,44 @@ export async function enviarTextoServicoMetaCloud(
 }
 
 /** Envia um vídeo por link público (mensagem de serviço, dentro da janela). */
+export async function enviarImagemMetaCloud(
+  conexao: ConexaoWhatsapp,
+  destino: string,
+  imagemUrl: string,
+  legenda?: string,
+): Promise<string> {
+  if (!env.whatsappMetaAccessToken) {
+    throw unavailable('WhatsApp oficial não configurado no servidor (WHATSAPP_META_ACCESS_TOKEN)');
+  }
+  if (!conexao.meta_phone_number_id) {
+    throw unavailable('Empresa sem número conectado na API oficial (meta_phone_number_id)');
+  }
+  const resp = await fetch(
+    `https://graph.facebook.com/${env.whatsappGraphVersion}/${conexao.meta_phone_number_id}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.whatsappMetaAccessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: destino,
+        type: 'image',
+        image: { link: imagemUrl, ...(legenda ? { caption: legenda } : {}) },
+      }),
+    },
+  );
+  const corpo = (await resp.json().catch(() => ({}))) as {
+    messages?: { id: string }[];
+    error?: { message?: string };
+  };
+  if (!resp.ok) {
+    throw new Error(corpo.error?.message ?? `Meta respondeu ${resp.status}`);
+  }
+  return corpo.messages?.[0]?.id ?? '';
+}
+
 export async function enviarVideoMetaCloud(
   conexao: ConexaoWhatsapp,
   destino: string,

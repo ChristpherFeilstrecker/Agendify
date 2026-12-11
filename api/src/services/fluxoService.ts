@@ -20,7 +20,7 @@ export interface PassoFluxo {
   texto: string;
   botoes: BotaoFluxo[];
   /** 'pergunta_qtd': o sistema espera um número (quantidade) e segue para qtd_ok/qtd_humano. */
-  tipo?: 'normal' | 'pergunta_qtd';
+  tipo?: 'normal' | 'pergunta_qtd' | 'foto';
 }
 
 export interface FluxoBot {
@@ -106,7 +106,21 @@ export const FLUXOS_PADRAO: FluxoBot[] = [
         id: 'precos',
         nome: 'Preços',
         texto: 'Funciona assim:\n\n📖 1 álbum: R$ 19,90\n📦 20 ou mais: R$ 12,90 cada, com entrega grátis no Vale dos Sinos (a gente entrega pessoalmente)\n\nQuantas crianças tu queres alcançar? Me diz a quantidade que eu calculo pra ti. 😊',
-        botoes: [{ titulo: 'Falar com o vendedor', destino: 'humano' }],
+        botoes: [
+          { titulo: 'Quero esse valor', destino: 'qtd' },
+          { titulo: 'Ver foto do álbum', destino: 'foto' },
+          { titulo: 'Falar com o vendedor', destino: 'humano' },
+        ],
+      },
+      {
+        id: 'foto',
+        nome: 'Foto do álbum',
+        tipo: 'foto',
+        texto: 'Esse é o Álbum Bíblia Kids 😊 198 figurinhas com as histórias da Bíblia, da Criação até Neemias, pras crianças colarem e aprenderem brincando.',
+        botoes: [
+          { titulo: 'Quero esse valor', destino: 'qtd' },
+          { titulo: 'Falar com o vendedor', destino: 'humano' },
+        ],
       },
       {
         id: 'qtd',
