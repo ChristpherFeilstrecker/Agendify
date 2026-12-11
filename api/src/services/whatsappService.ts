@@ -111,7 +111,7 @@ export async function janelaAberta(empresaId: string, telefoneCliente: string): 
 }
 
 function montarTextoServico(tipo: string, p: Record<string, string>): string {
-  if (tipo === 'resposta') {
+  if (tipo === 'resposta' || tipo === 'atendente_ia') {
     return p.texto ?? 'Obrigado!';
   }
   if (tipo === 'link_agendamento') {
@@ -616,7 +616,7 @@ export async function processarFilaEmpresa(empresaId: string): Promise<{ enviada
       const textoServico = montarTextoServico(tipo, parametros);
       let provedorId: string;
       let categoriaFinal: 'servico' | 'utilidade';
-      if (tipo === 'resposta' || tipo === 'link_agendamento' || naJanela) {
+      if (tipo === 'resposta' || tipo === 'link_agendamento' || tipo === 'atendente_ia' || naJanela) {
         provedorId =
           botoes.length > 0
             ? await enviarInterativoMetaCloud(conexao, destino, textoServico, botoes)

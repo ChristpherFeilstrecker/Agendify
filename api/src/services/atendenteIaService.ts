@@ -79,16 +79,21 @@ async function registrarUso(empresaId: string, tokensEntrada: number, tokensSaid
 }
 
 async function enviarTexto(empresa: Empresa, telefone: string, texto: string): Promise<void> {
-  await db().from('whatsapp_mensagens').insert({
+  const base = {
     empresa_id: empresa.id,
     telefone_destino: telefone,
-    tipo: 'atendente_ia',
     template_nome: null,
     parametros: { texto },
     categoria: 'servico',
     custo_estimado: 0,
     agendado_para: new Date().toISOString(),
-  });
+  };
+  const { error } = await db().from('whatsapp_mensagens').insert({ ...base, tipo: 'atendente_ia' });
+  if (error) {
+    // Script 67 ainda não rodado (constraint de tipo): 'resposta' tem o mesmo envio.
+    console.error('[atendente-ia] insert atendente_ia falhou, usando resposta', error.message);
+    await db().from('whatsapp_mensagens').insert({ ...base, tipo: 'resposta' });
+  }
   const { processarFilaEmpresa } = await import('./whatsappService');
   await processarFilaEmpresa(empresa.id).catch((err) => console.error('[atendente-ia] falha na fila', err));
 }
