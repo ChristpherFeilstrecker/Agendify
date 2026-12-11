@@ -841,7 +841,7 @@ export default function Master() {
               .map((e) => (
               <button key={e.id} className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, width: '100%', textAlign: 'left', cursor: 'pointer' }} onClick={() => setEmpresaAbertaId(e.id)}>
                 <span><strong>{e.nome_exibicao}</strong></span>
-                <span className="muted">{({ agendamento: 'Agendamento', turmas: 'Turmas', loja: 'Loja', comercio: 'Comércio' } as Record<string, string>)[(e as { tipo?: string | null }).tipo ?? ''] ?? 'Agendamento'} · {e.plano_nome ?? e.plano}</span>
+                <span className="muted">{({ agendamento: 'Agendamento', turmas: 'Turmas', loja: 'Loja', comercio: 'Comércio' } as Record<string, string>)[(e as { tipo?: string | null }).tipo ?? ''] ?? 'Agendamento'} · {e.plano_nome ?? e.plano} · {e.situacao === 'teste' ? `Teste${e.teste_ate ? ` até ${formatarDataCurta(e.teste_ate)}` : ''}` : (e.situacao === 'pendente' || e.situacao === 'bloqueada' || e.bloqueada) ? 'Atrasado' : 'Em dia'}</span>
               </button>
             ))}
             {empresaAbertaId && (() => {
