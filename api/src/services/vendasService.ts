@@ -371,7 +371,8 @@ async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fl
     return;
   }
   if (destino === 'visita') {
-    // Cliente topou uma visita: entra na aba Metas (aguardando agendamento).
+    // Cliente topou uma visita sem compromisso: registra na aba Metas e
+    // pergunta que dia/horário fica bom pra receberem.
     const { criarCasoFila } = await import('./filaService');
     let nomeVisita: string | null = null;
     try {
@@ -383,21 +384,22 @@ async function seguirDestinoFluxo(telefone: string, conversa: ConversaVendas, fl
       }) as { nome?: string } | undefined;
       nomeVisita = achado?.nome ?? null;
     } catch { /* sem nome, segue com o telefone */ }
-    await criarCasoFila({
+    const caso = await criarCasoFila({
       telefone,
       nome: nomeVisita,
       origem: 'visita',
       status: 'visita_pendente',
-      pergunta: conversa.motivoHandoff ?? 'Cliente aceitou uma visita para conhecer o produto pessoalmente.',
+      pergunta: conversa.motivoHandoff ?? 'Cliente aceitou uma visita sem compromisso para conhecer o produto pessoalmente.',
       contexto: { fluxo: conversa.fluxoPasso ?? '', segmento: conversa.segmento ?? '' },
-    }).catch((err) => console.error('[fluxo] falha ao registrar visita', err));
-    conversa.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+    }).catch((err) => { console.error('[fluxo] falha ao registrar visita', err); return null; });
+    conversa.visitaEtapa = 'perguntando_dia';
+    conversa.visitaId = caso?.id ?? null;
+    conversa.pausadoAte = null;
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
-    const textoVisita = usarMeuNumeroCache
-      ? 'Combinado! 😊 Vou ver na minha agenda um dia pra ir aí te mostrar pessoalmente e te aviso por aqui quando eu puder. Sem compromisso, tá?'
-      : 'Combinado! 😊 O Christopher vai ver na agenda dele um dia pra ir aí te mostrar pessoalmente e te avisa por aqui. Sem compromisso, tá?';
-    await enviarTextoServicoMetaCloud(conexao, telefone, textoVisita).catch((err) => console.error('[fluxo] falha ao confirmar visita', err));
-    if (!usarMeuNumeroCache) await alertarChristopher(telefone, conversa).catch((err) => console.error('[fluxo] falha ao alertar visita', err));
+    const perguntaDia = usarMeuNumeroCache
+      ? 'Que bom! 😊 Que dia e horário fica bom pra vocês me receberem? Pode me dizer 1 ou 2 opções que eu vejo na minha agenda.'
+      : 'Que bom! 😊 Que dia e horário fica bom pra vocês receberem o Christopher? Pode me dizer 1 ou 2 opções que ele vê na agenda.';
+    await enviarTextoServicoMetaCloud(conexao, telefone, perguntaDia).catch((err) => console.error('[fluxo] falha ao perguntar dia da visita', err));
     return;
   }
   if (destino === 'fim') {
@@ -531,6 +533,96 @@ export async function enviarConfirmacaoRepresentante(nome: string, codigo: strin
   });
 }
 
+/** Christopher confirmou/propôs: IA volta a falar com o cliente com botões. */
+export async function enviarPropostaVisita(telefone: string, visitaId: string, texto: string): Promise<void> {
+  await vendasNoMeuNumeroAtivo();
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  const { conversa } = await carregarConversa(telefone);
+  conversa.visitaEtapa = 'proposta';
+  conversa.visitaId = visitaId;
+  conversa.pausadoAte = null;
+  await salvarConversa(telefone, conversa, { marcarMensagem: true });
+  await enviarInterativoMetaCloud(conexao, telefone, texto, [
+    { id: 'visita:combinado', titulo: 'Combinado!' },
+    { id: 'visita:outro', titulo: 'Outro dia' },
+  ]).catch((err) => console.error('[visita] falha ao enviar proposta', err));
+}
+
+/** Christopher não pode no dia sugerido: IA pede outro dia. */
+export async function pedirOutroDiaConversa(telefone: string, visitaId: string): Promise<void> {
+  await vendasNoMeuNumeroAtivo();
+  const conexao = conexaoVendas();
+  if (!conexao) return;
+  const { conversa } = await carregarConversa(telefone);
+  conversa.visitaEtapa = 'perguntando_dia';
+  conversa.visitaId = visitaId;
+  conversa.pausadoAte = null;
+  await salvarConversa(telefone, conversa, { marcarMensagem: true });
+  await enviarTextoServicoMetaCloud(conexao, telefone, 'Nesse dia não vou conseguir 😕 Que outro dia e horário fica bom pra vocês?').catch((err) => console.error('[visita] falha ao pedir outro dia', err));
+}
+
+/** Conversa de visita em andamento: dia sugerido, espera e confirmação. */
+async function processarVisitaConversa(telefone: string, texto: string, conversa: ConversaVendas): Promise<boolean> {
+  if (!conversa.visitaEtapa) return false;
+  const conexao = conexaoVendas();
+  if (!conexao) return true;
+  const t = texto.trim().toLowerCase();
+  const { registrarDiaSugerido, marcarVisitaAgendada } = await import('./filaService');
+
+  if (conversa.visitaEtapa === 'proposta') {
+    if (/(combinado|pode ser|perfeito|fechado|ok|sim)/.test(t) && !/(outro|não|nao)/.test(t)) {
+      if (conversa.visitaId) await marcarVisitaAgendada(conversa.visitaId).catch(() => undefined);
+      conversa.visitaEtapa = null;
+      conversa.fluxoPasso = null;
+      await salvarConversa(telefone, conversa, { marcarMensagem: true });
+      await enviarTextoServicoMetaCloud(conexao, telefone, 'Perfeito, combinado! 🙏 Te espero então. Qualquer coisa me chama por aqui.').catch((err) => console.error('[visita] falha ao confirmar', err));
+      return true;
+    }
+    if (/(outro|não|nao)/.test(t)) {
+      conversa.visitaEtapa = 'perguntando_dia';
+      await salvarConversa(telefone, conversa, { marcarMensagem: true });
+      await enviarTextoServicoMetaCloud(conexao, telefone, 'Sem problema! Que outro dia e horário fica bom pra vocês?').catch((err) => console.error('[visita] falha ao pedir outro dia', err));
+      return true;
+    }
+    // Texto livre na proposta: trata como novo dia sugerido.
+    conversa.visitaEtapa = 'perguntando_dia';
+  }
+
+  if (conversa.visitaEtapa === 'perguntando_dia') {
+    if (conversa.visitaId) await registrarDiaSugerido(conversa.visitaId, texto).catch(() => undefined);
+    conversa.visitaEtapa = 'aguardando_chris';
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    conversa.visitaAvisouEspera = false;
+    const aviso = usarMeuNumeroCache
+      ? 'Perfeito, anotei! 😊 Vou ver na minha agenda se consigo nesse dia. Assim que eu tiver uma resposta eu retorno. Gostaria de tirar mais alguma dúvida?'
+      : 'Perfeito, anotei! 😊 O Christopher vai ver na agenda dele. Assim que ele tiver uma resposta eu retorno. Gostaria de tirar mais alguma dúvida?';
+    await enviarTextoServicoMetaCloud(conexao, telefone, aviso).catch((err) => console.error('[visita] falha ao avisar espera', err));
+    return true;
+  }
+
+  // aguardando_chris: IA segue atendendo; sobre o dia, só avisa que está vendo.
+  if (/^(certo|ok|beleza|combinado|tá bom|ta bom|perfeito|obrigado|obrigada|valeu|entendi|show)[!. ]*$/.test(t)) {
+    if (!conversa.visitaAvisouEspera) {
+      conversa.visitaAvisouEspera = true;
+      await salvarConversa(telefone, conversa, { marcarMensagem: true });
+      await enviarTextoServicoMetaCloud(conexao, telefone, 'Então te aviso assim que possível 🙏').catch((err) => console.error('[visita] falha ao avisar espera', err));
+    } else {
+      await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    }
+    return true;
+  }
+  if (/(dia|horario|horário|quando|visita|agenda|confirm)/.test(t)) {
+    await salvarConversa(telefone, conversa, { marcarMensagem: true });
+    await enviarTextoServicoMetaCloud(conexao, telefone, 'Ainda estou vendo minha agenda — assim que eu tiver uma resposta eu retorno, tá? 😊').catch((err) => console.error('[visita] falha ao avisar espera', err));
+    return true;
+  }
+  const { carregarFluxo } = await import('./fluxoService');
+  const instrucoes = (await carregarFluxo('figurix').catch(() => null))?.instrucoes_ia ?? null;
+  await responderComIaFluxo(telefone, conversa, texto, `${instrucoes ?? ''} Contexto: há uma visita aguardando confirmação de agenda; se perguntarem do dia, diga que assim que tiver resposta avisa.`);
+  return true;
+}
+
 /** Processa uma mensagem recebida no número de vendas. */
 export async function processarMensagemDeVendas(telefoneBruto: string, texto: string, opts?: { viaMeuNumero?: boolean }): Promise<void> {
   await vendasNoMeuNumeroAtivo();
@@ -549,6 +641,8 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
     await salvarConversa(telefone, conversa, { marcarMensagem: true });
     return;
   }
+  // Visita em andamento (dia sugerido / aguardando Christopher / proposta).
+  if (await processarVisitaConversa(telefone, texto, conversa)) return;
   // Fluxo representante: pessoa respondeu nome/cidade/experiência → passa pro Christopher.
   if (conversa.representanteEtapa === 'dados') {
     conversa.representanteEtapa = null;
@@ -697,8 +791,9 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       await alertarChristopher(telefone, atualizada);
     } else if (acao === 'registrar_visita') {
       const { criarCasoFila } = await import('./filaService');
-      await criarCasoFila({ telefone, nome: null, origem: 'visita', status: 'visita_pendente', pergunta: atualizada.motivoHandoff ?? 'Cliente aceitou uma visita sem compromisso.', contexto: { segmento: atualizada.segmento ?? '' } }).catch((err) => console.error('[vendas] falha ao registrar visita', err));
-      atualizada.pausadoAte = new Date(Date.now() + 8 * 60 * 60_000).toISOString();
+      const casoVisita = await criarCasoFila({ telefone, nome: null, origem: 'visita', status: 'visita_pendente', pergunta: atualizada.motivoHandoff ?? 'Cliente aceitou uma visita sem compromisso.', contexto: { segmento: atualizada.segmento ?? '' } }).catch((err) => { console.error('[vendas] falha ao registrar visita', err); return null; });
+      atualizada.visitaId = casoVisita?.id ?? null;
+      atualizada.visitaEtapa = 'perguntando_dia';
     } else if (acao === 'registrar_optout') {
       followupEm = null;
     }

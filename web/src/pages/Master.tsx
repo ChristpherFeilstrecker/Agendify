@@ -211,7 +211,7 @@ export default function Master() {
   const [simHistorico, setSimHistorico] = useState<Array<{ de: 'lia' | 'cliente' | 'sistema'; texto: string }>>([]);
   const [simQtd, setSimQtd] = useState('');
   const [casosFila, setCasosFila] = useState<Array<{ id: string; telefone: string; nome?: string | null; origem: string; pergunta: string; criado_em: string }>>([]);
-  const [visitas, setVisitas] = useState<Array<{ id: string; telefone: string; nome?: string | null; pergunta: string; status: string; contexto?: { data_hora?: string } | null; criado_em: string }>>([]);
+  const [visitas, setVisitas] = useState<Array<{ id: string; telefone: string; nome?: string | null; pergunta: string; status: string; contexto?: { data_hora?: string; dia_sugerido?: string | null } | null; criado_em: string }>>([]);
   const [visitaData, setVisitaData] = useState<Record<string, string>>({});
   const [modalVisitas, setModalVisitas] = useState(false);
   const [casosSuporte, setCasosSuporte] = useState<Array<{ id: string; aba?: string | null; topico?: string | null; duvida: string; resposta_ia?: string | null; status: string; resposta?: string | null; criado_em: string; empresas?: { nome_exibicao: string; slug: string } | null }>>([]);
@@ -764,12 +764,20 @@ export default function Master() {
         <section className="card">
           <h2>Metas — visitas</h2>
           <h3>Aguardando agendamento</h3>
-          {visitas.filter((v) => v.status === 'visita_pendente').length === 0 && <p className="muted">Nenhuma visita aguardando. Quando um cliente topar uma visita sem compromisso, ela aparece aqui.</p>}
-          {visitas.filter((v) => v.status === 'visita_pendente').map((v) => (
+          {visitas.filter((v) => v.status === 'visita_pendente' || v.status === 'visita_proposta').length === 0 && <p className="muted">Nenhuma visita aguardando. Quando um cliente topar uma visita sem compromisso, ela aparece aqui com o dia que ele sugeriu.</p>}
+          {visitas.filter((v) => v.status === 'visita_pendente' || v.status === 'visita_proposta').map((v) => (
             <div key={v.id} className="linha-lista" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ flex: 1 }}><strong>{v.nome ?? v.telefone}</strong> · {v.telefone}<br /><span className="muted">{v.pergunta}</span></span>
-              <input type="datetime-local" value={visitaData[v.id] ?? ''} onChange={(e) => setVisitaData({ ...visitaData, [v.id]: e.target.value })} />
-              <button className="btn" disabled={!visitaData[v.id]} onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/agendar`, { method: 'POST', body: JSON.stringify({ data_hora: visitaData[v.id] }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita agendada — o cliente foi avisado no WhatsApp.')}>Agendar</button>
+              <span style={{ flex: 1 }}><strong>{v.nome ?? v.telefone}</strong> · {v.telefone}<br />
+                <span className="muted">{v.status === 'visita_proposta' ? 'Proposta enviada — aguardando o cliente confirmar.' : (v.contexto?.dia_sugerido ? `Cliente sugeriu: "${v.contexto.dia_sugerido}"` : 'Aguardando o cliente dizer o dia.')}</span>
+              </span>
+              {v.status === 'visita_pendente' && (
+                <>
+                  <button className="btn" disabled={!v.contexto?.dia_sugerido} onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/confirmar`, { method: 'POST' }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Confirmação enviada — a Lia voltou a falar com o cliente.')}>Confirmar esse dia</button>
+                  <button className="btn btn-secundario" disabled={!v.contexto?.dia_sugerido} onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/pedir-outro-dia`, { method: 'POST' }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'A Lia pediu outro dia ao cliente.')}>Pedir outro dia</button>
+                  <input type="datetime-local" value={visitaData[v.id] ?? ''} onChange={(e) => setVisitaData({ ...visitaData, [v.id]: e.target.value })} />
+                  <button className="btn btn-secundario" disabled={!visitaData[v.id]} onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/propor`, { method: 'POST', body: JSON.stringify({ data_hora: visitaData[v.id] }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Proposta enviada ao cliente.')}>Propor esse dia</button>
+                </>
+              )}
               <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_cancelada' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita cancelada.')}>Cancelar</button>
             </div>
           ))}
@@ -777,7 +785,7 @@ export default function Master() {
           {visitas.filter((v) => v.status === 'visita_agendada').length === 0 && <p className="muted">Nenhuma visita agendada.</p>}
           {visitas.filter((v) => v.status === 'visita_agendada').map((v) => (
             <div key={v.id} className="linha-lista" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ flex: 1 }}><strong>{v.nome ?? v.telefone}</strong> · {v.telefone}<br /><span className="muted">{v.contexto?.data_hora ? new Date(v.contexto.data_hora).toLocaleString('pt-BR') : ''}</span></span>
+              <span style={{ flex: 1 }}><strong>{v.nome ?? v.telefone}</strong> · {v.telefone}<br /><span className="muted">{v.contexto?.data_hora ? new Date(v.contexto.data_hora).toLocaleString('pt-BR') : (v.contexto?.dia_sugerido ?? '')}</span></span>
               <button className="btn" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_concluida' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita marcada como feita. 💪')}>Visita feita</button>
               <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/visitas/${v.id}/concluir`, { method: 'POST', body: JSON.stringify({ status: 'visita_cancelada' }) }, token); setVisitas(await api<typeof visitas>('/api/master/visitas', {}, token)); }, 'Visita cancelada.')}>Cancelar</button>
             </div>

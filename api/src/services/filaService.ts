@@ -112,7 +112,7 @@ export async function listarVisitas(): Promise<CasoFila[]> {
     .from('fila_atendimento')
     .select('*')
     .eq('origem', 'visita')
-    .in('status', ['visita_pendente', 'visita_agendada'])
+    .in('status', ['visita_pendente', 'visita_proposta', 'visita_agendada'])
     .order('criado_em', { ascending: true })
     .limit(100);
   if (error) return [];
@@ -143,4 +143,56 @@ export async function agendarVisita(id: string, dataHoraIso: string): Promise<bo
 export async function concluirVisita(id: string, status: 'visita_concluida' | 'visita_cancelada'): Promise<boolean> {
   const { error } = await db().from('fila_atendimento').update({ status, resolvido_em: new Date().toISOString() }).eq('id', id);
   return !error;
+}
+
+async function buscarVisita(id: string): Promise<CasoFila | null> {
+  const { data } = await db().from('fila_atendimento').select('*').eq('id', id).maybeSingle();
+  return (data as CasoFila | null) ?? null;
+}
+
+/** Christopher confirma o dia que o cliente sugeriu: IA volta a falar com o cliente. */
+export async function confirmarVisita(id: string): Promise<boolean> {
+  const c = await buscarVisita(id);
+  if (!c) return false;
+  const dia = (c.contexto?.dia_sugerido as string | undefined) ?? '';
+  await db().from('fila_atendimento').update({ status: 'visita_proposta' }).eq('id', id);
+  const { enviarPropostaVisita } = await import('./vendasService');
+  await enviarPropostaVisita(c.telefone, id, `Consegui ver minha agenda: posso ir ${dia} 😊 Combinado?`);
+  return true;
+}
+
+/** Christopher não pode no dia sugerido: IA pede outro dia. */
+export async function pedirOutroDiaVisita(id: string): Promise<boolean> {
+  const c = await buscarVisita(id);
+  if (!c) return false;
+  const contexto = { ...(c.contexto ?? {}), dia_sugerido: null };
+  await db().from('fila_atendimento').update({ status: 'visita_pendente', contexto }).eq('id', id);
+  const { pedirOutroDiaConversa } = await import('./vendasService');
+  await pedirOutroDiaConversa(c.telefone, id);
+  return true;
+}
+
+/** Christopher propõe um dia/horário: IA pergunta se pode ser. */
+export async function proporVisita(id: string, dataHoraIso: string): Promise<boolean> {
+  const c = await buscarVisita(id);
+  if (!c) return false;
+  const contexto = { ...(c.contexto ?? {}), data_hora: dataHoraIso };
+  await db().from('fila_atendimento').update({ status: 'visita_proposta', contexto }).eq('id', id);
+  const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(dataHoraIso));
+  const { enviarPropostaVisita } = await import('./vendasService');
+  await enviarPropostaVisita(c.telefone, id, `Consigo passar aí ${quando} 😊 Pode ser?`);
+  return true;
+}
+
+/** Cliente sugeriu dia/horário: grava no aviso da aba Metas. */
+export async function registrarDiaSugerido(visitaId: string, texto: string): Promise<void> {
+  const c = await buscarVisita(visitaId);
+  if (!c) return;
+  const contexto = { ...(c.contexto ?? {}), dia_sugerido: texto.slice(0, 300) };
+  await db().from('fila_atendimento').update({ contexto }).eq('id', visitaId);
+}
+
+/** Cliente confirmou a proposta: visita agendada. */
+export async function marcarVisitaAgendada(visitaId: string): Promise<void> {
+  await db().from('fila_atendimento').update({ status: 'visita_agendada' }).eq('id', visitaId);
 }

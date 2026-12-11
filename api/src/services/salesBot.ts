@@ -60,6 +60,9 @@ export interface ConversaVendas {
   /** Quantas respostas da IA de reserva já foram usadas nesta conversa. */
   iaUsos?: number;
   iaSemAvanco?: number;
+  visitaEtapa?: 'perguntando_dia' | 'aguardando_chris' | 'proposta' | null;
+  visitaId?: string | null;
+  visitaAvisouEspera?: boolean;
   /** Quantas vezes seguidas o bot não entendeu (2 = oferece handoff). */
   naoEntendeuSeguidas: number;
   optOut: boolean;
@@ -889,7 +892,7 @@ export async function processarMensagem(conversa: ConversaVendas, mensagemBruta:
       c.estado = 'handoff';
       c.motivoHandoff = 'Cliente aceitou uma visita para conhecer pessoalmente.';
       return {
-        respostas: ['Combinado! 😊 Vou ver na agenda um dia pra ir aí te mostrar pessoalmente e te aviso por aqui quando eu puder. Sem compromisso, tá?'],
+        respostas: ['Que bom! 😊 Que dia e horário fica bom pra vocês me receberem? Pode me dizer 1 ou 2 opções que eu vejo na minha agenda.'],
         acoes: ['registrar_visita'],
         conversa: c,
         botoes: [],
