@@ -134,6 +134,7 @@ export default function Master() {
   const [senha, setSenha] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [aba, setAba] = useState<Aba>('empresas');
+  const [excluirConfirmando, setExcluirConfirmando] = useState<string | null>(null);
   const [representantes, setRepresentantes] = useState<Array<{ id: string; nome: string; codigo: string; whatsapp: string | null; pix_chave: string | null; ativo: boolean; total_empresas: number; total_a_receber: number; total_pago: number }>>([]);
   const [novoRep, setNovoRep] = useState({ nome: '', codigo: '', whatsapp: '', pix_chave: '', senha: '' });
   const [repDetalhe, setRepDetalhe] = useState<null | { representante: { id: string; nome: string; codigo: string }; empresas: Array<{ id: string; nome_exibicao: string; situacao: string; base_mensal: number; comissao_mensal_prevista: number }>; financeiro: { total_a_receber: number; total_recebido: number; comissoes: Array<{ id: string; empresa_nome: string; competencia: string; tipo: string; valor: number; status: string }> } }>(null);
@@ -875,18 +876,30 @@ export default function Master() {
                         </button>
                       );
                     })}
-                    <button
-                      className="btn btn-secundario"
-                      onClick={() => {
-                        if (!window.confirm(`Excluir a empresa ${e.nome_exibicao} (${e.slug}) e todos os dados dela? Não tem volta.`)) return;
-                        void acao(
-                          () => api(`/api/master/empresas/${e.id}`, { method: 'DELETE' }, token).then(() => undefined),
-                          `Empresa ${e.nome_exibicao} excluída.`,
-                        );
-                      }}
-                    >
-                      Excluir
-                    </button>
+                    {excluirConfirmando === e.id ? (
+                      <>
+                        <span className="muted">Excluir {e.nome_exibicao} ({e.slug}) e todos os dados? Não tem volta.</span>
+                        <button
+                          className="btn btn-perigo"
+                          onClick={() => {
+                            setExcluirConfirmando(null);
+                            void acao(
+                              () => api(`/api/master/empresas/${e.id}`, { method: 'DELETE' }, token).then(() => undefined),
+                              `Empresa ${e.nome_exibicao} excluída.`,
+                            );
+                          }}
+                        >
+                          Confirmar exclusão
+                        </button>
+                        <button className="btn btn-secundario" onClick={() => setExcluirConfirmando(null)}>
+                          Cancelar
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn btn-secundario" onClick={() => setExcluirConfirmando(e.id)}>
+                        Excluir
+                      </button>
+                    )}
                     <button
                       className="btn btn-secundario"
                       onClick={() =>
