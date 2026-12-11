@@ -1813,7 +1813,7 @@ router.post(
     const descProdutos = body.desconto_produtos;
     if (descServicos !== undefined || descProdutos !== undefined) {
       const { error: erroDesc } = await supabase.from('comandas').update({ desconto: descServicos ?? 0, desconto_produtos: descProdutos ?? 0 }).eq('id', comanda.id);
-      if (erroDesc) await supabase.from('comandas').update({ desconto: (descServicos ?? 0) + (descProdutos ?? 0) }).eq('id', comanda.id);
+      if (erroDesc) { console.error('desconto_produtos update falhou:', erroDesc); await supabase.from('comandas').update({ desconto: (descServicos ?? 0) + (descProdutos ?? 0) }).eq('id', comanda.id); }
     }
     const total = await recalcularComanda(comanda.id);
     if (body.forma_pagamento === 'vale') {
