@@ -179,6 +179,7 @@ export default function Master() {
   ];
   const ROTULO_ROTEIRO: Record<string, string> = { v1: 'Salões e agendamento', v2: 'Comércios', v3: 'Mensalidades', livrinho: 'Livrinho gospel' };
   const [subAbaContatos, setSubAbaContatos] = useState<'consulta' | 'cadastro'>('consulta');
+  const [contatoComandos, setContatoComandos] = useState<{ id: string; nome: string; telefone: string; tipo: string; roteiro: string; cidade?: string | null; endereco?: string | null; observacoes?: string | null } | null>(null);
   const [contatoConversa, setContatoConversa] = useState<ContatoLia | null>(null);
   const [copiadaConversa, setCopiadaConversa] = useState('');
   const TEXTOS_CONVERSA: Record<string, Array<{ titulo: string; texto: string }>> = {
@@ -1543,10 +1544,11 @@ export default function Master() {
                 const destinoMaps = encodeURIComponent([ct.endereco, ct.cidade].filter(Boolean).join(', ') || `${ct.nome}, ${ct.cidade ?? ''}`);
                 return (
                 <div className="card" key={ct.id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                     <strong>{ct.nome}</strong>
-                    <span className="muted">{ct.tipo} · Lia: {ROTULO_ROTEIRO[ct.roteiro] ?? ct.roteiro}</span>
+                    <button className="btn btn-secundario" onClick={() => setContatoComandos(ct)}>Comandos</button>
                   </div>
+                  <p className="muted" style={{ margin: '2px 0' }}>{ct.tipo} · Lia: {ROTULO_ROTEIRO[ct.roteiro] ?? ct.roteiro}</p>
                   <p className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span>{telefoneCom9(ct.telefone)}</span>
                     <button className="btn btn-secundario" style={{ padding: '2px 10px' }} onClick={() => { void navigator.clipboard.writeText(telefoneCom9(ct.telefone)).then(() => setCopiadoContato(ct.id)).catch(() => undefined); }}>{copiadoContato === ct.id ? 'Copiado!' : 'Copiar'}</button>
@@ -1560,18 +1562,30 @@ export default function Master() {
                       <option value="nao_quer">Não quer</option>
                       <option value="pausado">Pausado</option>
                     </select>
-                    <button className="btn" onClick={() => { setContatoConversa(ct); setCopiadaConversa(''); }}>Conversa</button>
-                    <a className="btn btn-secundario" href={`https://www.google.com/maps/dir/?api=1&destination=${destinoMaps}`} target="_blank" rel="noreferrer" aria-label={`Ver caminho até ${ct.nome} no Maps`} title="Ver caminho no Maps">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ verticalAlign: '-3px' }}><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg> Maps
-                    </a>
-                    <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/vendas/conversas/${ct.telefone}/resetar`, { method: 'POST' }, token); }, 'Conversa reiniciada — a Lia trata a próxima mensagem como conversa nova.')}>Reiniciar conversa</button>
-                    <button className="btn btn-secundario" onClick={() => { setEditandoContato(ct.id); setNovoContato({ nome: ct.nome, telefone: ct.telefone, tipo: ct.tipo, roteiro: ct.roteiro, cidade: ct.cidade ?? '', endereco: ct.endereco ?? '', observacoes: ct.observacoes ?? '' }); setSubAbaContatos('cadastro'); }}>Editar</button>
-                    <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/lia-contatos/${ct.id}`, { method: 'DELETE' }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); }, 'Contato excluído.')}>Excluir</button>
                   </div>
                 </div>
                 );
               })}
             </>
+          )}
+
+          {contatoComandos && (
+            <div className="modal-fundo" onClick={() => setContatoComandos(null)}>
+              <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <strong>{contatoComandos.nome}</strong>
+                  <button className="btn btn-secundario" onClick={() => setContatoComandos(null)}>Fechar</button>
+                </div>
+                <p className="muted">{contatoComandos.tipo} · {telefoneCom9(contatoComandos.telefone)}{contatoComandos.cidade ? ` · ${contatoComandos.cidade}` : ''}</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button className="btn" onClick={() => { setContatoConversa(contatoComandos as typeof contatoConversa); setCopiadaConversa(''); setContatoComandos(null); }}>Conversa</button>
+                  <a className="btn btn-secundario" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent([contatoComandos.endereco, contatoComandos.cidade].filter(Boolean).join(', ') || `${contatoComandos.nome}, ${contatoComandos.cidade ?? ''}`)}`} target="_blank" rel="noreferrer">Maps</a>
+                  <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/vendas/conversas/${contatoComandos.telefone}/resetar`, { method: 'POST' }, token); setContatoComandos(null); }, 'Conversa reiniciada — a Lia trata a próxima mensagem como conversa nova.')}>Reiniciar conversa</button>
+                  <button className="btn btn-secundario" onClick={() => { setEditandoContato(contatoComandos.id); setNovoContato({ nome: contatoComandos.nome, telefone: contatoComandos.telefone, tipo: contatoComandos.tipo, roteiro: contatoComandos.roteiro, cidade: contatoComandos.cidade ?? '', endereco: contatoComandos.endereco ?? '', observacoes: contatoComandos.observacoes ?? '' }); setSubAbaContatos('cadastro'); setContatoComandos(null); }}>Editar</button>
+                  <button className="btn btn-secundario" onClick={() => void acao(async () => { await api(`/api/master/lia-contatos/${contatoComandos.id}`, { method: 'DELETE' }, sessao!.token); setContatosLia(await api('/api/master/lia-contatos', {}, sessao!.token)); setContatoComandos(null); }, 'Contato excluído.')}>Excluir</button>
+                </div>
+              </div>
+            </div>
           )}
 
           {contatoConversa && (
