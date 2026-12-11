@@ -1910,6 +1910,296 @@ router.put(
   }),
 );
 
+
+// ===== Turmas (etapa 2 dos tipos) =====
+const horarioTurmaSchema = z.object({
+  dia_semana: z.number().int().min(0).max(6),
+  hora_inicio: z.string().regex(/^\d{2}:\d{2}$/),
+  duracao_min: z.number().int().min(15).max(480).default(60),
+});
+
+async function carregarTurma(empresaId: string, turmaId: string) {
+  const { data } = await db().from('turmas').select('*').eq('id', turmaId).eq('empresa_id', empresaId).maybeSingle();
+  if (!data) throw notFound('Turma não encontrada');
+  return data;
+}
+
+router.get(
+  '/:slug/turmas',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const supabase = db();
+    const { data: turmas, error } = await supabase.from('turmas').select('*, profissionais(nome), planos_mensalidade(valor, dia_vencimento)').eq('empresa_id', empresa.id).order('nome');
+    if (error) throw error;
+    const ids = (turmas ?? []).map((t) => t.id);
+    const [{ data: horarios }, { data: alunos }] = await Promise.all([
+      ids.length ? supabase.from('turma_horarios').select('*').in('turma_id', ids).order('dia_semana').order('hora_inicio') : Promise.resolve({ data: [] }),
+      ids.length ? supabase.from('turma_alunos').select('turma_id, status').in('turma_id', ids) : Promise.resolve({ data: [] }),
+    ]);
+    res.json((turmas ?? []).map((t) => ({
+      ...t,
+      horarios: (horarios ?? []).filter((h) => h.turma_id === t.id),
+      alunos_ativos: (alunos ?? []).filter((a) => a.turma_id === t.id && a.status === 'ativa').length,
+    })));
+  }),
+);
+
+router.post(
+  '/:slug/turmas',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      nome: z.string().trim().min(2).max(120),
+      profissional_id: z.string().uuid().optional(),
+      valor: z.number().positive().max(100000),
+      dia_vencimento: z.number().int().min(1).max(28),
+      capacidade: z.number().int().min(1).max(500).optional(),
+      horarios: z.array(horarioTurmaSchema).min(1).max(14),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const supabase = db();
+    const { data: plano, error: erroPlano } = await supabase.from('planos_mensalidade').insert({ empresa_id: empresa.id, nome: body.nome, valor: body.valor, dia_vencimento: body.dia_vencimento }).select('*').single();
+    if (erroPlano) throw erroPlano;
+    const { data: turma, error } = await supabase.from('turmas').insert({ empresa_id: empresa.id, nome: body.nome, profissional_id: body.profissional_id ?? null, plano_id: plano.id, capacidade: body.capacidade ?? null }).select('*').single();
+    if (error) throw error;
+    const { error: erroHorarios } = await supabase.from('turma_horarios').insert(body.horarios.map((h) => ({ turma_id: turma.id, ...h })));
+    if (erroHorarios) throw erroHorarios;
+    res.status(201).json(turma);
+  }),
+);
+
+router.put(
+  '/:slug/turmas/:id',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      nome: z.string().trim().min(2).max(120).optional(),
+      profissional_id: z.string().uuid().nullable().optional(),
+      valor: z.number().positive().max(100000).optional(),
+      dia_vencimento: z.number().int().min(1).max(28).optional(),
+      capacidade: z.number().int().min(1).max(500).nullable().optional(),
+      ativo: z.boolean().optional(),
+      horarios: z.array(horarioTurmaSchema).min(1).max(14).optional(),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    const supabase = db();
+    if (turma.plano_id && (body.valor !== undefined || body.dia_vencimento !== undefined || body.nome !== undefined)) {
+      await supabase.from('planos_mensalidade').update({ ...(body.valor !== undefined ? { valor: body.valor } : {}), ...(body.dia_vencimento !== undefined ? { dia_vencimento: body.dia_vencimento } : {}), ...(body.nome !== undefined ? { nome: body.nome } : {}) }).eq('id', turma.plano_id);
+    }
+    if (body.horarios) {
+      await supabase.from('turma_horarios').delete().eq('turma_id', turma.id);
+      const { error } = await supabase.from('turma_horarios').insert(body.horarios.map((h) => ({ turma_id: turma.id, ...h })));
+      if (error) throw error;
+    }
+    const { horarios: _h, valor: _v, dia_vencimento: _d, ...campos } = body;
+    const { data, error } = await supabase.from('turmas').update(campos).eq('id', turma.id).select('*').single();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+router.get(
+  '/:slug/turmas/:id/alunos',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    const { data, error } = await db().from('turma_alunos').select('*, clientes(nome, telefone), assinaturas_mensalidade(status, proximo_vencimento, valor_personalizado)').eq('turma_id', turma.id).order('criado_em');
+    if (error) throw error;
+    res.json(data ?? []);
+  }),
+);
+
+router.post(
+  '/:slug/turmas/:id/alunos',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      nome: z.string().trim().min(2).max(120),
+      telefone: z.string().trim().min(8).max(20),
+      valor_personalizado: z.number().positive().max(100000).optional(),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    if (!turma.plano_id) throw badRequest('Turma sem mensalidade configurada.');
+    const supabase = db();
+    const telefone = body.telefone.replace(/\D/g, '');
+    let { data: cliente } = await supabase.from('clientes').select('*').eq('empresa_id', empresa.id).eq('telefone', telefone).maybeSingle();
+    if (!cliente) {
+      const { data, error } = await supabase.from('clientes').insert({ empresa_id: empresa.id, nome: body.nome, telefone }).select('*').single();
+      if (error) throw error;
+      cliente = data;
+    }
+    const { data: plano } = await supabase.from('planos_mensalidade').select('*').eq('id', turma.plano_id).single();
+    const hoje = new Date();
+    const vencimento = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), plano.dia_vencimento)).toISOString().slice(0, 10);
+    const { data: assinatura, error: erroAssinatura } = await supabase.from('assinaturas_mensalidade').insert({ empresa_id: empresa.id, plano_id: plano.id, cliente_id: cliente.id, proximo_vencimento: vencimento, valor_personalizado: body.valor_personalizado ?? null }).select('*').single();
+    if (erroAssinatura) throw erroAssinatura;
+    const { data, error } = await supabase.from('turma_alunos').insert({ turma_id: turma.id, cliente_id: cliente.id, assinatura_id: assinatura.id }).select('*').single();
+    if (error) throw error;
+    res.status(201).json(data);
+  }),
+);
+
+router.put(
+  '/:slug/turmas/:id/alunos/:alunoId',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      valor_personalizado: z.number().positive().max(100000).nullable().optional(),
+      status: z.enum(['ativa', 'trancada']).optional(),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    const supabase = db();
+    const { data: aluno } = await supabase.from('turma_alunos').select('*').eq('id', String(req.params.alunoId)).eq('turma_id', turma.id).maybeSingle();
+    if (!aluno) throw notFound('Aluno não encontrado');
+    if (aluno.assinatura_id) {
+      const patch: Record<string, unknown> = {};
+      if (body.valor_personalizado !== undefined) patch.valor_personalizado = body.valor_personalizado;
+      if (body.status === 'trancada') patch.status = 'pausada';
+      if (body.status === 'ativa') {
+        patch.status = 'ativa';
+        const { data: plano } = await supabase.from('planos_mensalidade').select('dia_vencimento').eq('id', turma.plano_id).single();
+        const hoje = new Date();
+        patch.proximo_vencimento = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), plano?.dia_vencimento ?? 10)).toISOString().slice(0, 10);
+      }
+      if (Object.keys(patch).length) await supabase.from('assinaturas_mensalidade').update(patch).eq('id', aluno.assinatura_id);
+    }
+    const { data, error } = await supabase.from('turma_alunos').update(body.status ? { status: body.status } : {}).eq('id', aluno.id).select('*').single();
+    if (error) throw error;
+    res.json(data);
+  }),
+);
+
+router.delete(
+  '/:slug/turmas/:id/alunos/:alunoId',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    const supabase = db();
+    const { data: aluno } = await supabase.from('turma_alunos').select('*').eq('id', String(req.params.alunoId)).eq('turma_id', turma.id).maybeSingle();
+    if (!aluno) throw notFound('Aluno não encontrado');
+    if (aluno.assinatura_id) await supabase.from('assinaturas_mensalidade').update({ status: 'cancelada' }).eq('id', aluno.assinatura_id);
+    await supabase.from('turma_alunos').delete().eq('id', aluno.id);
+    res.json({ ok: true });
+  }),
+);
+
+router.get(
+  '/:slug/turmas/:id/chamada',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    const data = String(req.query.data ?? new Date().toISOString().slice(0, 10));
+    const supabase = db();
+    const [{ data: alunos }, { data: chamadas }] = await Promise.all([
+      supabase.from('turma_alunos').select('cliente_id, status, clientes(nome)').eq('turma_id', turma.id).eq('status', 'ativa'),
+      supabase.from('turma_chamadas').select('cliente_id, presente').eq('turma_id', turma.id).eq('data', data),
+    ]);
+    const mapa = new Map((chamadas ?? []).map((c) => [c.cliente_id, c.presente]));
+    res.json({ data, alunos: (alunos ?? []).map((a) => ({ cliente_id: a.cliente_id, nome: (a.clientes as unknown as { nome: string } | null)?.nome ?? '', presente: mapa.has(a.cliente_id) ? mapa.get(a.cliente_id) : null })) });
+  }),
+);
+
+router.put(
+  '/:slug/turmas/:id/chamada',
+  requireAba('turmas'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({
+      data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      presencas: z.array(z.object({ cliente_id: z.string().uuid(), presente: z.boolean() })).max(200),
+    }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const turma = await carregarTurma(empresa.id, String(req.params.id));
+    const { error } = await db().from('turma_chamadas').upsert(body.presencas.map((p) => ({ turma_id: turma.id, cliente_id: p.cliente_id, data: body.data, presente: p.presente })), { onConflict: 'turma_id,cliente_id,data' });
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
+
+router.get(
+  '/:slug/alunos',
+  requireAba('alunos'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const supabase = db();
+    const { data: alunos, error } = await supabase.from('turma_alunos').select('*, turmas!inner(nome, empresa_id, planos_mensalidade(valor)), clientes(nome, telefone), assinaturas_mensalidade(status, proximo_vencimento, valor_personalizado)').eq('turmas.empresa_id', empresa.id).order('criado_em');
+    if (error) throw error;
+    const assinaturaIds = (alunos ?? []).map((a) => a.assinatura_id).filter(Boolean);
+    const { data: cobrancas } = assinaturaIds.length ? await supabase.from('cobrancas_mensalidade').select('id, assinatura_id, valor, vencimento, status').in('assinatura_id', assinaturaIds).order('vencimento', { ascending: false }) : { data: [] };
+    const hoje = new Date().toISOString().slice(0, 10);
+    res.json((alunos ?? []).map((a) => {
+      const cobranca = (cobrancas ?? []).find((c) => c.assinatura_id === a.assinatura_id);
+      const assinatura = a.assinaturas_mensalidade as unknown as { status: string; proximo_vencimento: string; valor_personalizado: number | null } | null;
+      const turma = a.turmas as unknown as { nome: string; planos_mensalidade: { valor: number } | null };
+      const situacao = a.status === 'trancada' ? 'trancada' : !cobranca ? 'a_vencer' : cobranca.status === 'pago' ? 'em_dia' : cobranca.vencimento < hoje ? 'vencida' : 'a_vencer';
+      return {
+        id: a.id, turma_id: a.turma_id, turma_nome: turma.nome, status: a.status,
+        cliente: a.clientes, valor: assinatura?.valor_personalizado ?? turma.planos_mensalidade?.valor ?? 0,
+        valor_personalizado: assinatura?.valor_personalizado ?? null,
+        proximo_vencimento: assinatura?.proximo_vencimento ?? null,
+        cobranca_atual: cobranca ?? null, situacao,
+      };
+    }));
+  }),
+);
+
+router.put(
+  '/:slug/alunos/lembrete',
+  requireAba('alunos'),
+  asyncHandler(async (req, res) => {
+    const body = z.object({ dias: z.number().int().min(-1).max(15).nullable() }).parse(req.body);
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { error } = await db().from('empresas').update({ lembrete_mensalidade_dias: body.dias }).eq('id', empresa.id);
+    if (error) throw error;
+    res.json({ ok: true });
+  }),
+);
+
+router.post(
+  '/:slug/mensalidades/cobrancas/:id/pix',
+  requireAba('alunos'),
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const { data: cobranca } = await db().from('cobrancas_mensalidade').select('id, valor, vencimento, status, assinaturas_mensalidade(clientes(nome, telefone))').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
+    if (!cobranca) throw notFound('Cobrança não encontrada');
+    if (cobranca.status === 'pago') throw badRequest('Esta mensalidade já está paga.');
+    const pix = await gerarPixCrediario(empresa, Number(cobranca.valor), cobranca.id);
+    const cliente = (cobranca.assinaturas_mensalidade as unknown as { clientes: { nome: string; telefone: string } | null } | null)?.clientes;
+    res.json({ valor: Number(cobranca.valor), vencimento: cobranca.vencimento, copia_cola: pix.copia_cola, qr_code_url: pix.qr_code_url, cliente_nome: cliente?.nome ?? '', cliente_telefone: cliente?.telefone ?? '' });
+  }),
+);
+
+router.get(
+  '/:slug/financeiro-mensal',
+  requireFinanceiro,
+  asyncHandler(async (req, res) => {
+    const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    const mes = String(req.query.mes ?? new Date().toISOString().slice(0, 7));
+    const { data: cobrancas, error } = await db().from('cobrancas_mensalidade').select('id, valor, vencimento, status, pago_em, competencia, assinaturas_mensalidade(clientes(nome), planos_mensalidade(nome))').eq('empresa_id', empresa.id).eq('competencia', mes).order('vencimento');
+    if (error) throw error;
+    const hoje = new Date().toISOString().slice(0, 10);
+    const lista = (cobrancas ?? []).map((c) => ({
+      id: c.id, valor: Number(c.valor), vencimento: c.vencimento, status: c.status, pago_em: c.pago_em,
+      aluno: (c.assinaturas_mensalidade as unknown as { clientes: { nome: string } | null } | null)?.clientes?.nome ?? '',
+      turma: (c.assinaturas_mensalidade as unknown as { planos_mensalidade: { nome: string } | null } | null)?.planos_mensalidade?.nome ?? '',
+      situacao: c.status === 'pago' ? 'recebido' : c.vencimento < hoje ? 'atrasado' : 'a_receber',
+    }));
+    res.json({
+      mes,
+      recebido: lista.filter((c) => c.situacao === 'recebido').reduce((s, c) => s + c.valor, 0),
+      a_receber: lista.filter((c) => c.situacao === 'a_receber').reduce((s, c) => s + c.valor, 0),
+      atrasado: lista.filter((c) => c.situacao === 'atrasado').reduce((s, c) => s + c.valor, 0),
+      cobrancas: lista,
+    });
+  }),
+);
+
 function exigirVales(empresa: { plano: string }): void {
   if (empresa.plano !== 'completo') {
     throw forbidden('O vale-presente está disponível no plano Completo. Faça upgrade na aba Pagamento.');

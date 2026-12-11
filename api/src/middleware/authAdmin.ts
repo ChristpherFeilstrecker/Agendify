@@ -17,7 +17,7 @@ export interface AdminToken {
 }
 
 /** Abas que um profissional pode receber (Pagamento e Equipe são só do master). */
-export const ABAS_PROFISSIONAL = ['agenda', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'perfil', 'suporte'] as const;
+export const ABAS_PROFISSIONAL = ['agenda', 'turmas', 'alunos', 'servicos', 'folgas', 'financeiro', 'whatsapp', 'site', 'perfil', 'suporte'] as const;
 export const ABAS_PADRAO_PROFISSIONAL = ['agenda', 'folgas', 'perfil', 'suporte'];
 
 declare global {

@@ -12,6 +12,7 @@ import ModalRedefinirSenha from '../components/ModalRedefinirSenha';
 import CampoSenha from '../components/CampoSenha';
 import CampoImagem from '../components/CampoImagem';
 import CampoCor from '../components/CampoCor';
+import { TurmasTab, AlunosTab, FinanceiroMensalTurmas } from './TurmasAdmin';
 
 interface Sessao {
   token: string;
@@ -58,10 +59,12 @@ interface MensagemSuporte { id: string; mensagem: string; resposta: string | nul
 interface Horario { id: string; profissional_id: string; dia_semana: number; hora_inicio: string; hora_fim: string }
 
 const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-type Aba = 'agenda' | 'clientes' | 'profissionais' | 'servicos' | 'produtos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
+type Aba = 'agenda' | 'turmas' | 'alunos' | 'clientes' | 'profissionais' | 'servicos' | 'produtos' | 'financeiro' | 'whatsapp' | 'site' | 'pagamento' | 'perfil' | 'suporte';
 /** Abas que o master pode liberar para um profissional (Pagamento e Equipe são só do master). */
 const ABAS_PROFISSIONAL: { chave: Aba; rotulo: string }[] = [
   { chave: 'agenda', rotulo: 'Agenda' },
+  { chave: 'turmas', rotulo: 'Turmas' },
+  { chave: 'alunos', rotulo: 'Alunos' },
   { chave: 'servicos', rotulo: 'Serviços (só leitura)' },
   { chave: 'clientes', rotulo: 'Clientes (só leitura)' },
   { chave: 'financeiro', rotulo: 'Financeiro (só o dele)' },
@@ -679,14 +682,34 @@ export default function Admin() {
 
   const ehLoja = perfil?.tipo === 'loja';
   const extrasEmpresa = (perfil as { extras?: { produtos?: boolean; mensalidades?: boolean; turmas?: boolean } })?.extras;
-  const extraProdutos = extrasEmpresa?.produtos ?? (perfil?.plano !== 'basico');
+  // Regra dos planos (Christopher, 2026-12-10): Básico = só o tipo principal;
+  // Intermediário = principal + 1 módulo (turmas OU produtos, nunca os dois);
+  // Completo = os três. O Master liga/desliga os extras dentro dessa regra.
+  const turmasExtra = extrasEmpresa?.turmas === true;
+  let moduloTurmas = perfil?.tipo === 'turmas';
+  let extraProdutos = false;
+  if (perfil?.plano === 'completo') {
+    moduloTurmas = moduloTurmas || turmasExtra;
+    extraProdutos = extrasEmpresa?.produtos !== false;
+  } else if (perfil?.plano === 'intermediario') {
+    if (perfil?.tipo === 'turmas') {
+      extraProdutos = extrasEmpresa?.produtos !== false;
+    } else if (turmasExtra) {
+      moduloTurmas = true;
+    } else {
+      extraProdutos = extrasEmpresa?.produtos !== false;
+    }
+  }
+  const ehTurmas = moduloTurmas;
   const extraMensalidades = extrasEmpresa?.mensalidades ?? (perfil?.plano !== 'basico');
   const abasVisiveis = (bloqueada
     ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
     : master
       ? (ehLoja
         ? (['produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
-        : ((['agenda', 'clientes', 'profissionais', 'servicos', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos))))
+        : ehTurmas
+          ? ((['turmas', 'alunos', 'agenda', 'profissionais', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos)))
+          : ((['agenda', 'clientes', 'profissionais', 'servicos', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos))))
       : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
   useEffect(() => {
     if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
@@ -694,6 +717,8 @@ export default function Admin() {
   }, [sessao, bloqueada, aba]);
   const ICONES_ABA: Record<Aba, React.ReactNode> = {
     agenda: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>),
+    turmas: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M3 10h18M8 2v4M16 2v4" /></svg>),
+    alunos: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 10L12 5 2 10l10 5 10-5z" /><path d="M6 12.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.5" /></svg>),
     profissionais: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>),
     servicos: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" /></svg>),
     financeiro: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v18h18" /><path d="M7 15l4-6 4 3 5-7" /></svg>),
@@ -1025,7 +1050,7 @@ export default function Admin() {
       <div className="abas abas-principal">
         {abasVisiveis.map((a) => (
           <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>
-            {{ agenda: 'Agenda', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
+            {{ agenda: 'Agenda', turmas: 'Turmas', alunos: 'Alunos', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil da empresa', suporte: 'Suporte' }[a]}
           </button>
         ))}
       </div>
@@ -1036,7 +1061,7 @@ export default function Admin() {
               {ICONES_ABA[a]}
               {a === 'pagamento' && assinatura?.situacao === 'pendente' && <span className="master-nav-badge">!</span>}
             </span>
-            <span>{{ agenda: 'Agenda', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
+            <span>{{ agenda: 'Agenda', turmas: 'Turmas', alunos: 'Alunos', clientes: 'Clientes', profissionais: 'Equipe', servicos: 'Serviços', produtos: 'Produtos', financeiro: 'Financeiro', whatsapp: 'WhatsApp', site: 'Site', pagamento: 'Pagamento', perfil: 'Perfil', suporte: 'Suporte' }[a]}</span>
           </button>
         ))}
       </nav>
@@ -1061,6 +1086,8 @@ export default function Admin() {
       {erro && <p className="erro">{erro}</p>}
       {aviso && <p className="ok">{aviso}</p>}
 
+      {aba === 'turmas' && <TurmasTab slug={slug ?? ''} token={token ?? ''} profissionais={profissionais} lembreteDias={(perfil as unknown as { lembrete_mensalidade_dias?: number | null })?.lembrete_mensalidade_dias ?? null} />}
+      {aba === 'alunos' && <AlunosTab slug={slug ?? ''} token={token ?? ''} profissionais={profissionais} lembreteDias={(perfil as unknown as { lembrete_mensalidade_dias?: number | null })?.lembrete_mensalidade_dias ?? null} />}
       {aba === 'agenda' && (
         <div className="card">
           <div className="acoes" style={{ marginBottom: 12 }}>
@@ -2124,6 +2151,11 @@ export default function Admin() {
       {aba === 'financeiro' && (
         <div className="card">
           <h2>Financeiro (só serviços concluídos)</h2>
+          {ehTurmas && (
+            <SecaoSite titulo="Mensalidades do mês" aberta={secaoFinanceiroAberta === 'mensalidades'} aoAlternar={() => setSecaoFinanceiroAberta(secaoFinanceiroAberta === 'mensalidades' ? null : 'mensalidades')}>
+              <FinanceiroMensalTurmas slug={slug ?? ''} token={token ?? ''} />
+            </SecaoSite>
+          )}
           <SecaoSite titulo="Formas de pagamento aceitas" aberta={secaoProdutosAberta === 'formas'} aoAlternar={() => setSecaoProdutosAberta(secaoProdutosAberta === 'formas' ? null : 'formas')}>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.pix} onChange={(e) => setFormasVenda({ ...formasVenda, pix: e.target.checked })} /> Pix (a cliente recebe o código para pagar)</label>
           <label className="check-linha"><input type="checkbox" checked={formasVenda.cartao} onChange={(e) => setFormasVenda({ ...formasVenda, cartao: e.target.checked })} /> Cartão na retirada</label>
