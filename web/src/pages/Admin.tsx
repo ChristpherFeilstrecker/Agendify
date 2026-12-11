@@ -649,6 +649,42 @@ export default function Admin() {
     }
   }
 
+  const ehLoja = perfil?.tipo === 'loja';
+  const extrasEmpresa = (perfil as { extras?: { produtos?: boolean; mensalidades?: boolean; turmas?: boolean } })?.extras;
+  // Regra dos planos (Christopher, 2026-12-10): Básico = só o tipo principal;
+  // Intermediário = principal + 1 módulo (turmas OU produtos, nunca os dois);
+  // Completo = os três. O Master liga/desliga os extras dentro dessa regra.
+  const turmasExtra = extrasEmpresa?.turmas === true;
+  let moduloTurmas = perfil?.tipo === 'turmas';
+  let extraProdutos = false;
+  if (perfil?.plano === 'completo') {
+    moduloTurmas = moduloTurmas || turmasExtra;
+    extraProdutos = extrasEmpresa?.produtos !== false;
+  } else if (perfil?.plano === 'intermediario') {
+    if (perfil?.tipo === 'turmas') {
+      extraProdutos = extrasEmpresa?.produtos !== false;
+    } else if (turmasExtra) {
+      moduloTurmas = true;
+    } else {
+      extraProdutos = extrasEmpresa?.produtos !== false;
+    }
+  }
+  const ehTurmas = moduloTurmas;
+  const extraMensalidades = extrasEmpresa?.mensalidades ?? (perfil?.plano !== 'basico');
+  const abasVisiveis = (bloqueada
+    ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
+    : master
+      ? (ehLoja
+        ? (['produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
+        : ehTurmas
+          ? ((['turmas', 'alunos', 'agenda', 'profissionais', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos)))
+          : ((['agenda', 'clientes', 'profissionais', 'servicos', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos))))
+      : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
+  useEffect(() => {
+    if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessao, bloqueada, aba]);
+
   if (!sessao) {
     return (
       <div className="container login-pagina" style={{ '--cor-primaria': empresaPublica?.cor_primaria || '#7C3AED', '--cor-secundaria': empresaPublica?.cor_secundaria || '#6D28D9' } as React.CSSProperties}>
@@ -695,41 +731,6 @@ export default function Admin() {
     );
   }
 
-  const ehLoja = perfil?.tipo === 'loja';
-  const extrasEmpresa = (perfil as { extras?: { produtos?: boolean; mensalidades?: boolean; turmas?: boolean } })?.extras;
-  // Regra dos planos (Christopher, 2026-12-10): Básico = só o tipo principal;
-  // Intermediário = principal + 1 módulo (turmas OU produtos, nunca os dois);
-  // Completo = os três. O Master liga/desliga os extras dentro dessa regra.
-  const turmasExtra = extrasEmpresa?.turmas === true;
-  let moduloTurmas = perfil?.tipo === 'turmas';
-  let extraProdutos = false;
-  if (perfil?.plano === 'completo') {
-    moduloTurmas = moduloTurmas || turmasExtra;
-    extraProdutos = extrasEmpresa?.produtos !== false;
-  } else if (perfil?.plano === 'intermediario') {
-    if (perfil?.tipo === 'turmas') {
-      extraProdutos = extrasEmpresa?.produtos !== false;
-    } else if (turmasExtra) {
-      moduloTurmas = true;
-    } else {
-      extraProdutos = extrasEmpresa?.produtos !== false;
-    }
-  }
-  const ehTurmas = moduloTurmas;
-  const extraMensalidades = extrasEmpresa?.mensalidades ?? (perfil?.plano !== 'basico');
-  const abasVisiveis = (bloqueada
-    ? (master ? (['pagamento', 'perfil', 'suporte'] as Aba[]) : (['perfil', 'suporte'] as Aba[]))
-    : master
-      ? (ehLoja
-        ? (['produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[])
-        : ehTurmas
-          ? ((['turmas', 'alunos', 'agenda', 'profissionais', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos)))
-          : ((['agenda', 'clientes', 'profissionais', 'servicos', 'produtos', 'financeiro', 'whatsapp', 'site', 'pagamento', 'perfil', 'suporte'] as Aba[]).filter((a) => (a !== 'financeiro' || abasUsuario.includes('financeiro')) && (a !== 'produtos' || extraProdutos))))
-      : ABAS_PROFISSIONAL.map((a) => a.chave).filter((a) => abasUsuario.includes(a)));
-  useEffect(() => {
-    if (sessao && abasVisiveis.length > 0 && !abasVisiveis.includes(aba)) setAba(abasVisiveis[0]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessao, bloqueada, aba]);
   const ICONES_ABA: Record<Aba, React.ReactNode> = {
     agenda: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>),
     turmas: (<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M3 10h18M8 2v4M16 2v4" /></svg>),
