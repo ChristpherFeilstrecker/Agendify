@@ -48,13 +48,15 @@ export async function criarEmpresaComMaster(dados: DadosCadastroEmpresa) {
   // Regra dos módulos: Básico = só o tipo principal; Intermediário = principal
   // + 1 serviço adicional; Completo = todos. Pedido fora da regra é cortado.
   const extrasPedidos = { produtos: dados.extras?.produtos === true, turmas: dados.extras?.turmas === true };
+  // Grava os dois interruptores explicitamente: quem não marca nada entra só
+  // com o serviço principal (sem cair no comportamento antigo de produtos ligado).
   const extras: { produtos?: boolean; turmas?: boolean } = {};
   if (dados.plano === 'completo') {
-    if (extrasPedidos.produtos) extras.produtos = true;
-    if (extrasPedidos.turmas) extras.turmas = true;
+    extras.produtos = extrasPedidos.produtos;
+    extras.turmas = extrasPedidos.turmas;
   } else if (dados.plano === 'intermediario') {
-    if (extrasPedidos.turmas && dados.tipo !== 'turmas') extras.turmas = true;
-    else if (extrasPedidos.produtos) extras.produtos = true;
+    extras.turmas = extrasPedidos.turmas && dados.tipo !== 'turmas';
+    extras.produtos = !extras.turmas && extrasPedidos.produtos;
   }
   const primeiroMesPago = primeiroMesPagoCalculado(new Date(), dados.teste_meses);
   const baseInsert = {
