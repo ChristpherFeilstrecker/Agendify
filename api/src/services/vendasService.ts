@@ -276,6 +276,30 @@ async function processarFigurixVendas(telefone: string, texto: string, conversa:
   await menu();
 }
 
+/** Confirmação de cadastro de representante no WhatsApp, pelo número da Lia. */
+export async function enviarConfirmacaoRepresentante(nome: string, codigo: string, whatsapp: string): Promise<boolean> {
+  const conexao = conexaoVendas();
+  if (!conexao) return false;
+  const destino = telefoneCanonicoMeta(whatsapp.replace(/\D/g, '')) ?? whatsapp.replace(/\D/g, '');
+  const texto = [
+    `Olá, ${nome}! 🎉 Teu cadastro de representante da PlinWeb está confirmado.`,
+    '',
+    'Guarda estes links — são as tuas ferramentas de venda:',
+    '',
+    `🖥️ Teu painel de vendas (cadastrar clientes e acompanhar comissões):\nhttps://pw.tec.br/${codigo}/cadastro\nLogin: teu código ${codigo} e a senha que tu criaste.`,
+    '',
+    '📺 Tutoriais em vídeo (pra ti aprender e pra mostrar aos clientes):\nhttps://pw.tec.br/tutoriais',
+    '',
+    '💜 Demonstração Studio Bella (pra ver o sistema funcionando):\nhttps://pw.tec.br/studio-bella\nPainel de teste: https://pw.tec.br/admin/studio-bella (usuário admin, senha admin123)',
+    '',
+    'Boas vendas! 🙏',
+  ].join('\n');
+  return enviarTextoServicoMetaCloud(conexao, destino, texto).then(() => true).catch((err) => {
+    console.error('[vendas] falha na confirmação de representante', err);
+    return false;
+  });
+}
+
 /** Processa uma mensagem recebida no número de vendas. */
 export async function processarMensagemDeVendas(telefoneBruto: string, texto: string): Promise<void> {
   const conexao = conexaoVendas();
@@ -360,11 +384,11 @@ export async function processarMensagemDeVendas(telefoneBruto: string, texto: st
       }
       conversa.aguardandoOutros = false;
       if (querRepresentante) {
-        conversa.representanteEtapa = 'dados';
         conversa.aguardandoEscolha = false;
+        conversa.aguardandoOutros = false;
         await salvarConversa(telefone, conversa, { marcarMensagem: true });
         await enviarTextoServicoMetaCloud(conexao, telefone,
-          'Que bom! 🤝 O representante da PlinWeb apresenta o sistema pros negócios da cidade dele e ganha comissão em cada cliente que entra e continua pagando: nos primeiros clientes a comissão é maior, depois vira uma porcentagem mensal enquanto o cliente ficar.\n\nPra eu passar teus dados pro Christopher, me diz: teu nome, tua cidade e se tu já trabalhas com vendas ou conhece os comércios daí?').catch((err) => console.error('[vendas] falha no fluxo representante', err));
+          'Que bom! 🤝 O representante da PlinWeb apresenta o sistema pros negócios da cidade dele — agendamento, turmas e mensalidades ou venda de produtos — e ganha comissão em cada cliente que entra e continua pagando: nos primeiros clientes a comissão é maior, depois vira uma porcentagem mensal enquanto o cliente ficar. Não precisa ter experiência: vendeu, ganhou.\n\nPra começar, faz teu cadastro aqui (leva um minuto):\nhttps://pw.tec.br/representantes#cadastro\n\nAo concluir, tu recebes teu link de vendas e teu painel pra acompanhar as comissões. E já deixo as ferramentas pra ti conheceres e mostrares aos clientes:\n\n📺 Tutoriais em vídeo: https://pw.tec.br/tutoriais\n💜 Demonstração Studio Bella: https://pw.tec.br/studio-bella\n🖥️ Painel de teste: https://pw.tec.br/admin/studio-bella (usuário admin, senha admin123)').catch((err) => console.error('[vendas] falha no fluxo representante', err));
         return;
       }
       if (querAtendente) {

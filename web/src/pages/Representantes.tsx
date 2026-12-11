@@ -23,11 +23,13 @@ export default function Representantes() {
   const navigate = useNavigate();
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
+  const [email, setEmail] = useState('');
   const [cidade, setCidade] = useState('');
   const [pixChave, setPixChave] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [cadastrado, setCadastrado] = useState<{ codigo: string } | null>(null);
 
   async function cadastrar() {
     setErro('');
@@ -35,10 +37,10 @@ export default function Representantes() {
     try {
       const r = await api<{ token: string; representante: { codigo: string } }>('/api/representante/entrar', {
         method: 'POST',
-        body: JSON.stringify({ nome, whatsapp, cidade: cidade || null, pix_chave: pixChave || null, senha }),
+        body: JSON.stringify({ nome, whatsapp, email: email || null, cidade: cidade || null, pix_chave: pixChave || null, senha }),
       });
       localStorage.setItem(`plinweb-rep-${r.representante.codigo}`, r.token);
-      navigate(`/${r.representante.codigo}/cadastro`);
+      setCadastrado({ codigo: r.representante.codigo });
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível concluir o cadastro.');
     } finally {
@@ -177,6 +179,23 @@ export default function Representantes() {
       <section className="landing-secao landing-final" id="cadastro">
         <h2>Faça seu cadastro de representante</h2>
         <p className="landing-secao-sub">Leva um minuto. Ao concluir, você recebe seu link (pw.tec.br/seu-nome/cadastro) e entra no seu painel para cadastrar clientes e acompanhar suas vendas e comissões.</p>
+        {cadastrado ? (
+          <div className="card" style={{ maxWidth: 560, margin: '0 auto', textAlign: 'left' }}>
+            <h3>Cadastro confirmado! 🎉</h3>
+            <p>Guarda estes links — são as tuas ferramentas de venda:</p>
+            <p><strong>Teu painel de vendas</strong> (cadastrar clientes e acompanhar comissões):<br />
+              <a href={`https://pw.tec.br/${cadastrado.codigo}/cadastro`}>pw.tec.br/{cadastrado.codigo}/cadastro</a><br />
+              <span className="muted">Login: teu código <strong>{cadastrado.codigo}</strong> e a senha que tu criaste.</span></p>
+            <p><strong>Tutoriais em vídeo</strong> (pra ti aprender e pra mostrar aos clientes):<br />
+              <a href="https://pw.tec.br/tutoriais">pw.tec.br/tutoriais</a></p>
+            <p><strong>Demonstração Studio Bella</strong> (pra ver o sistema funcionando):<br />
+              Página de agendamento: <a href="https://pw.tec.br/studio-bella">pw.tec.br/studio-bella</a><br />
+              Painel de teste: <a href="https://pw.tec.br/admin/studio-bella">pw.tec.br/admin/studio-bella</a> — usuário <strong>admin</strong>, senha <strong>admin123</strong></p>
+            <button className="btn btn-grande" style={{ width: '100%' }} onClick={() => navigate(`/${cadastrado.codigo}/cadastro`)}>
+              Entrar no meu painel
+            </button>
+          </div>
+        ) : (
         <div className="card" style={{ maxWidth: 480, margin: '0 auto', textAlign: 'left' }}>
           <label className="campo">
             <span>Seu nome</span>
@@ -185,6 +204,10 @@ export default function Representantes() {
           <label className="campo">
             <span>Seu WhatsApp</span>
             <input value={whatsapp} onChange={(e) => setWhatsapp(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" />
+          </label>
+          <label className="campo">
+            <span>Seu e-mail (para receber a confirmação com os links)</span>
+            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@email.com" inputMode="email" />
           </label>
           <label className="campo">
             <span>Sua cidade</span>
@@ -206,6 +229,7 @@ export default function Representantes() {
             Prefere falar antes? <a href={linkWhats('Olá! Quero ser representante da PlinWeb.')} target="_blank" rel="noreferrer">Chame no WhatsApp</a>.
           </p>
         </div>
+        )}
       </section>
 
       <footer className="landing-rodape">
