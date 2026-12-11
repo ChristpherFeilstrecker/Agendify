@@ -1949,7 +1949,7 @@ router.get(
   requireAba('servicos'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    exigirComandas(empresa);
+    exigirMensalidades(empresa);
     const supabase = db();
     const [{ data: planos }, { data: assinaturas }, { data: cobrancas }] = await Promise.all([
       supabase.from('planos_mensalidade').select('*').eq('empresa_id', empresa.id).order('criado_em'),
@@ -1966,7 +1966,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = z.object({ nome: z.string().trim().min(2).max(120), valor: z.number().positive().max(100000), dia_vencimento: z.number().int().min(1).max(28) }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    exigirComandas(empresa);
+    exigirMensalidades(empresa);
     const { data, error } = await db().from('planos_mensalidade').insert({ empresa_id: empresa.id, ...body }).select('*').single();
     if (error) throw error;
     res.status(201).json(data);
@@ -1979,7 +1979,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = z.object({ cliente_id: z.string().uuid() }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    exigirComandas(empresa);
+    exigirMensalidades(empresa);
     const supabase = db();
     const { data: plano } = await supabase.from('planos_mensalidade').select('*').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).eq('ativo', true).maybeSingle();
     if (!plano) throw notFound('Plano não encontrado');
@@ -2002,7 +2002,7 @@ router.put(
   requireAba('agenda'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
-    exigirComandas(empresa);
+    exigirMensalidades(empresa);
     const { data, error } = await db()
       .from('cobrancas_mensalidade')
       .update({ status: 'pago', pago_em: new Date().toISOString() })
@@ -2272,6 +2272,7 @@ router.post(
   requireAba('alunos'),
   asyncHandler(async (req, res) => {
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
+    exigirMensalidades(empresa);
     const { data: cobranca } = await db().from('cobrancas_mensalidade').select('id, valor, vencimento, status, assinaturas_mensalidade(clientes(nome, telefone))').eq('id', String(req.params.id)).eq('empresa_id', empresa.id).maybeSingle();
     if (!cobranca) throw notFound('Cobrança não encontrada');
     if (cobranca.status === 'pago') throw badRequest('Esta mensalidade já está paga.');
