@@ -139,6 +139,7 @@ export default function MeusAgendamentos() {
         </form>
         {erro && <p className="erro">{erro}</p>}
         {cliente && <p className="muted">Olá, {cliente.nome}.</p>}
+        {cliente && itens.length === 0 && <p className="muted">Você ainda não tem agendamentos.</p>}
         {itens.map((a) => (
           <div className="linha" key={a.id}>
             <div>
