@@ -129,6 +129,7 @@ router.put(
         ativo: z.boolean().optional(),
         imagem_url: z.string().trim().max(2000).nullable().optional(),
         destaque: z.boolean().optional(),
+        descricao: z.string().trim().max(600).nullable().optional(),
       })
       .parse(req.body);
     res.json(await atualizarProduto(empresa.id, String(req.params.id), body));

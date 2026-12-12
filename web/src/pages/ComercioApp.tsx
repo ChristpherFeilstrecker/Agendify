@@ -20,6 +20,7 @@ interface Produto {
   disponivel_venda?: boolean;
   destaque?: boolean;
   imagem_url?: string | null;
+  descricao?: string | null;
 }
 
 interface Reserva {
@@ -522,6 +523,10 @@ export default function ComercioApp() {
               <label className="check-linha">
                 <input type="checkbox" checked={Boolean(p.destaque)} onChange={(e) => void (async () => { try { await api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ destaque: e.target.checked }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, destaque: e.target.checked } : x))); setAviso(e.target.checked ? 'Produto em destaque: aparece na seção Nossos produtos do site.' : 'Produto retirado do destaque do site.'); } catch (err) { setErro((err as Error).message); } })()} />
                 Destaque no site
+              </label>
+              <label style={{ display: 'block', width: '100%' }}>
+                Descrição no site
+                <textarea rows={3} defaultValue={p.descricao ?? ''} placeholder="Ex.: Cada álbum já vem com todas as figurinhas..." onBlur={(e) => void (async () => { const valor = e.target.value.trim(); if (valor === (p.descricao ?? '')) return; try { await api(`/api/v2/${slug}/produtos/${p.id}`, { method: 'PUT', body: JSON.stringify({ descricao: valor || null }) }, token); setProdutos(produtos.map((x) => (x.id === p.id ? { ...x, descricao: valor || null } : x))); setAviso('Descrição do produto salva.'); } catch (err) { setErro((err as Error).message); } })()} />
               </label>
             </div>
           ))}

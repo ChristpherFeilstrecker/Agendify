@@ -723,12 +723,15 @@ router.get(
     let produtosSite: unknown[] = [];
     if ((empresa.tipo === 'comercio' || empresa.tipo === 'loja') && conteudo?.produtos_ativo !== false) {
       try {
-        const base = db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true);
-        let { data: produtosDb, error: erroDestaque } = await base.eq('destaque', true).order('preco', { ascending: true });
-        if (erroDestaque && (erroDestaque.code === '42703' || erroDestaque.code === 'PGRST204')) {
-          ({ data: produtosDb } = await db().from('produtos_comercio').select('id, nome, preco, imagem_url').eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true).order('preco', { ascending: true }));
-        }
-        produtosSite = (produtosDb ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco), imagem_url: p.imagem_url }));
+        const buscar = (colunas: string, soDestaque: boolean) => {
+          let q = db().from('produtos_comercio').select(colunas).eq('empresa_id', empresa.id).eq('ativo', true).eq('disponivel_venda', true);
+          if (soDestaque) q = q.eq('destaque', true);
+          return q.order('preco', { ascending: true });
+        };
+        let { data: produtosDb, error: erroProd } = await buscar('id, nome, preco, imagem_url, descricao', true);
+        if (erroProd) ({ data: produtosDb, error: erroProd } = await buscar('id, nome, preco, imagem_url', true));
+        if (erroProd) ({ data: produtosDb } = await buscar('id, nome, preco, imagem_url', false));
+        produtosSite = ((produtosDb ?? []) as unknown as Array<Record<string, unknown>>).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco), imagem_url: p.imagem_url, descricao: p.descricao ?? null }));
       } catch { /* mantém vazio */ }
     }
     res.json({

@@ -123,7 +123,7 @@ export async function criarProduto(empresaId: string, dados: DadosProduto): Prom
 export async function atualizarProduto(
   empresaId: string,
   produtoId: string,
-  dados: Partial<DadosProduto> & { ativo?: boolean; destaque?: boolean },
+  dados: Partial<DadosProduto> & { ativo?: boolean; destaque?: boolean; descricao?: string | null },
 ): Promise<ProdutoComercio> {
   const patch: Record<string, unknown> = {};
   if (dados.nome !== undefined) patch.nome = dados.nome;
@@ -137,6 +137,7 @@ export async function atualizarProduto(
   if (dados.ativo !== undefined) patch.ativo = dados.ativo;
   if (dados.imagem_url !== undefined) patch.imagem_url = dados.imagem_url;
   if (dados.destaque !== undefined) patch.destaque = dados.destaque;
+  if (dados.descricao !== undefined) patch.descricao = dados.descricao;
   let { data, error } = await db()
     .from('produtos_comercio')
     .update(patch)
@@ -144,9 +145,10 @@ export async function atualizarProduto(
     .eq('empresa_id', empresaId)
     .select('*')
     .maybeSingle();
-  // Script 77 (coluna destaque) ainda não rodado: salva o resto sem o destaque.
-  if (error && (error.code === '42703' || error.code === 'PGRST204') && 'destaque' in patch) {
+  // Coluna nova (destaque script 77 / descricao script 78) ainda não rodada: salva o resto sem ela.
+  if (error && (error.code === '42703' || error.code === 'PGRST204') && ('destaque' in patch || 'descricao' in patch)) {
     delete patch.destaque;
+    delete patch.descricao;
     ({ data, error } = await db()
       .from('produtos_comercio')
       .update(patch)

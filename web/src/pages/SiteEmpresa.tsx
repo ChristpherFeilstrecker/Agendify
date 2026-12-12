@@ -41,7 +41,7 @@ interface SitePublico {
   promocoes?: { id: string; servico_id: string; servico_nome: string; titulo: string; descricao: string; preco_promocional: number }[];
   combos?: { id: string; titulo: string; descricao: string; preco: number; servicos: { id: string; nome: string }[] }[];
   planos_mensalidade?: { id: string; nome: string; valor: number }[];
-  produtos?: { id: string; nome: string; preco: number; imagem_url: string | null }[];
+  produtos?: { id: string; nome: string; preco: number; imagem_url: string | null; descricao?: string | null }[];
   destaques?: { id: string; imagem_url: string; categoria: string; legenda: string; link: string }[];
 }
 
@@ -283,6 +283,7 @@ export default function SiteEmpresa() {
                 <article className="site-card" key={p.id}>
                   {p.imagem_url && <img src={p.imagem_url} alt={p.nome} loading="lazy" style={{ width: '100%', borderRadius: 12, marginBottom: 10 }} />}
                   <h3>{p.nome}</h3>
+                  {p.descricao && <p style={{ whiteSpace: 'pre-line' }}>{p.descricao}</p>}
                   <p className="site-preco">{formatarPreco(p.preco)}</p>
                   {whatsDigitos
                     ? <a className="btn" href={linkPedir(`Olá! Quero pedir: ${p.nome} (${formatarPreco(p.preco)}).`)} target="_blank" rel="noreferrer">Pedir pelo WhatsApp</a>
