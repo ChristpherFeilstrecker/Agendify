@@ -9,13 +9,13 @@ export default function Servicos() {
   const [busca] = useSearchParams();
   const servicoPre = busca.get('servico');
   const promocaoPre = busca.get('promocao');
-  const [empresa, setEmpresa] = useState<Empresa | null>(null);
-  const [profissionais, setProfissionais] = useState<Profissional[]>([]);
+  const [empresa, setEmpresa] = useState<Empresa | null>(() => lerCacheAba<{ empresa: Empresa }>(slug, 'agendar')?.empresa ?? null);
+  const [profissionais, setProfissionais] = useState<Profissional[]>(() => lerCacheAba<{ profissionais: Profissional[] }>(slug, 'agendar')?.profissionais ?? []);
   const [profissional, setProfissional] = useState<Profissional | null>(null);
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [servico, setServico] = useState<Servico | null>(null);
   const [erro, setErro] = useState('');
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(() => !lerCacheAba(slug, 'agendar'));
   const [carregandoServicos, setCarregandoServicos] = useState(false);
   const [temProdutos, setTemProdutos] = useState(false);
 
@@ -39,6 +39,7 @@ export default function Servicos() {
       .then(async ([e, profs]) => {
         setEmpresa(e);
         aplicarCores(e);
+        salvarCacheAba(slug, 'agendar', { empresa: e, profissionais: profs });
         salvarBrandingCache(slug, e);
         preCarregarAbasCliente(slug);
         setProfissionais(profs);
