@@ -126,6 +126,7 @@ export default function Admin() {
   const [nomeUsuario, setNomeUsuario] = useState('');
   const [senha, setSenha] = useState('');
   const [enviandoLogin, setEnviandoLogin] = useState(false);
+  const [manterConectado, setManterConectado] = useState(false);
   const [aba, setAba] = useState<Aba>('agenda');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -665,7 +666,7 @@ export default function Admin() {
     setErro('');
     setEnviandoLogin(true);
     try {
-      const r = await api<Sessao>(`/api/admin/${slug}/login`, { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha }) });
+      const r = await api<Sessao>(`/api/admin/${slug}/login`, { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha, permanente: manterConectado }) });
       localStorage.setItem(chaveAdmin(slug), JSON.stringify(r));
       setSessao(r);
     } catch (err) {
@@ -768,6 +769,11 @@ export default function Admin() {
             <input value={nomeUsuario} onChange={(e) => setNomeUsuario(e.target.value)} required />
             <label>Senha</label>
             <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
+            <label className="check-linha">
+              <input type="checkbox" checked={manterConectado} onChange={(e) => setManterConectado(e.target.checked)} />
+              Manter conectado neste aparelho
+            </label>
+            <p className="muted" style={{ margin: '2px 0 10px', fontSize: 13 }}>Marcado: você entra direto pelo link, sem logar de novo. Desmarcado: o login dura 24 horas.</p>
             {erro && <p className="erro">{erro}</p>}
             <button className="btn" type="submit" disabled={enviandoLogin}>{enviandoLogin ? <><span className="spinner" />Entrando…</> : 'Entrar'}</button>
           </form>

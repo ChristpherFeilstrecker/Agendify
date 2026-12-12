@@ -29,9 +29,10 @@ declare global {
   }
 }
 
-export function assinarToken(payload: AdminToken): string {
+export function assinarToken(payload: AdminToken, permanente = false): string {
   if (!env.jwtSecret) throw new Error('JWT_SECRET não configurado');
-  return jwt.sign(payload, env.jwtSecret, { expiresIn: '8h' });
+  // Padrão 24h; "manter conectado" no login = 1 ano (Christopher, 2026-12-12).
+  return jwt.sign(payload, env.jwtSecret, { expiresIn: permanente ? '365d' : '24h' });
 }
 
 /** Exige JWT válido e confere que a empresa do token é a empresa da rota (:slug). */

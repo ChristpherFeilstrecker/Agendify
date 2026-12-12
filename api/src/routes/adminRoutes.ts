@@ -29,7 +29,7 @@ const slugDe = (req: { params: Record<string, unknown> }) => String(req.params.s
 router.post(
   '/:slug/login',
   asyncHandler(async (req, res) => {
-    const body = z.object({ nome_usuario: z.string().trim().min(1), senha: z.string().min(1) }).parse(req.body);
+    const body = z.object({ nome_usuario: z.string().trim().min(1), senha: z.string().min(1), permanente: z.boolean().optional() }).parse(req.body);
     const empresa = await buscarEmpresaPorSlug(slugDe(req));
     // Aceita nome de usuário OU e-mail como login.
     const loginDigitado = body.nome_usuario.trim();
@@ -79,7 +79,7 @@ router.post(
       pode_ver_financeiro: abas.includes('financeiro'),
       profissional_id: profissionalId,
       abas,
-    });
+    }, body.permanente === true);
     const assinatura = await situacaoAssinatura(empresa);
     res.json({
       token,
