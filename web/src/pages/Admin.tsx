@@ -434,6 +434,20 @@ export default function Admin() {
     }
   }, [slug, token, dataAgenda, perfil?.plano]);
 
+  // Agenda sempre fresca: atualiza ao voltar pra aba/app e a cada 60s com o painel aberto.
+  useEffect(() => {
+    if (!token) return;
+    const atualizar = () => { if (!document.hidden) void carregarAgenda(); };
+    const intervalo = setInterval(atualizar, 60000);
+    document.addEventListener('visibilitychange', atualizar);
+    window.addEventListener('focus', atualizar);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', atualizar);
+      window.removeEventListener('focus', atualizar);
+    };
+  }, [token, carregarAgenda]);
+
   const carregarExtras = useCallback(async () => {
     if (!token) return;
     setNotificacoes(await api<Notificacao[]>(`/api/admin/${slug}/notificacoes`, {}, token));
