@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { esconderSplash } from '../splash';
 import { api, aplicarCores, preCarregarAbasCliente, preCarregarServicos, chaveCliente, formatarDataHora, formatarHora, formatarPreco, lerBrandingCache, lerCacheAba, salvarBrandingCache, salvarCacheAba, type Cliente, type Empresa, type Profissional, type Servico } from '../api';
@@ -27,6 +27,7 @@ export default function Servicos() {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(() => !lerCacheAba(slug, 'agendar'));
   const [carregandoServicos, setCarregandoServicos] = useState(false);
+  const passo3Ref = useRef<HTMLDivElement>(null);
   const [data, setData] = useState(hojeISO());
   const [horarios, setHorarios] = useState<Slot[]>([]);
   const [horario, setHorario] = useState<Slot | null>(null);
@@ -121,6 +122,10 @@ export default function Servicos() {
   const cliente = (() => { try { const c = localStorage.getItem(chaveCliente(slug)); return c ? (JSON.parse(c) as Cliente) : null; } catch { return null; } })();
   const itensSelecionados = produtosVenda.filter((p) => (qtdProdutos[p.id] ?? 0) > 0).map((p) => ({ produto_id: p.id, quantidade: qtdProdutos[p.id] }));
   const totalProdutos = itensSelecionados.reduce((soma, item) => soma + (produtosVenda.find((p) => p.id === item.produto_id)?.preco ?? 0) * item.quantidade, 0);
+
+  useEffect(() => {
+    if (servico) passo3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [servico]);
 
   useEffect(() => {
     if (!profissional || !servico || !data) return;
@@ -336,7 +341,7 @@ export default function Servicos() {
       )}
 
       {profissional && servico && (
-        <div className="card">
+        <div className="card" ref={passo3Ref} style={{ scrollMarginTop: 12 }}>
           <h2>3. Escolha um horário</h2>
           <p className="muted">{servico.nome} com {profissional.nome} · {servico.aula_regular ? 'Mensalidade' : formatarPreco(servico.preco)} · {servico.duracao_minutos} min</p>
           <label htmlFor="data">Dia</label>
