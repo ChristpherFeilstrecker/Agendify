@@ -528,7 +528,7 @@ export default function Master() {
             <label>Senha</label>
             <CampoSenha value={senha} onChange={setSenha} required autoComplete="current-password" />
             {empresaLinks && (
-        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
+        <div className="modal-fundo modal-frente" onClick={() => setEmpresaLinks(null)}>
           <div className="modal" onClick={(ev) => ev.stopPropagation()}>
             <h2>Links de acesso</h2>
             <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
@@ -691,7 +691,7 @@ export default function Master() {
         ))}
       </nav>
       {empresaLinks && (
-        <div className="modal-fundo" onClick={() => setEmpresaLinks(null)}>
+        <div className="modal-fundo modal-frente" onClick={() => setEmpresaLinks(null)}>
           <div className="modal" onClick={(ev) => ev.stopPropagation()}>
             <h2>Links de acesso</h2>
             <p className="muted">{empresaLinks.nome_exibicao} (/{empresaLinks.slug})</p>
