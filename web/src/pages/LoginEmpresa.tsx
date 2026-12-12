@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { esconderSplash } from '../splash';
+import { esconderSplash, mostrarSplash } from '../splash';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, acordarApi, aplicarCores, chaveCliente, lerBrandingCache, mascaraTelefone, salvarBrandingCache, type Cliente, type Empresa } from '../api';
 
@@ -49,6 +49,7 @@ export default function LoginEmpresa() {
       const destino = new URLSearchParams();
       if (servicoPre) destino.set('servico', servicoPre);
       if (promocaoPre) destino.set('promocao', promocaoPre);
+      mostrarSplash();
       navigate(`/servicos/${slug}${destino.toString() ? `?${destino.toString()}` : ''}`);
     } catch (err) {
       setErro((err as Error).message);

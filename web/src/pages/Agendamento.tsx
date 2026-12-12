@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { esconderSplash } from '../splash';
 import { api, aplicarCores, lerBrandingCache, chaveCliente, chaveSelecao, formatarDataHora, formatarHora, formatarPreco, type Cliente, type Profissional, type Servico } from '../api';
 
 interface Slot { inicio: string; fim: string; vagas_restantes?: number }
@@ -73,6 +74,7 @@ export default function Agendamento() {
   useEffect(() => {
     const cache = lerBrandingCache(slug);
     if (cache) aplicarCores(cache);
+    esconderSplash();
     api<{ sinal?: { ativo: boolean; tipo?: string; valor?: number; prazo_min?: number } }>(`/api/empresas/${slug}`)
       .then((r) => setSinalEmpresa(r.sinal ?? null))
       .catch(() => undefined);

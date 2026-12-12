@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { esconderSplash } from '../splash';
 import { api, aplicarCores, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, salvarBrandingCache, type Empresa, type Profissional, type Servico } from '../api';
 
 export default function Servicos() {
@@ -55,7 +56,7 @@ export default function Servicos() {
         }
       })
       .catch((err: Error) => setErro(err.message))
-      .finally(() => setCarregando(false));
+      .finally(() => { setCarregando(false); esconderSplash(); });
   }, [slug, navigate]);
 
   async function escolherProfissional(p: Profissional) {

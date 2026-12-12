@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { esconderSplash } from '../splash';
 import { api, aplicarCores, lerBrandingCache, chaveCliente, formatarDataHora, formatarPreco, mascaraTelefone, somenteDigitos, type Cliente } from '../api';
 
 interface ItemAgendamento {
@@ -64,6 +65,7 @@ export default function MeusAgendamentos() {
   useEffect(() => {
     const cache = lerBrandingCache(slug);
     if (cache) aplicarCores(cache);
+    esconderSplash();
   }, [slug]);
 
   useEffect(() => {
