@@ -156,12 +156,12 @@ export default function ProdutosEmpresa() {
         {carregando && <p className="muted"><span className="spinner" /> Carregando produtos…</p>}
         {!carregando && produtos.length === 0 && <p className="muted">Nenhum produto à venda no momento.</p>}
         {produtos.map((p) => (
-          <div className="linha" key={p.id}>
-            <span>{p.imagem_url ? <img src={p.imagem_url} alt="" style={{ width: 36, height: 36, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 8 }} /> : null}{p.nome} · {formatarPreco(p.preco)}{p.tipo_medida === 'peso' ? '/kg' : ''}{p.esgotado ? ' · esgotado' : ''}</span>
-            <span>
-              <button className="btn btn-secundario" disabled={p.esgotado || (qtd[p.id] ?? 0) <= 0} onClick={() => setQtd({ ...qtd, [p.id]: Math.max(0, (qtd[p.id] ?? 0) - 1) })}>−</button>
-              <span style={{ margin: '0 8px' }}>{qtd[p.id] ?? 0}</span>
-              <button className="btn btn-secundario" disabled={p.esgotado} onClick={() => setQtd({ ...qtd, [p.id]: (qtd[p.id] ?? 0) + 1 })}>+</button>
+          <div className="linha" key={p.id} style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
+            <span style={{ flex: 1, minWidth: 0 }}>{p.imagem_url ? <img src={p.imagem_url} alt="" style={{ width: 36, height: 36, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 8 }} /> : null}{p.nome} · {formatarPreco(p.preco)}{p.tipo_medida === 'peso' ? '/kg' : ''}{p.esgotado ? ' · esgotado' : ''}</span>
+            <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+              <button className="btn btn-secundario" style={{ width: 38, height: 38, padding: 0, borderRadius: '50%' }} disabled={p.esgotado || (qtd[p.id] ?? 0) <= 0} onClick={() => setQtd({ ...qtd, [p.id]: Math.max(0, (qtd[p.id] ?? 0) - 1) })}>−</button>
+              <span style={{ margin: '0 8px', minWidth: 16, textAlign: 'center' }}>{qtd[p.id] ?? 0}</span>
+              <button className="btn btn-secundario" style={{ width: 38, height: 38, padding: 0, borderRadius: '50%' }} disabled={p.esgotado} onClick={() => setQtd({ ...qtd, [p.id]: (qtd[p.id] ?? 0) + 1 })}>+</button>
             </span>
           </div>
         ))}
