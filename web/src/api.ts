@@ -1,5 +1,14 @@
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3000';
 
+// Acorda a API (plano gratuito dorme apos 15 min) enquanto a pessoa esta na
+// tela de login: quando ela entra, o servidor ja respondeu e o painel carrega rapido.
+let apiAcordada = false;
+export function acordarApi() {
+  if (apiAcordada) return;
+  apiAcordada = true;
+  fetch(`${API_URL}/health`).catch(() => undefined);
+}
+
 export interface Empresa {
   demo?: boolean;
   tipo?: string;

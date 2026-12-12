@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { esconderSplash } from '../splash';
 import { useParams } from 'react-router-dom';
 import { GUIAS, slugTopico } from '../tutoriaisConteudo';
-import { api, ApiError, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
+import { api, acordarApi, ApiError, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
 
 function formatarMesAno(anoMes: string): string {
   const [ano, mes] = anoMes.split('-');
@@ -656,6 +656,8 @@ export default function Admin() {
   }
 
   const [empresaPublica, setEmpresaPublica] = useState<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null } | null>(() => lerBrandingCache(slug));
+
+  useEffect(() => { acordarApi(); }, []);
 
   useEffect(() => {
     if (!sessao) {

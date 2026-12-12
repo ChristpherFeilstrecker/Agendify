@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { GUIAS, slugTopico } from '../tutoriaisConteudo';
-import { api, ApiError, apiForm, chaveMaster, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO } from '../api';
+import { api, acordarApi, ApiError, apiForm, chaveMaster, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO } from '../api';
 
 /** Telefone de celular com o 9 na frente (adiciona se faltar) e máscara. */
 function telefoneCom9(valor: string): string {
@@ -314,7 +314,7 @@ export default function Master() {
     setErro((err as Error).message);
   }
 
-  useEffect(() => {
+  useEffect(() => { acordarApi();
     if (!token) return;
     carregar().catch(tratarErro);
     // eslint-disable-next-line react-hooks/exhaustive-deps

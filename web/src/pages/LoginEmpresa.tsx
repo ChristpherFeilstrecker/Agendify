@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { esconderSplash } from '../splash';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, aplicarCores, chaveCliente, lerBrandingCache, mascaraTelefone, salvarBrandingCache, type Cliente, type Empresa } from '../api';
+import { api, acordarApi, aplicarCores, chaveCliente, lerBrandingCache, mascaraTelefone, salvarBrandingCache, type Cliente, type Empresa } from '../api';
 
 export default function LoginEmpresa() {
   const { empresa: slug = '' } = useParams();
@@ -19,7 +19,7 @@ export default function LoginEmpresa() {
   const [carregando, setCarregando] = useState(!cacheInicial);
   const [enviando, setEnviando] = useState(false);
 
-  useEffect(() => {
+  useEffect(() => { acordarApi();
     api<Empresa>(`/api/empresas/${slug}`)
       .then((e) => {
         if (e.tipo === 'loja' || e.tipo === 'comercio') {
