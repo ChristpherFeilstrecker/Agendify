@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { esconderSplash } from '../splash';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, aplicarCores, chaveCliente, lerBrandingCache, mascaraTelefone, salvarBrandingCache, type Cliente, type Empresa } from '../api';
 
@@ -32,7 +33,7 @@ export default function LoginEmpresa() {
         try { localStorage.setItem(`plinweb-nome-${slug}`, e.nome_exibicao); } catch { /* ignore */ }
       })
       .catch((err: Error) => setErro(err.message))
-      .finally(() => setCarregando(false));
+      .finally(() => { setCarregando(false); esconderSplash(); });
   }, [slug, navigate]);
 
   async function entrar(ev: React.FormEvent) {

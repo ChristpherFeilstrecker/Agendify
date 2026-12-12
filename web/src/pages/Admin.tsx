@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { esconderSplash } from '../splash';
 import { useParams } from 'react-router-dom';
 import { GUIAS, slugTopico } from '../tutoriaisConteudo';
 import { api, ApiError, lerBrandingCache, salvarBrandingCache, apiForm, chaveAdmin, formatarDataHora, formatarPreco, mascaraTelefone, ROTULO_STATUS_PAGAMENTO, type Empresa, type Notificacao, type PagamentoInfo, type Profissional, type Servico, type UsoWhatsapp, type WhatsappInfo } from '../api';
@@ -394,6 +395,7 @@ export default function Admin() {
     setProdutos(prods);
     setHorarios(hors);
     setPerfil(emp);
+    esconderSplash();
     salvarBrandingCache(slug, emp);
     if (sessao?.usuario.papel === 'master') {
       setUsuariosProf(await api<typeof usuariosProf>(`/api/admin/${slug}/usuarios-profissionais`, {}, token).catch(() => []));
@@ -658,8 +660,8 @@ export default function Admin() {
   useEffect(() => {
     if (!sessao) {
       api<{ nome_exibicao: string; imagem_url: string | null; cor_primaria: string | null; cor_secundaria: string | null }>(`/api/empresas/${slug}`)
-        .then((e) => { setEmpresaPublica(e); salvarBrandingCache(slug, e); })
-        .catch(() => undefined);
+        .then((e) => { setEmpresaPublica(e); salvarBrandingCache(slug, e); esconderSplash(); })
+        .catch(() => esconderSplash());
     }
   }, [sessao, slug]);
 

@@ -43,11 +43,45 @@
         { "@type": "Offer", "name": "Intermediário", "price": "29.90", "priceCurrency": "BRL" },
         { "@type": "Offer", "name": "Completo", "price": "49.00", "priceCurrency": "BRL" }
       ],
-      "provider": { "@type": "Organization", "name": "Plin Web", "email": "contato@pw.tec.br", "telephone": "+55-51-98947-7910" }
+      "provider": { "@type": "Organization", "name": "Plin Web", "email": "contato@pw.tec.br", "telephone": "+55-51-99485-4143" }
     }
     </script>
   </head>
   <body>
+    <div id="splash-plinweb" aria-hidden="true">
+      <div class="splash-logo">Plin<span>Web</span></div>
+      <div class="splash-pontos"><i></i><i></i><i></i></div>
+    </div>
+    <style>
+      #splash-plinweb{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:linear-gradient(150deg,#7C3AED 0%,#5B21B6 70%,#4C1D95 100%);opacity:1;transition:opacity .45s ease}
+      #splash-plinweb.splash-sair{opacity:0;pointer-events:none}
+      .splash-logo{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:56px;font-weight:800;letter-spacing:-1px;color:#fff;animation:splash-pulso 1.1s ease-in-out infinite}
+      .splash-logo span{color:#FDE68A}
+      .splash-pontos{display:flex;gap:10px}
+      .splash-pontos i{width:12px;height:12px;border-radius:50%;background:#fff;opacity:.35;animation:splash-ponto 1s ease-in-out infinite}
+      .splash-pontos i:nth-child(2){animation-delay:.15s}
+      .splash-pontos i:nth-child(3){animation-delay:.3s}
+      @keyframes splash-pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+      @keyframes splash-ponto{0%,100%{opacity:.3;transform:translateY(0)}50%{opacity:1;transform:translateY(-6px)}}
+    </style>
+    <script>
+      (function(){
+        var inicio = Date.now();
+        var saiu = false;
+        window.__plinwebSplashPronto = function(){
+          if (saiu) return; saiu = true;
+          var espera = Math.max(0, 700 - (Date.now() - inicio));
+          setTimeout(function(){
+            var el = document.getElementById('splash-plinweb');
+            if (!el) return;
+            el.classList.add('splash-sair');
+            setTimeout(function(){ el.remove(); }, 500);
+          }, espera);
+        };
+        // Rede de seguranca: nunca trava na splash.
+        setTimeout(window.__plinwebSplashPronto, 5000);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

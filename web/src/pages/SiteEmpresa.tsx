@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { esconderSplash } from '../splash';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarPreco, lerBrandingCache, salvarBrandingCache } from '../api';
 
@@ -99,7 +100,8 @@ export default function SiteEmpresa() {
         document.title = s.empresa.nome_exibicao;
         try { localStorage.setItem(`plinweb-nome-${slug}`, s.empresa.nome_exibicao); } catch { /* ignore */ }
       })
-      .catch((err: Error) => { if (!site) setErro(err.message); });
+      .catch((err: Error) => { if (!site) setErro(err.message); })
+      .finally(() => esconderSplash());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 

@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { esconderSplash } from './splash';
 import LoginEmpresa from './pages/LoginEmpresa';
 import Servicos from './pages/Servicos';
 import Agendamento from './pages/Agendamento';
@@ -29,6 +31,12 @@ function NaoEncontrado() {
 }
 
 export default function App() {
+  useEffect(() => {
+    // Paginas da propria PlinWeb (sem empresa): splash sai logo.
+    // Paginas de empresa escondem quando as cores dela carregam.
+    const proprias = ['/', '/cadastro', '/representantes', '/master', '/tutoriais', '/privacidade'];
+    if (proprias.includes(window.location.pathname)) esconderSplash();
+  }, []);
   return (
     <BrowserRouter>
       <Routes>
