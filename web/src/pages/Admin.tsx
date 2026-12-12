@@ -134,7 +134,16 @@ export default function Admin() {
   const [folgas, setFolgas] = useState<Folga[]>([]);
   const [folgasErro, setFolgasErro] = useState('');
   const [formFolga, setFormFolga] = useState({ profissional_id: '', data_inicio: hojeISO(), data_fim: hojeISO(), parcial: false, hora_inicio: '12:00', hora_fim: '18:00', motivo: '' });
-  const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+  const [agenda, setAgenda] = useState<AgendaItem[]>(() => {
+    try {
+      const bruto = localStorage.getItem(`plinweb-agenda-${slug}`);
+      if (bruto) {
+        const cache = JSON.parse(bruto) as { data: string; itens: AgendaItem[] };
+        if (cache.data === hojeISO()) return cache.itens;
+      }
+    } catch { /* cache opcional */ }
+    return [];
+  });
   const [listaEspera, setListaEspera] = useState<EntradaEspera[]>([]);
   const [mostrarListaEspera, setMostrarListaEspera] = useState(false);
   const [subAbaAgenda, setSubAbaAgenda] = useState<'agenda' | 'espera' | 'cancelados'>('agenda');
@@ -411,10 +420,12 @@ export default function Admin() {
   }, [subAbaServicos, slug, token]);
   const [agenda15, setAgenda15] = useState<AgendaItem[]>([]);
   const carregarAgenda = useCallback(async () => {
-    setCarregandoAgenda(true);
     if (!token) return;
+    setCarregandoAgenda(true);
     try {
-      setAgenda(await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token));
+      const itens = await api<AgendaItem[]>(`/api/admin/${slug}/agenda?data=${dataAgenda}`, {}, token);
+      setAgenda(itens);
+      try { localStorage.setItem(`plinweb-agenda-${slug}`, JSON.stringify({ data: dataAgenda, itens })); } catch { /* cache opcional */ }
     } finally {
       setCarregandoAgenda(false);
     }
