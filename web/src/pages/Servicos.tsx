@@ -353,7 +353,7 @@ export default function Servicos() {
               <button className="btn" disabled={enviando} onClick={entrarListaEspera}>{enviando ? <><span className="spinner" />Entrando…</> : 'Entrar na lista de espera'}</button>
             </div>
           )}
-          <div className="horarios">
+          <div className="horarios" style={{ minHeight: 196 }}>
             {horarios.map((h) => (
               <button key={h.inicio} className={`horario ${horario?.inicio === h.inicio ? 'selecionado' : ''}`} onClick={() => setHorario(h)}>
                 {formatarHora(h.inicio)}
