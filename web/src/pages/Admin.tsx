@@ -126,7 +126,7 @@ export default function Admin() {
   const [nomeUsuario, setNomeUsuario] = useState('');
   const [senha, setSenha] = useState('');
   const [enviandoLogin, setEnviandoLogin] = useState(false);
-  const [manterConectado, setManterConectado] = useState(false);
+  const [manterConectado, setManterConectado] = useState(() => localStorage.getItem(`plinweb-login-permanente-${slug}`) === '1');
   const [aba, setAba] = useState<Aba>('agenda');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -668,6 +668,7 @@ export default function Admin() {
     try {
       const r = await api<Sessao>(`/api/admin/${slug}/login`, { method: 'POST', body: JSON.stringify({ nome_usuario: nomeUsuario, senha, permanente: manterConectado }) });
       localStorage.setItem(chaveAdmin(slug), JSON.stringify(r));
+      localStorage.setItem(`plinweb-login-permanente-${slug}`, manterConectado ? '1' : '0');
       setSessao(r);
     } catch (err) {
       setErro((err as Error).message);
@@ -3165,6 +3166,15 @@ export default function Admin() {
           </>)}
           <SecaoSite titulo="Minha conta" aberta={secaoPerfilAberta === 'minha-conta'} aoAlternar={() => setSecaoPerfilAberta(secaoPerfilAberta === 'minha-conta' ? null : 'minha-conta')}>
           <p className="muted">Usuário: <strong>{sessao.usuario.nome_usuario}</strong>{sessao.usuario.email ? ` · E-mail: ${sessao.usuario.email}` : ''}</p>
+          <label>Login neste aparelho</label>
+          <label className="check-linha">
+            <input type="radio" name="login-duracao" checked={manterConectado} onChange={() => { setManterConectado(true); localStorage.setItem(`plinweb-login-permanente-${slug}`, '1'); setAviso('Pronto! Modificação aplicada. Faça login novamente para validar.'); }} />
+            Permanente — entra direto pelo link, sem logar de novo
+          </label>
+          <label className="check-linha">
+            <input type="radio" name="login-duracao" checked={!manterConectado} onChange={() => { setManterConectado(false); localStorage.setItem(`plinweb-login-permanente-${slug}`, '0'); setAviso('Pronto! Modificação aplicada. Faça login novamente para validar.'); }} />
+            A cada 24 horas — pede a senha uma vez por dia
+          </label>
           <form onSubmit={(e) => { e.preventDefault(); if (!novoEmailAcesso.trim()) { setErroEmail('Informe o novo e-mail.'); return; } if (!senhaAtualEmail) { setErroEmail('Informe sua senha atual para redefinir o e-mail.'); return; } setErroEmail(''); void acao(async () => { const r = await api<{ usuario: { nome_usuario: string; email: string } }>(`/api/admin/${slug}/minha-senha`, { method: 'PUT', body: JSON.stringify({ senha_atual: senhaAtualEmail, email: novoEmailAcesso }) }, token); const novaSessao = { ...sessao, usuario: { ...sessao.usuario, nome_usuario: r.usuario.nome_usuario, email: r.usuario.email } }; setSessao(novaSessao); localStorage.setItem(chaveAdmin(slug), JSON.stringify(novaSessao)); setSenhaAtualEmail(''); }, 'E-mail de acesso atualizado.'); }}>
             <label>E-mail de acesso (para entrar e recuperar a senha)</label>
             <input type="email" value={novoEmailAcesso} onChange={(e) => setNovoEmailAcesso(e.target.value)} required />
