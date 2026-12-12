@@ -27,6 +27,7 @@ export default function Servicos() {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(() => !lerCacheAba(slug, 'agendar'));
   const [carregandoServicos, setCarregandoServicos] = useState(false);
+  const passo2Ref = useRef<HTMLDivElement>(null);
   const passo3Ref = useRef<HTMLDivElement>(null);
   const [data, setData] = useState(hojeISO());
   const [horarios, setHorarios] = useState<Slot[]>([]);
@@ -122,6 +123,10 @@ export default function Servicos() {
   const cliente = (() => { try { const c = localStorage.getItem(chaveCliente(slug)); return c ? (JSON.parse(c) as Cliente) : null; } catch { return null; } })();
   const itensSelecionados = produtosVenda.filter((p) => (qtdProdutos[p.id] ?? 0) > 0).map((p) => ({ produto_id: p.id, quantidade: qtdProdutos[p.id] }));
   const totalProdutos = itensSelecionados.reduce((soma, item) => soma + (produtosVenda.find((p) => p.id === item.produto_id)?.preco ?? 0) * item.quantidade, 0);
+
+  useEffect(() => {
+    if (profissional && !servico) passo2Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [profissional, servico]);
 
   useEffect(() => {
     if (servico) passo3Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -324,7 +329,7 @@ export default function Servicos() {
       </div>
 
       {profissional && (
-        <div className="card">
+        <div className="card" ref={passo2Ref} style={{ scrollMarginTop: 12 }}>
           <h2>2. Serviço com {profissional.nome}</h2>
           {carregandoServicos && <p>Carregando serviços…</p>}
           {!carregandoServicos && servicos.length === 0 && <p className="muted">Este profissional ainda não tem serviços cadastrados.</p>}
