@@ -102,10 +102,12 @@ export default function Servicos() {
         {!carregando && profissionais.length === 0 && <p className="muted">Nenhum profissional ativo no momento.</p>}
         <div className="grid">
           {profissionais.map((p) => (
-            <button key={p.id} className={`opcao ${profissional?.id === p.id ? 'selecionada' : ''}`} onClick={() => escolherProfissional(p)}>
+            <button key={p.id} className={`opcao opcao-prof ${profissional?.id === p.id ? 'selecionada' : ''}`} onClick={() => escolherProfissional(p)}>
               {p.foto_url && <img className="prof-foto" src={p.foto_url} alt={p.nome} loading="lazy" />}
-              <strong>{p.nome}</strong>
-              {p.especialidade && <div className="muted">{p.especialidade}</div>}
+              <span>
+                <strong>{p.nome}</strong>
+                {p.especialidade && <div className="muted">{p.especialidade}</div>}
+              </span>
             </button>
           ))}
         </div>

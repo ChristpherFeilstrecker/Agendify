@@ -23,7 +23,8 @@ label { font-size: 14px; font-weight: 600; }
 .muted { color: var(--muted); font-size: 14px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .opcao { border: 1px solid var(--borda); border-radius: 12px; padding: 14px; background: #fff; cursor: pointer; text-align: left; width: 100%; font-size: 15px; }
-.prof-foto { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; display: block; margin-bottom: 8px; }
+.prof-foto { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; display: block; flex: 0 0 auto; }
+.opcao-prof { display: flex; align-items: center; gap: 14px; }
 .opcao.selecionada { border-color: var(--cor-primaria); background: var(--cor-secundaria); }
 .horarios { display: flex; flex-wrap: wrap; gap: 8px; }
 .horario { padding: 8px 14px; border: 1px solid var(--borda); border-radius: 999px; background: #fff; cursor: pointer; font-size: 14px; }
