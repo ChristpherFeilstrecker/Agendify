@@ -138,7 +138,7 @@ export default function MeusAgendamentos() {
           <label htmlFor="tel">Telefone</label>
           <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
             <input id="tel" style={{ flex: 1, minWidth: 0 }} value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" />
-            <button className="btn" type="submit" style={{ flexShrink: 0 }}>Buscar</button>
+            <button className="btn" type="submit" style={{ flexShrink: 0, height: 44, padding: '0 18px', alignSelf: 'center' }}>Buscar</button>
           </div>
         </form>
         {erro && <p className="erro">{erro}</p>}
