@@ -20,7 +20,9 @@ declare global {
 
 export function assinarTokenPlataforma(payload: PlataformaToken): string {
   if (!env.jwtSecret) throw new Error('JWT_SECRET não configurado');
-  return jwt.sign(payload, env.jwtSecret, { expiresIn: '8h' });
+  // Master instalado como app no celular do Christopher: sessao longa (1 ano),
+  // sem ficar pedindo login toda hora, igual Facebook/Instagram.
+  return jwt.sign(payload, env.jwtSecret, { expiresIn: '365d' });
 }
 
 /** Exige JWT válido do master geral (papel 'plataforma'). */
