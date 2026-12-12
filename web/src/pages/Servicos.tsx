@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { esconderSplash } from '../splash';
-import { api, aplicarCores, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, salvarBrandingCache, type Empresa, type Profissional, type Servico } from '../api';
+import { api, aplicarCores, preCarregarAbasCliente, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, salvarBrandingCache, type Empresa, type Profissional, type Servico } from '../api';
 
 export default function Servicos() {
   const { empresa: slug = '' } = useParams();
@@ -40,6 +40,7 @@ export default function Servicos() {
         setEmpresa(e);
         aplicarCores(e);
         salvarBrandingCache(slug, e);
+        preCarregarAbasCliente(slug);
         setProfissionais(profs);
         // Veio de uma promoção do site: pré-seleciona o serviço e a profissional.
         if (servicoPre) {

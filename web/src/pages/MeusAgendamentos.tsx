@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { esconderSplash } from '../splash';
-import { api, aplicarCores, lerBrandingCache, chaveCliente, formatarDataHora, formatarPreco, mascaraTelefone, somenteDigitos, type Cliente } from '../api';
+import { api, aplicarCores, lerBrandingCache, lerCacheAba, salvarCacheAba, chaveCliente, formatarDataHora, formatarPreco, mascaraTelefone, somenteDigitos, type Cliente } from '../api';
 
 interface ItemAgendamento {
   id: string;
@@ -52,6 +52,7 @@ export default function MeusAgendamentos() {
         const r = await api<{ cliente: Cliente | null; agendamentos: ItemAgendamento[] }>(
           `/api/${slug}/meus-agendamentos?telefone=${encodeURIComponent(somenteDigitos(tel))}`,
         );
+        salvarCacheAba(slug, 'agendamentos', r);
         setCliente(r.cliente);
         setItens(r.agendamentos);
         if (!r.cliente) setErro('Nenhum agendamento encontrado para este telefone nesta empresa.');
@@ -69,6 +70,8 @@ export default function MeusAgendamentos() {
   }, [slug]);
 
   useEffect(() => {
+    const doCache = lerCacheAba<{ cliente: Cliente | null; agendamentos: ItemAgendamento[] }>(slug, 'agendamentos');
+    if (doCache) { setCliente(doCache.cliente); setItens(doCache.agendamentos ?? []); }
     const salvo = localStorage.getItem(chaveCliente(slug));
     if (salvo) {
       const c = JSON.parse(salvo) as Cliente;

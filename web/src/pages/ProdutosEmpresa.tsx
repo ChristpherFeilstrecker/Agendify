@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, aplicarCores, chaveCliente, formatarPreco, lerBrandingCache, type Cliente } from '../api';
+import { api, aplicarCores, chaveCliente, formatarPreco, lerBrandingCache, lerCacheAba, salvarCacheAba, type Cliente } from '../api';
 
 interface ProdutoVenda { id: string; nome: string; preco: number; esgotado: boolean; imagem_url?: string | null; tipo_medida?: string }
 interface ConfigEntrega { entrega_ativo: boolean; taxa_entrega: number; frete_gratis_acima: number | null }
@@ -33,8 +33,21 @@ export default function ProdutosEmpresa() {
     if (cache) aplicarCores(cache);
     const c = localStorage.getItem(chaveCliente(slug));
     if (c) setCliente(JSON.parse(c) as Cliente);
-    api<{ produtos: ProdutoVenda[]; formas: { pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }; max_parcelas: number; entrega?: ConfigEntrega; tipo?: string }>(`/api/${slug}/produtos`)
+    type RespostaProdutos = { produtos: ProdutoVenda[]; formas: { pix: boolean; cartao: boolean; dinheiro: boolean; crediario: boolean }; max_parcelas: number; entrega?: ConfigEntrega; tipo?: string };
+    const aplicar = (r: RespostaProdutos) => {
+        if (r.entrega) setEntrega(r.entrega);
+        if (r.tipo) setTipoEmpresa(r.tipo);
+        setProdutos(r.produtos ?? []);
+        setFormas(r.formas);
+        setMaxParcelas(r.max_parcelas ?? 3);
+        setParcelas(Math.min(3, r.max_parcelas ?? 3));
+        setForma(r.formas.pix ? 'pix' : r.formas.cartao ? 'cartao' : 'dinheiro');
+    };
+    const doCache = lerCacheAba<RespostaProdutos>(slug, 'produtos');
+    if (doCache) { aplicar(doCache); setCarregando(false); }
+    api<RespostaProdutos>(`/api/${slug}/produtos`)
       .then((r) => {
+        salvarCacheAba(slug, 'produtos', r);
         if (r.entrega) setEntrega(r.entrega);
         if (r.tipo) setTipoEmpresa(r.tipo);
         setProdutos(r.produtos ?? []);

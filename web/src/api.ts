@@ -257,6 +257,38 @@ export function formatarHora(iso: string): string {
 export function chaveCliente(slug: string): string {
   return `agendify:${slug}:cliente`;
 }
+
+// Cache das abas do cliente (Produtos / Agendamentos): depois do login tudo
+// pre-carrega e fica salvo no aparelho; trocar de aba abre instantaneo e a
+// atualizacao acontece em segundo plano.
+export function lerCacheAba<T>(slug: string, aba: string): T | null {
+  try {
+    const bruto = localStorage.getItem(`plinweb-aba-${slug}-${aba}`);
+    return bruto ? (JSON.parse(bruto) as T) : null;
+  } catch { return null; }
+}
+
+export function salvarCacheAba(slug: string, aba: string, dados: unknown): void {
+  try { localStorage.setItem(`plinweb-aba-${slug}-${aba}`, JSON.stringify(dados)); } catch { /* cache opcional */ }
+}
+
+export function preCarregarAbasCliente(slug: string): void {
+  api(`/api/${slug}/produtos`)
+    .then((r) => salvarCacheAba(slug, 'produtos', r))
+    .catch(() => undefined);
+  try {
+    const bruto = localStorage.getItem(chaveCliente(slug));
+    if (bruto) {
+      const cliente = JSON.parse(bruto) as { telefone?: string };
+      const tel = (cliente.telefone ?? '').replace(/\D/g, '');
+      if (tel) {
+        api(`/api/${slug}/meus-agendamentos?telefone=${encodeURIComponent(tel)}`)
+          .then((r) => salvarCacheAba(slug, 'agendamentos', r))
+          .catch(() => undefined);
+      }
+    }
+  } catch { /* pre-carga opcional */ }
+}
 export function chaveSelecao(slug: string): string {
   return `agendify:${slug}:selecao`;
 }
