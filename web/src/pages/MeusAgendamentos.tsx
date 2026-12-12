@@ -136,8 +136,10 @@ export default function MeusAgendamentos() {
           }}
         >
           <label htmlFor="tel">Telefone</label>
-          <input id="tel" value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" />
-          <button className="btn" type="submit">Buscar</button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            <input id="tel" style={{ flex: 1, minWidth: 0 }} value={telefone} onChange={(e) => setTelefone(mascaraTelefone(e.target.value))} placeholder="(51) 99999-9999" inputMode="tel" />
+            <button className="btn" type="submit" style={{ flexShrink: 0 }}>Buscar</button>
+          </div>
         </form>
         {erro && <p className="erro">{erro}</p>}
         {cliente && <p className="muted">Olá, {cliente.nome}.</p>}
