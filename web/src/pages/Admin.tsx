@@ -1351,7 +1351,7 @@ export default function Admin() {
           {subAbaAgenda === 'agenda' && (
           <div className={`lista-agenda${visaoAgenda === 'grade' ? ' oculta-mobile' : ''}`}>
           {agenda.filter((a) => a.status !== 'cancelado' && (!filtroProfissionalAgenda || a.profissional_id === filtroProfissionalAgenda) && (!filtroServicoAgenda || a.servico_id === filtroServicoAgenda)).map((a) => (
-            <div className={`linha${agendamentoDestaque === a.id ? ' linha-destaque' : ''}`} key={a.id} id={`ag-${a.id}`}>
+            <div className={`linha${agendamentoDestaque === a.id ? ' linha-destaque' : ''}`} key={a.id} id={`ag-${a.id}`} onClick={visaoAgenda === 'lista' ? () => setAgendamentoDetalhe(a) : undefined} style={visaoAgenda === 'lista' ? { cursor: 'pointer' } : undefined}>
               <div>
                 <strong>{a.servicos?.nome}</strong> — {a.clientes?.nome} ({a.clientes?.telefone})
                 {a.presenca_confirmada && a.status === 'agendado' && <> <span className="selo-status selo-ok" title="Confirmou presença" style={{ padding: '1px 8px' }}>✓</span></>}
@@ -1373,7 +1373,7 @@ export default function Admin() {
                   <div className="muted">Cancelado pelo cliente no WhatsApp. Horário liberado.</div>
                 )}
               </div>
-              <div className="acoes">
+              <div className="acoes" style={visaoAgenda === 'lista' ? { display: 'none' } : undefined}>
                 {a.status === 'agendado' && (a.whatsapp_confirmacao === 'falhou' || a.whatsapp_confirmacao === 'aguardando_janela') && (
                   <button className="btn" onClick={() => acao(async () => { await api(`/api/admin/${slug}/agenda/${a.id}/reenviar-confirmacao`, { method: 'POST' }, token); await carregarAgenda(); }, 'Confirmação reenviada.')}>Reenviar confirmação</button>
                 )}
@@ -1486,6 +1486,18 @@ export default function Admin() {
                   )}
                   {agendamentoDetalhe.clientes?.telefone && (
                     <a className="btn btn-secundario" href={`https://wa.me/55${agendamentoDetalhe.clientes.telefone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>
+                  )}
+                  {perfil?.plano !== 'basico' && agendamentoDetalhe.status !== 'cancelado' && (
+                    <button className="btn btn-secundario" onClick={async () => { const det = agendamentoDetalhe; if (produtosAg?.agendamentoId === det.id) { setProdutosAg(null); return; } try { const itens = await api<Array<{ produto_id: string; nome: string; quantidade: number; quantidade_padrao: number; estoque_qtd: number | null }>>(`/api/admin/${slug}/agenda/${det.id}/produtos`, {}, token); setProdutosAg({ agendamentoId: det.id, itens }); setAgendamentoDetalhe(null); setVisaoAgenda('lista'); if (itens.length === 0) setAviso('Este serviço não tem produtos cadastrados. Cadastre em Serviços, no campo Adicionar produto.'); } catch (err) { tratarErro(err); } }}>Produtos usados</button>
+                  )}
+                  {!agendamentoDetalhe.pacote_cliente_id && (agendamentoDetalhe.pacote_sessoes ?? 0) > 0 && agendamentoDetalhe.status !== 'cancelado' && (
+                    <button className="btn" onClick={() => { const det = agendamentoDetalhe; setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${det.id}/usar-pacote`, { method: 'POST' }, token); await carregarAgenda(); }, 'Sessão do pacote usada.'); }}>Usar pacote ({agendamentoDetalhe.pacote_sessoes} restantes)</button>
+                  )}
+                  {agendamentoDetalhe.status === 'agendado' && agendamentoDetalhe.sinal_status === 'pago' && (
+                    <button className="btn btn-secundario" onClick={() => { const det = agendamentoDetalhe; setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${det.id}/devolver-sinal`, { method: 'POST' }, token); await carregarAgenda(); }, 'Sinal devolvido para a cliente.'); }}>Devolver sinal</button>
+                  )}
+                  {agendamentoDetalhe.status === 'agendado' && agendamentoDetalhe.retorno_id && (
+                    <button className="btn btn-perigo" onClick={async () => { const det = agendamentoDetalhe; if (!window.confirm(`Cancelar este e todos os próximos retornos de ${det.clientes?.nome ?? 'este cliente'}?`)) return; setAgendamentoDetalhe(null); setErro(''); setAviso(''); setOcupado(true); try { const r = await api<{ cancelados: number }>(`/api/admin/${slug}/agenda/${det.id}/cancelar-retorno`, { method: 'PUT' }, token); setAviso(`Retorno cancelado: ${r.cancelados} agendamento(s) removido(s).`); await carregarAgenda(); } catch (err) { tratarErro(err); } finally { setOcupado(false); } }}>Cancelar retorno</button>
                   )}
                   {agendamentoDetalhe.status === 'agendado' && (
                     <button className="btn btn-perigo" onClick={() => { setAgendamentoDetalhe(null); void acao(async () => { await api(`/api/admin/${slug}/agenda/${agendamentoDetalhe.id}/status`, { method: 'PUT', body: JSON.stringify({ status: 'cancelado' }) }, token); await carregarAgenda(); }, 'Agendamento cancelado.'); }}>Cancelar</button>
