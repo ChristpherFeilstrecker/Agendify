@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { esconderSplash } from '../splash';
+import TopoEmpresa from '../components/TopoEmpresa';
 import { api, aplicarCores, lerBrandingCache, lerCacheAba, salvarCacheAba, chaveCliente, formatarDataHora, formatarPreco, mascaraTelefone, somenteDigitos, type Cliente } from '../api';
 
 interface ItemAgendamento {
@@ -120,6 +121,7 @@ export default function MeusAgendamentos() {
 
   return (
     <div className="container">
+      <TopoEmpresa slug={slug} subtitulo="Veja e gerencie os seus horários." />
       <nav className="abas-cliente">
         <Link to={`/servicos/${slug}`}>Agendar</Link>
         <Link to={`/produtos/${slug}`}>Produtos</Link>

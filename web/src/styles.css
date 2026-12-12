@@ -36,6 +36,7 @@ label { font-size: 14px; font-weight: 600; }
 .abas button.ativa { background: var(--cor-primaria); color: #fff; border-color: var(--cor-primaria); }
 .linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
 .linha:last-child { border-bottom: none; }
+.linha-produto { flex-direction: row !important; flex-wrap: nowrap; align-items: center !important; }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tabela-rolavel { overflow-x: auto; -webkit-overflow-scrolling: touch; }

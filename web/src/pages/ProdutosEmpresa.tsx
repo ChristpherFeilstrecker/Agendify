@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import TopoEmpresa from '../components/TopoEmpresa';
 import { api, aplicarCores, chaveCliente, formatarPreco, lerBrandingCache, lerCacheAba, salvarCacheAba, type Cliente } from '../api';
 
 interface ProdutoVenda { id: string; nome: string; preco: number; esgotado: boolean; imagem_url?: string | null; tipo_medida?: string }
@@ -138,6 +139,7 @@ export default function ProdutosEmpresa() {
 
   return (
     <div className="container">
+      <TopoEmpresa slug={slug} subtitulo={ehLoja ? 'Escolha seus produtos e faça seu pedido.' : 'Escolha o que quer levar e retire no salão.'} />
       {ehLoja ? (
         <nav className="abas-cliente">
           <Link className="ativa" to={`/produtos/${slug}`}>Produtos</Link>
@@ -156,7 +158,7 @@ export default function ProdutosEmpresa() {
         {carregando && <p className="muted"><span className="spinner" /> Carregando produtos…</p>}
         {!carregando && produtos.length === 0 && <p className="muted">Nenhum produto à venda no momento.</p>}
         {produtos.map((p) => (
-          <div className="linha" key={p.id} style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
+          <div className="linha linha-produto" key={p.id}>
             <span style={{ flex: 1, minWidth: 0 }}>{p.imagem_url ? <img src={p.imagem_url} alt="" style={{ width: 36, height: 36, objectFit: 'cover', borderRadius: 6, verticalAlign: 'middle', marginRight: 8 }} /> : null}{p.nome} · {formatarPreco(p.preco)}{p.tipo_medida === 'peso' ? '/kg' : ''}{p.esgotado ? ' · esgotado' : ''}</span>
             <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
               <button className="btn btn-secundario" style={{ width: 38, height: 38, padding: 0, borderRadius: '50%' }} disabled={p.esgotado || (qtd[p.id] ?? 0) <= 0} onClick={() => setQtd({ ...qtd, [p.id]: Math.max(0, (qtd[p.id] ?? 0) - 1) })}>−</button>
