@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { esconderSplash } from '../splash';
-import { api, aplicarCores, preCarregarAbasCliente, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, salvarBrandingCache, type Empresa, type Profissional, type Servico } from '../api';
+import { api, aplicarCores, preCarregarAbasCliente, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, lerCacheAba, salvarBrandingCache, salvarCacheAba, type Empresa, type Profissional, type Servico } from '../api';
 
 export default function Servicos() {
   const { empresa: slug = '' } = useParams();
