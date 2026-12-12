@@ -17,11 +17,11 @@ export default function Servicos() {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(() => !lerCacheAba(slug, 'agendar'));
   const [carregandoServicos, setCarregandoServicos] = useState(false);
-  const [temProdutos, setTemProdutos] = useState(false);
+  const [temProdutos, setTemProdutos] = useState(() => (lerCacheAba<{ produtos: unknown[] }>(slug, 'produtos')?.produtos?.length ?? 0) > 0);
 
   useEffect(() => {
     api<{ produtos: unknown[] }>(`/api/${slug}/produtos`)
-      .then((r) => setTemProdutos((r.produtos ?? []).length > 0))
+      .then((r) => { salvarCacheAba(slug, 'produtos', r); setTemProdutos((r.produtos ?? []).length > 0); })
       .catch(() => undefined);
   }, [slug]);
 
