@@ -272,6 +272,14 @@ export function salvarCacheAba(slug: string, aba: string, dados: unknown): void 
   try { localStorage.setItem(`plinweb-aba-${slug}-${aba}`, JSON.stringify(dados)); } catch { /* cache opcional */ }
 }
 
+export function preCarregarServicos(slug: string, profissionais: Array<{ id: string }>): void {
+  for (const p of profissionais) {
+    api(`/api/${slug}/servicos?profissional_id=${p.id}`)
+      .then((r) => salvarCacheAba(slug, `servicos-${p.id}`, r))
+      .catch(() => undefined);
+  }
+}
+
 export function preCarregarAbasCliente(slug: string): void {
   api(`/api/${slug}/produtos`)
     .then((r) => salvarCacheAba(slug, 'produtos', r))

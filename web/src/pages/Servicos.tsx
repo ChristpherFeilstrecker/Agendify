@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { esconderSplash } from '../splash';
-import { api, aplicarCores, preCarregarAbasCliente, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, lerCacheAba, salvarBrandingCache, salvarCacheAba, type Empresa, type Profissional, type Servico } from '../api';
+import { api, aplicarCores, preCarregarAbasCliente, preCarregarServicos, chaveCliente, chaveSelecao, formatarPreco, lerBrandingCache, lerCacheAba, salvarBrandingCache, salvarCacheAba, type Empresa, type Profissional, type Servico } from '../api';
 
 export default function Servicos() {
   const { empresa: slug = '' } = useParams();
@@ -42,6 +42,7 @@ export default function Servicos() {
         salvarCacheAba(slug, 'agendar', { empresa: e, profissionais: profs });
         salvarBrandingCache(slug, e);
         preCarregarAbasCliente(slug);
+        preCarregarServicos(slug, profs);
         setProfissionais(profs);
         // Veio de uma promoção do site: pré-seleciona o serviço e a profissional.
         if (servicoPre) {
@@ -65,9 +66,12 @@ export default function Servicos() {
     setProfissional(p);
     setServico(null);
     setErro('');
-    setCarregandoServicos(true);
+    const doCache = lerCacheAba<Servico[]>(slug, `servicos-${p.id}`);
+    if (doCache) setServicos(doCache);
+    setCarregandoServicos(!doCache);
     try {
       const lista = await api<Servico[]>(`/api/${slug}/servicos?profissional_id=${p.id}`);
+      salvarCacheAba(slug, `servicos-${p.id}`, lista);
       setServicos(lista);
     } catch (err) {
       setErro((err as Error).message);
